@@ -63,35 +63,40 @@ class AppTextField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        FieldLabel(label: label, optional: optional),
+        ExcludeSemantics(
+          child: FieldLabel(label: label, optional: optional),
+        ),
         const SizedBox(height: Space.s),
-        TextField(
-          controller: controller,
-          focusNode: focusNode,
-          keyboardType: keyboardType,
-          textInputAction: textInputAction,
-          autofillHints: autofillHints,
-          maxLines: obscureText ? 1 : maxLines,
-          minLines: minLines,
-          maxLength: maxLength,
-          maxLengthEnforcement: MaxLengthEnforcement.enforced,
-          obscureText: obscureText,
-          onChanged: onChanged,
-          onSubmitted: onSubmitted,
-          onEditingComplete: onEditingComplete,
-          inputFormatters: inputFormatters,
-          enabled: enabled,
-          autofocus: autofocus,
-          textCapitalization: textCapitalization,
-          style: AppText.body,
-          scrollPadding: const EdgeInsets.all(Space.xxxl * 2),
-          decoration: InputDecoration(
-            hintText: hint,
-            helperText: error == null ? helper : null,
-            errorText: error,
-            suffixIcon: suffix,
-            prefixText: prefixText,
-            counterText: '',
+        Semantics(
+          label: optional ? '$label (${S.optional})' : label,
+          child: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            autofillHints: autofillHints,
+            maxLines: obscureText ? 1 : maxLines,
+            minLines: minLines,
+            maxLength: maxLength,
+            maxLengthEnforcement: MaxLengthEnforcement.enforced,
+            obscureText: obscureText,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            onEditingComplete: onEditingComplete,
+            inputFormatters: inputFormatters,
+            enabled: enabled,
+            autofocus: autofocus,
+            textCapitalization: textCapitalization,
+            style: AppText.body,
+            scrollPadding: const EdgeInsets.all(Space.xxxl * 2),
+            decoration: InputDecoration(
+              hintText: hint,
+              helperText: error == null ? helper : null,
+              errorText: error,
+              suffixIcon: suffix,
+              prefixText: prefixText,
+              counterText: '',
+            ),
           ),
         ),
       ],
@@ -106,12 +111,14 @@ class FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text.rich(
-        TextSpan(children: [
-          TextSpan(text: label),
-          if (optional) TextSpan(text: ' (${S.optional})', style: AppText.bodySmall),
-        ]),
-        style: AppText.label,
-      );
+    TextSpan(
+      children: [
+        TextSpan(text: label),
+        if (optional) TextSpan(text: ' (${S.optional})', style: AppText.bodySmall),
+      ],
+    ),
+    style: AppText.label,
+  );
 }
 
 /// Dropdown with the same label-above layout.
@@ -139,12 +146,17 @@ class AppDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FieldLabel(label: label),
-          const SizedBox(height: Space.s),
-          DropdownButtonFormField<T>(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ExcludeSemantics(child: FieldLabel(label: label)),
+      const SizedBox(height: Space.s),
+      MergeSemantics(
+        child: Semantics(
+          label: label,
+          child: DropdownButtonFormField<T>(
+            // Rebuild when the value is changed from outside.
+            key: ValueKey(value),
             items: items,
             initialValue: value,
             onChanged: onChanged,
@@ -153,25 +165,17 @@ class AppDropdown<T> extends StatelessWidget {
             style: AppText.body,
             borderRadius: Radii.inputAll,
             dropdownColor: AppColors.surface,
-            decoration: InputDecoration(
-              hintText: hint,
-              errorText: error,
-              helperText: error == null ? helper : null,
-            ),
+            decoration: InputDecoration(hintText: hint, errorText: error, helperText: error == null ? helper : null),
           ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 }
 
 /// A labelled switch row with optional helper text.
 class SwitchRow extends StatelessWidget {
-  const SwitchRow({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.helper,
-  });
+  const SwitchRow({super.key, required this.label, required this.value, required this.onChanged, this.helper});
 
   final String label;
   final String? helper;
@@ -180,28 +184,28 @@ class SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
-        child: InkWell(
-          borderRadius: Radii.inputAll,
-          onTap: onChanged == null ? null : () => onChanged!(!value),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: Sizes.touch),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(label, style: AppText.itemTitle),
-                      if (helper != null) Text(helper!, style: AppText.bodySmall),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: Space.m),
-                Switch(value: value, onChanged: onChanged),
-              ],
+    child: InkWell(
+      borderRadius: Radii.inputAll,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: Sizes.touch),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: AppText.itemTitle),
+                  if (helper != null) Text(helper!, style: AppText.bodySmall),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(width: Space.m),
+            Switch(value: value, onChanged: onChanged),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

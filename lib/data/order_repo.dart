@@ -143,6 +143,8 @@ class OrderRepo {
         )
         .subscribe();
   }
+
+  Future<void> unwatch(RealtimeChannel c) => supa.removeChannel(c);
 }
 
 final orderRepoProvider = Provider((ref) => const OrderRepo());
