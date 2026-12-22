@@ -46,6 +46,8 @@ jobs:
 
       - name: Test and build
         if: steps.version.outputs.new == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           test -n "$SUPABASE_URL" && test -n "$SUPABASE_ANON_KEY" || { echo "Add the two repository variables first"; exit 1; }
           jq -n '{SUPABASE_URL: env.SUPABASE_URL, SUPABASE_ANON_KEY: env.SUPABASE_ANON_KEY}' > env.json
@@ -55,6 +57,11 @@ jobs:
           flutter build web --release --dart-define-from-file=env.json
           test -f build/web/.htaccess || cp web/.htaccess build/web/.htaccess
           bash tool/slim_build.sh
+          # Hostinger serves .wasm as text/plain without these lines, and the app never opens
+          grep -q 'application/wasm' build/web/.htaccess || { echo "build/web/.htaccess has no application/wasm lines"; exit 1; }
+          VERSION="${TAG#v}"
+          test -d "build/web/canvaskit-$VERSION" || { echo "canvaskit-$VERSION folder missing"; exit 1; }
+          grep -q "canvaskit-$VERSION/" build/web/flutter_bootstrap.js || { echo "flutter_bootstrap.js doesn't point to canvaskit-$VERSION"; exit 1; }
 
       - name: Set the website address
         if: steps.version.outputs.new == 'true'
@@ -70,4 +77,21 @@ jobs:
         run: |
           ZIP="$PWD/fattafat-web-$TAG.zip"
           (cd build/web && zip -qr "$ZIP" .)
-          gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --title "FattaFat $TAG" --generate-notes
+          unzip -l "$ZIP" | grep -qE ' \.htaccess$' || { echo ".htaccess missing from the zip"; exit 1; }
+          unzip -l "$ZIP" | grep -qE ' index\.html$' || { echo "index.html missing from the zip"; exit 1; }
+          # Release notes: this version's section of CHANGELOG.md, then upload steps.
+          VERSION="${TAG#v}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## " { if (on) exit; if (index($0, "## " v) == 1) { on = 1; next } }
+            on { print }' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "Add a ## $VERSION section to CHANGELOG.md"; exit 1; }
+          cat >> notes.md <<EOF_NOTES
+
+          ### Upload to Hostinger
+          1. Download fattafat-web-$TAG.zip below.
+          2. In hPanel File Manager, open the fattafat subdomain's own folder and delete the old files there, and only there.
+          3. Upload the zip, extract it into that folder so index.html sits directly in it, then delete the zip.
+          4. Check that .htaccess is there (turn on hidden files), then clear the Hostinger cache.
+          EOF_NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --title "FattaFat $TAG" --notes-file notes.md

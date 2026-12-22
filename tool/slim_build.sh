@@ -18,4 +18,20 @@ for f in assets/AssetManifest.json; do
   [ -f "$f" ] && jq -c 'with_entries(select(.key | test("MaterialSymbols(Outlined|Sharp)") | not))' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
 test -f .htaccess || cp ../../web/.htaccess .htaccess
+grep -q 'application/wasm' .htaccess || { echo ".htaccess has no application/wasm lines"; exit 1; }
+
+# Debug symbols are never downloaded by visitors.
+[ -d canvaskit ] && find canvaskit -name '*.symbols' -delete
+
+# Give CanvasKit a new address in every release. Browsers that cached the
+# wasm file with a wrong type before a server fix would otherwise keep it.
+version=$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' ../../pubspec.yaml)
+test -n "$version" || { echo "No version in pubspec.yaml"; exit 1; }
+if [ -d canvaskit ]; then
+  rm -rf "canvaskit-$version"
+  mv canvaskit "canvaskit-$version"
+fi
+grep -q 'canvasKitBaseUrl: "canvaskit/"' flutter_bootstrap.js \
+  || { echo "canvasKitBaseUrl not found in flutter_bootstrap.js"; exit 1; }
+sed -i "s#canvasKitBaseUrl: \"canvaskit/\"#canvasKitBaseUrl: \"canvaskit-$version/\"#" flutter_bootstrap.js
 echo "Build slimmed: $(du -sh . | cut -f1) on disk"

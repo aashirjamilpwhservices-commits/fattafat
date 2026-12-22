@@ -36,6 +36,14 @@
       animation: ff-load 1.2s ease-in-out infinite; }
     @keyframes ff-load { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
     @media (prefers-reduced-motion: reduce) { #splash .bar i { animation: none; width: 100%; } }
+    #splash .fail { display: none; flex-direction: column; align-items: center; gap: 16px;
+      text-align: center; padding: 0 24px; max-width: 320px; }
+    #splash .fail p { margin: 0; font-size: 16px; line-height: 24px; }
+    #splash .fail button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 24px;
+      background: #C62F1B; color: #FFFFFF; font: 600 14px/20px Roboto, Arial, sans-serif; cursor: pointer; }
+    #splash .fail button:focus-visible { outline: 2px solid #1F1B1A; outline-offset: 2px; }
+    #splash.failed .bar { display: none; }
+    #splash.failed .fail { display: flex; }
   </style>
 </head>
 <body>
@@ -43,6 +51,10 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="64" height="64" aria-hidden="true"> <rect width="512" height="512" rx="116" fill="#C62F1B"/> <g transform="translate(66 0) skewX(-12)"> <path fill="#FFFFFF" d="M196 116h214a10 10 0 0 1 10 10v48a10 10 0 0 1-10 10H264v50h112a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H264v88a10 10 0 0 1-10 10h-58a10 10 0 0 1-10-10V126a10 10 0 0 1 10-10z"/> <rect x="96" y="234" width="66" height="28" rx="14" fill="#FFB81C"/> <rect x="60" y="290" width="102" height="28" rx="14" fill="#FFB81C"/> <rect x="112" y="346" width="50" height="28" rx="14" fill="#FFB81C"/> </g></svg>
     <div class="name">FattaFat</div>
     <div class="bar"><i></i></div>
+    <div class="fail">
+      <p>FattaFat is taking too long to open</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </div>
   </div>
   <script src="flutter_bootstrap.js" async></script>
 </body>

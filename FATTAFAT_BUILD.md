@@ -813,6 +813,11 @@ Zip the **contents** of `build/web`, so `index.html` is at the top level of `fat
 Put this in `web/.htaccess` so it is copied into the build, and check it is in the zip:
 
 ```apache
+AddType application/wasm .wasm
+<FilesMatch "\.wasm$">
+  ForceType application/wasm
+</FilesMatch>
+
 Options -Indexes
 
 <IfModule mod_rewrite.c>
