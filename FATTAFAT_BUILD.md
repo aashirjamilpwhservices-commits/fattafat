@@ -11,6 +11,18 @@ This is the single source of truth for building FattaFat. It replaces the older 
 5. Use the current stable Flutter and current stable package versions. Check a package's docs when unsure.
 6. If something here can't be done as written, say so and propose the closest option. Don't silently skip it.
 
+**Version 1.1.0: the app as it now is**
+
+This file was written for v1.0.0. Version 1.1.0 changed the parts below; the detail is in `FATTAFAT_V1.1.md` and, for accounts, `FATTAFAT_ACCOUNT_SIMPLE.md`. Everything else in this file still describes the app.
+
+- **Delivery by map, not areas.** The customer drops a pin on a free OpenStreetMap map (tiles and Nominatim address search, no key). Admin sets a hub, a radius for today, distance fee bands and a Rider available switch on **Delivery area** (`/admin/delivery`; the old `/admin/areas` redirects there). `place_order` checks the radius and the rider on the server; the old 12-argument `place_order` is removed by `20261223000009_v1_1_retire_old_order.sql`.
+- **Shop types.** Restaurants belong to a type (Restaurants, Bakeries and any added in **Shop types**, `/admin/shop-types`). Home shows a chip per active type; a new type appears without a release.
+- **Live on both sides.** Orders, reviews and every admin change (prices, availability, radius, store and shop switches, shop types) reach open pages through Realtime within about a second, with refetch on reconnect and when a tab returns. Admin plays one sound per change.
+- **Delivery confirm and reviews.** When the order is out for delivery the customer can tap **I got my order**. After delivery the customer rates the order (1 to 5 stars and a comment) once; staff add a private review that customers never receive. Admin has a **Reviews** screen.
+- **New Home and footer.** Home follows `docs/design/FattaFat home design.png`: red hero with the open or closed line, location bar and Find food, type chips, search for shops and items, FattaFat picks (featured items), active order, Order again. When FattaFat is closed every shop is listed under Opening later. A site footer with links, contact and hours is on every customer page except checkout. `/privacy` explains what is stored.
+- **Dashboard.** `/admin` is a dashboard: store and rider switches, Needs attention, today's figures against yesterday, and orders for the last 7 days.
+- **Simple accounts.** Customers never use a password. At checkout they choose **Guest** (preselected) or **With email**; the order is always placed first. Signing in on another device is an email and a 6-digit code. `/account` (My account) shows all orders for the browser or the email, details for the next order, and Sign out. Details are in section 2, Sign-in.
+
 ## 1. What we are building
 
 FattaFat is a food ordering web app for Talagang city, Pakistan. It runs a 2-week market test: will people order through our own app and pay a delivery fee? We have no restaurant partnerships. Our rider buys the food at menu price, delivers it and collects cash.
@@ -24,7 +36,7 @@ FattaFat is a food ordering web app for Talagang city, Pakistan. It runs a 2-wee
 
 **In scope:** one responsive Flutter web app with a customer side (7 screens plus a public tracking page) and an admin panel at `/admin` (8 screens plus login), on one Supabase backend.
 
-**Not in scope, do not build:** Android or iOS builds, OTP, customer accounts, rider app, restaurant app, online payment, push notifications, coupons, free delivery offers, ratings, onboarding slides, map-radius zones, item variants, dark mode. Sizes such as Half/Full are entered as separate items.
+**Not in scope, do not build:** Android or iOS builds, passwords or social sign-in for customers, rider app, restaurant app, online payment, push notifications, coupons, free delivery offers, onboarding slides, item variants, dark mode. (Since v1.1.0, email accounts with a 6-digit code, ratings and a delivery radius are in scope.) Sizes such as Half/Full are entered as separate items.
 
 **Fixed decisions**
 
@@ -63,15 +75,19 @@ lib/
 | `/order/:orderId/confirmed` | Order confirmed |
 | `/order/:orderId` | Order tracking (own order) |
 | `/orders` | My orders |
+| `/account` | My account (since v1.1.0) |
+| `/privacy` | Privacy (since v1.1.0) |
 | `/track/:token` | Public tracking link |
 | `/admin/login` | Admin login |
-| `/admin`, `/admin/orders`, `/admin/orders/:id`, `/admin/restaurants`, `/admin/menu`, `/admin/areas`, `/admin/settings`, `/admin/customers`, `/admin/reports` | Admin panel |
+| `/admin`, `/admin/orders`, `/admin/orders/:id`, `/admin/restaurants`, `/admin/menu`, `/admin/delivery`, `/admin/shop-types`, `/admin/settings`, `/admin/customers`, `/admin/reviews`, `/admin/reports` | Admin panel (`/admin/areas` redirects to `/admin/delivery`) |
 
 Every `/admin` route except login redirects to `/admin/login` unless the session's `app_metadata.role` is `admin`. This redirect is only for convenience. The database rules are the real protection.
 
 ### Sign-in
 
-- **Customers** never see a login. Reading the menu needs no session. When the customer taps **Place order**, call `signInAnonymously()` only if there is no session, then call `place_order`.
+- **Customers** never need a login. Reading the menu needs no session. When the customer taps **Place order**, call `signInAnonymously()` only if there is no session, then call `place_order`.
+- **Customer email (v1.1.0).** At checkout the customer picks **Guest** (preselected) or **With email**, which asks only for an email. After the order is placed, `save_account_email` attaches the email to every order of this browser's session; if that fails, the order still stands and Order confirmed offers **Add your email**. On another device the customer signs in with `signInWithOtp` (email) and `verifyOTP` (6-digit code, Confirm email stays on). Orders are read by `user_id` **or** an `account_email` that matches the signed-in email (`my_email()` comes from the JWT and is null for anonymous sessions). **Sign out** removes the session, saved details and location from the browser. No passwords, no Google, no transfer codes.
+- **My account** appears in the top bar only after the first order on this browser or when signed in. **Sign in** is in the footer, on the empty My orders page and at checkout.
 - **Admins** sign in with email and password. There is no sign-up screen and no "forgot password" in the MVP.
 - One browser holds one session. If an admin orders as a customer in the same browser, that order belongs to the admin account. Always filter My orders by `user_id = current user id`, because an admin's database access covers everyone's orders. Tell the admin to test the customer side in another browser.
 
@@ -279,10 +295,11 @@ Then: "Cash on delivery", `BillSummary`, and a sticky **Place order, Rs 1,240** 
 - Cancelled orders replace the timeline with a clear message. The own-order page also shows the reason.
 - An unknown token shows "We couldn't find this order" with contact buttons. Never reveal more.
 
-### My orders `/orders`
+### My orders `/orders` and My account `/account`
 
-- The customer's orders on this browser, newest first: number, restaurant, date, total, status.
-- Empty: "No orders yet on this browser", plus "Ordered on another phone? Open the tracking link we sent you."
+- The customer's orders on this browser or for the signed-in email, newest first: number, restaurant, date, total, status, with live updates, **I got my order**, a review prompt and **Order again** after delivery.
+- Empty: "No orders yet on this browser", "Ordered on another phone? Open the tracking link we sent you." and **Ordered on another device? Sign in**.
+- My account adds Signed in as or Add your email, the details used for the next order, and Sign out.
 
 ## 6. Admin panel
 
@@ -765,6 +782,13 @@ where email = 'admin@example.com';
 ```
 
 If fake orders appear, turn on CAPTCHA for sign-ins and add its widget to checkout.
+
+**Email sign-in (v1.1.0)**
+
+5. Authentication → Sign In / Providers → Email: keep **Confirm email** on. The code length is set to **6** digits (done).
+6. Authentication → Emails → SMTP Settings: add your own SMTP sender, for example `noreply@pwhservices.tech` from your Hostinger email. Supabase's built-in sender only mails addresses in your own team and allows about 2 emails an hour, so real customers can't get codes until this is done.
+7. After SMTP is on, Authentication → Emails → Templates: for **Confirm signup** and **Magic link**, set the subject to `Your FattaFat code` and paste the body from `supabase/templates/code_email.html`. It shows only the 6-digit code, no link. (Supabase refuses template changes on the free plan until custom SMTP is set.)
+8. Authentication → Rate Limits: raise **emails sent per hour** to suit your SMTP provider.
 
 ## 9. Sample data for testing
 

@@ -152,6 +152,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ? _TypeChips(types: types, selected: type, compact: compact, onSelected: (t) => setState(() => _type = t))
         : null;
     final search = _HomeSearch(
+      store: status,
       controller: _search,
       shops: shops,
       items: visibleItems,
@@ -212,7 +213,10 @@ class _Hero extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: Sizes.formMaxWidth - Space.xxxl),
           child: Text(
-            S.heroText,
+            // When closed, the owner's own closed message takes the tagline's place.
+            status != null && !status!.openNow && status!.closedMessage.trim().isNotEmpty
+                ? status!.closedMessage.trim()
+                : S.heroText,
             style: (wide ? AppText.body : AppText.bodySmall).copyWith(color: AppColors.onPrimary),
           ),
         ),
@@ -257,11 +261,8 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final open = status.openNow;
     final allDay = status.opensAt == status.closesAt;
-    final msg = status.closedMessage.trim();
     final opens = formatTimeOfDay(status.opensAt);
-    final label = open
-        ? (allDay ? S.openNow : S.heroOpen(formatTimeOfDay(status.closesAt)))
-        : (msg.isEmpty ? S.heroClosed(opens) : '$msg ${S.heroClosed(opens)}');
+    final label = open ? (allDay ? S.openNow : S.heroOpen(formatTimeOfDay(status.closesAt))) : S.heroClosed(opens);
     final fg = open ? AppColors.deliveredFg : AppColors.text;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.xs + 2),
@@ -632,12 +633,14 @@ class _HomeSearch extends StatelessWidget {
     required this.items,
     required this.byId,
     required this.onChanged,
+    this.store,
   });
   final TextEditingController controller;
   final List<RestaurantSummary> shops;
   final List<ShopItem> items;
   final Map<String, RestaurantSummary> byId;
   final VoidCallback onChanged;
+  final StoreStatus? store;
 
   @override
   Widget build(BuildContext context) {
@@ -739,7 +742,7 @@ class _HomeSearch extends StatelessWidget {
                             row(
                               leading: thumb(r.id, r.name, r.imageUrl, r.storeTypeIcon),
                               title: r.name,
-                              subtitle: r.openNow ? S.open : S.opensAtTime(formatTimeOfDay(r.opensAt)),
+                              subtitle: shopStatusLabel(r, store),
                               to: '/r/${r.id}',
                             ),
                         ],
@@ -885,6 +888,18 @@ class _PickCard extends ConsumerWidget {
 
 // ---------------------------------------------------------------- Shops
 
+/// A shop takes orders only while both FattaFat and the shop are open.
+bool shopOpen(RestaurantSummary r, StoreStatus? store) => r.openNow && (store?.openNow ?? true);
+
+/// When ordering from the shop starts: the later of the store's and the shop's opening time.
+String shopOpensAt(RestaurantSummary r, StoreStatus? store) {
+  final s = store?.opensAt;
+  return s == null || r.opensAt.compareTo(s) >= 0 ? r.opensAt : s;
+}
+
+String shopStatusLabel(RestaurantSummary r, StoreStatus? store) =>
+    shopOpen(r, store) ? S.open : S.opensAtTime(formatTimeOfDay(shopOpensAt(r, store)));
+
 class _ShopSections extends ConsumerWidget {
   const _ShopSections({required this.async, required this.shops, required this.onRetry, this.typeName});
   final AsyncValue<List<RestaurantSummary>> async;
@@ -927,13 +942,14 @@ class _ShopSections extends ConsumerWidget {
         onAction: () => whatsappNumber(phone),
       );
     }
+    final store = ref.watch(storeStatusProvider).value;
     final open = [
       for (final r in shops)
-        if (r.openNow) r,
+        if (shopOpen(r, store)) r,
     ];
     final later = [
       for (final r in shops)
-        if (!r.openNow) r,
+        if (!shopOpen(r, store)) r,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -968,14 +984,16 @@ class RestaurantCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = restaurant;
-    final muted = !r.openNow;
+    final store = ref.watch(storeStatusProvider).value;
+    final isOpen = shopOpen(r, store);
+    final muted = !isOpen;
     final loc = ref.watch(deliveryLocationProvider);
     final quote = ref.watch(deliveryQuoteProvider).value;
     final min = ref.watch(minDeliveryFeeProvider);
     final fee = loc != null && quote != null
         ? (quote.ok ? S.deliveryShort(formatPrice(quote.fee ?? 0)) : null)
         : (min == null ? null : S.fromDelivery(formatPrice(min)));
-    final first = r.openNow ? S.open : S.opensAtTime(formatTimeOfDay(r.opensAt));
+    final first = shopStatusLabel(r, store);
     final rest = [S.aboutMinutes(r.etaMinutes), ?fee].join(' · ');
     return AppCard(
       padding: EdgeInsets.zero,
@@ -1013,7 +1031,7 @@ class RestaurantCard extends ConsumerWidget {
                       TextSpan(
                         text: first,
                         style: TextStyle(
-                          color: r.openNow ? AppColors.deliveredFg : AppColors.textMuted,
+                          color: isOpen ? AppColors.deliveredFg : AppColors.textMuted,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

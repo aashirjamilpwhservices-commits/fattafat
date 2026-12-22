@@ -216,10 +216,13 @@ class PageScaffold extends StatelessWidget {
           scroll = RefreshIndicator(onRefresh: onRefresh!, child: scroll);
         }
         if (bottomBar == null) return scroll;
+        // Two focus groups: Tab goes through the whole page before the bar.
         return Column(
           children: [
-            Expanded(child: scroll),
-            StickyBottomBar(maxWidth: maxWidth, child: bottomBar!),
+            Expanded(child: FocusTraversalGroup(child: scroll)),
+            FocusTraversalGroup(
+              child: StickyBottomBar(maxWidth: maxWidth, child: bottomBar!),
+            ),
           ],
         );
       },
@@ -378,6 +381,7 @@ class InfoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     liveRegion: true,
     child: DecoratedBox(
       decoration: BoxDecoration(color: background, borderRadius: Radii.inputAll),

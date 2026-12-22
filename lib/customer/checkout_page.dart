@@ -51,7 +51,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     _F.email: TextEditingController(text: ref.read(accountProvider).email ?? ''),
   };
   late bool _withEmail = ref.read(accountProvider).withEmail;
-  final _focus = {for (final f in _F.values) f: FocusNode()};
+  // The location node only lets errors scroll to the map card; it is not a Tab stop.
+  final _focus = {for (final f in _F.values) f: FocusNode(skipTraversal: f == _F.location)};
   final _touched = <_F>{};
   final _errors = <_F, String?>{};
   bool _busy = false;
@@ -62,6 +63,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   int _cartVersion = -1;
 
   ({String text, String? action, String? route, bool contact})? _banner;
+  final _bannerKey = GlobalKey();
 
   @override
   void initState() {
@@ -170,6 +172,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           _busy = false;
           _banner = (text: S.networkFail, action: null, route: null, contact: false);
         });
+        _showBanner();
       }
       return;
     }
@@ -243,6 +246,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     if (e.network) {
       setState(() => _banner = (text: S.networkFail, action: null, route: null, contact: false));
+      _showBanner();
       return;
     }
     switch (e.code) {
@@ -294,11 +298,25 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         _setBanner(S.errNotSignedIn);
       default:
         setState(() => _banner = (text: S.errUnknown, action: null, route: null, contact: true));
+        _showBanner();
     }
   }
 
-  void _setBanner(String text, {String? action, String? route}) =>
-      setState(() => _banner = (text: text, action: action, route: route, contact: false));
+  void _setBanner(String text, {String? action, String? route}) {
+    setState(() => _banner = (text: text, action: action, route: route, contact: false));
+    _showBanner();
+  }
+
+  /// The banner sits under the bill, near the button; bring it into view so a
+  /// refused order never looks like nothing happened.
+  void _showBanner() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _bannerKey.currentContext;
+      if (mounted && ctx != null) {
+        Scrollable.ensureVisible(ctx, alignment: 0.5, duration: Motion.of(context, Motion.normal));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -383,6 +401,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               const SizedBox(height: Space.s),
               Focus(
                 focusNode: _focus[_F.location],
+                includeSemantics: false,
                 child: loc == null
                     ? Align(
                         alignment: Alignment.centerLeft,
@@ -500,6 +519,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               if (_banner != null) ...[
                 const SizedBox(height: Space.l),
                 InfoBanner.error(
+                  key: _bannerKey,
                   text: _banner!.text,
                   icon: AppIcons.error,
                   action: _banner!.contact

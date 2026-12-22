@@ -13,9 +13,18 @@ jq -c 'map(select(.family != "packages/material_symbols_icons/MaterialSymbolsOut
 mv "$manifest.tmp" "$manifest"
 rm -f assets/packages/material_symbols_icons/lib/fonts/MaterialSymbolsOutlined.ttf \
       assets/packages/material_symbols_icons/lib/fonts/MaterialSymbolsSharp.ttf
+# Font Awesome: only the WhatsApp logo from the Brands font is used, so the
+# Solid and Regular fonts (about 216 KB compressed) go too.
+jq -e 'map(.family) | index("packages/font_awesome_flutter/FontAwesomeBrands")' "$manifest" >/dev/null \
+  || { echo "Font Awesome Brands font missing from $manifest"; exit 1; }
+jq -c 'map(select(.family != "packages/font_awesome_flutter/FontAwesomeSolid"
+                  and .family != "packages/font_awesome_flutter/FontAwesomeRegular"))' "$manifest" > "$manifest.tmp"
+mv "$manifest.tmp" "$manifest"
+rm -f assets/packages/font_awesome_flutter/lib/fonts/Font-Awesome-7-Free-Solid-900.otf \
+      assets/packages/font_awesome_flutter/lib/fonts/Font-Awesome-7-Free-Regular-400.otf
 # AssetManifest lists files too; drop the removed fonts from it.
 for f in assets/AssetManifest.json; do
-  [ -f "$f" ] && jq -c 'with_entries(select(.key | test("MaterialSymbols(Outlined|Sharp)") | not))' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  [ -f "$f" ] && jq -c 'with_entries(select(.key | test("MaterialSymbols(Outlined|Sharp)|Font-Awesome-7-Free-(Solid|Regular)") | not))' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
 test -f .htaccess || cp ../../web/.htaccess .htaccess
 grep -q 'application/wasm' .htaccess || { echo ".htaccess has no application/wasm lines"; exit 1; }
