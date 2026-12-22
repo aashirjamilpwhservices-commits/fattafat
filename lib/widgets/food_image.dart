@@ -38,8 +38,7 @@ class FoodImage extends StatelessWidget {
     final placeholder = ColoredBox(
       color: AppColors.surfaceDim,
       child: Center(
-        child: Icon(AppIcons.restaurant,
-            color: AppColors.outline, size: size == null ? Sizes.iconLarge : Sizes.icon),
+        child: Icon(AppIcons.restaurant, color: AppColors.outline, size: size == null ? Sizes.iconLarge : Sizes.icon),
       ),
     );
 
@@ -51,11 +50,7 @@ class FoodImage extends StatelessWidget {
             gaplessPlayback: true,
             cacheWidth: size == null ? null : (size! * 2).round(),
             frameBuilder: (context, child, frame, sync) => sync || frame != null
-                ? AnimatedOpacity(
-                    opacity: 1,
-                    duration: Motion.of(context, Motion.normal),
-                    child: child,
-                  )
+                ? AnimatedOpacity(opacity: 1, duration: Motion.of(context, Motion.normal), child: child)
                 : placeholder,
             errorBuilder: (_, _, _) => placeholder,
           );
@@ -63,10 +58,26 @@ class FoodImage extends StatelessWidget {
     if (greyed) {
       img = ColorFiltered(
         colorFilter: const ColorFilter.matrix([
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0, 0, 0, 0.6, 0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.6,
+          0,
         ]),
         child: img,
       );

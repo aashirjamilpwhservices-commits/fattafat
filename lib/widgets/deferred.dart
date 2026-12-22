@@ -19,19 +19,17 @@ class _DeferredWidgetState extends State<DeferredWidget> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<void>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.done && !snap.hasError) return widget.builder();
-          if (snap.hasError) {
-            return Scaffold(
-              body: ErrorState(onRetry: () => setState(() => _future = widget.load())),
-            );
-          }
-          return const Scaffold(
-            body: Center(
-              child: SizedBox(width: Sizes.cartPanelWidth / 2, child: LinearProgressIndicator()),
-            ),
-          );
-        },
+    future: _future,
+    builder: (context, snap) {
+      if (snap.connectionState == ConnectionState.done && !snap.hasError) return widget.builder();
+      if (snap.hasError) {
+        return Scaffold(body: ErrorState(onRetry: () => setState(() => _future = widget.load())));
+      }
+      return const Scaffold(
+        body: Center(
+          child: SizedBox(width: Sizes.cartPanelWidth / 2, child: LinearProgressIndicator()),
+        ),
       );
+    },
+  );
 }

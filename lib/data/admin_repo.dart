@@ -25,32 +25,56 @@ class AdminRepo {
   Future<void> signOut() => supa.auth.signOut();
 
   // ---------- Settings ----------
-  Future<StoreStatus> settings() async =>
-      StoreStatus.fromJson(await supa.from('store_status').select().single());
+  Future<StoreStatus> settings() async => StoreStatus.fromJson(await supa.from('store_status').select().single());
 
   Future<void> updateSettings(Map<String, dynamic> values) async {
     await supa.from('settings').update(values).eq('id', 1);
   }
 
-  // ---------- Areas ----------
-  Future<List<Area>> areas() async {
-    final rows = await supa.from('areas').select().order('sort_order', ascending: true).order('name', ascending: true);
-    return rows.map(Area.fromJson).toList();
+  // ---------- Delivery area ----------
+  Future<List<DeliveryBand>> bands() async {
+    final rows = await supa.from('delivery_bands').select().order('up_to_km', ascending: true);
+    return rows.map(DeliveryBand.fromJson).toList();
   }
 
-  Future<void> saveArea(String? id, Map<String, dynamic> values) async {
+  Future<void> saveBand(String? id, num upToKm, num fee) async {
+    final v = {'up_to_km': upToKm, 'fee': fee};
     if (id == null) {
-      await supa.from('areas').insert(values);
+      await supa.from('delivery_bands').insert(v);
     } else {
-      await supa.from('areas').update(values).eq('id', id);
+      await supa.from('delivery_bands').update(v).eq('id', id);
     }
   }
 
-  Future<void> deleteArea(String id) => supa.from('areas').delete().eq('id', id);
+  Future<void> deleteBand(String id) => supa.from('delivery_bands').delete().eq('id', id);
+
+  // ---------- Shop types ----------
+  Future<List<StoreType>> storeTypes() async {
+    final rows = await supa
+        .from('store_types')
+        .select()
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
+    return rows.map(StoreType.fromJson).toList();
+  }
+
+  Future<void> saveStoreType(String? id, Map<String, dynamic> values) async {
+    if (id == null) {
+      await supa.from('store_types').insert(values);
+    } else {
+      await supa.from('store_types').update(values).eq('id', id);
+    }
+  }
+
+  Future<void> deleteStoreType(String id) => supa.from('store_types').delete().eq('id', id);
 
   // ---------- Restaurants ----------
   Future<List<Restaurant>> restaurants() async {
-    final rows = await supa.from('restaurants').select().order('sort_order', ascending: true).order('name', ascending: true);
+    final rows = await supa
+        .from('restaurants')
+        .select()
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
     return rows.map(Restaurant.fromJson).toList();
   }
 
@@ -123,8 +147,12 @@ class AdminRepo {
   static const bucket = 'images';
 
   /// Uploads with progress (0.0 to 1.0) and returns the public URL.
-  Future<String> uploadImage(Uint8List bytes, String contentType, String ext,
-      {void Function(double)? onProgress}) async {
+  Future<String> uploadImage(
+    Uint8List bytes,
+    String contentType,
+    String ext, {
+    void Function(double)? onProgress,
+  }) async {
     final name = '${const Uuid().v4()}.$ext';
     final token = supa.auth.currentSession?.accessToken;
     if (token == null) throw StateError('NOT_SIGNED_IN');
@@ -182,10 +210,10 @@ class AdminRepo {
   }
 
   Future<void> setStatus(String id, OrderStatus status, {String? cancelReason}) async {
-    await supa.from('orders').update({
-      'status': status.db,
-      if (status == OrderStatus.cancelled) 'cancel_reason': cancelReason,
-    }).eq('id', id);
+    await supa
+        .from('orders')
+        .update({'status': status.db, if (status == OrderStatus.cancelled) 'cancel_reason': cancelReason})
+        .eq('id', id);
   }
 
   Future<void> saveOrderAdmin(String orderId, Map<String, dynamic> values) async {
@@ -196,8 +224,10 @@ class AdminRepo {
     });
   }
 
-  RealtimeChannel watchOrders(void Function(PostgresChangePayload p) onChange,
-      void Function(RealtimeSubscribeStatus s, Object? e) onStatus) {
+  RealtimeChannel watchOrders(
+    void Function(PostgresChangePayload p) onChange,
+    void Function(RealtimeSubscribeStatus s, Object? e) onStatus,
+  ) {
     return supa
         .channel('admin-orders')
         .onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'orders', callback: onChange)
@@ -231,8 +261,7 @@ class AdminRepo {
     return rows.map(AreaSale.fromJson).toList();
   }
 
-  Future<TestSummary> testSummary() async =>
-      TestSummary.fromJson(await supa.from('test_summary').select().single());
+  Future<TestSummary> testSummary() async => TestSummary.fromJson(await supa.from('test_summary').select().single());
 
   Future<List<CustomerStat>> customers() async {
     final rows = await supa.from('customer_stats').select().order('last_order', ascending: false);
@@ -243,9 +272,9 @@ class AdminRepo {
 final adminRepoProvider = Provider((ref) => const AdminRepo());
 
 final adminSettingsProvider = FutureProvider<StoreStatus>((ref) => ref.watch(adminRepoProvider).settings());
-final adminAreasProvider = FutureProvider<List<Area>>((ref) => ref.watch(adminRepoProvider).areas());
-final adminRestaurantsProvider =
-    FutureProvider<List<Restaurant>>((ref) => ref.watch(adminRepoProvider).restaurants());
+final adminBandsProvider = FutureProvider<List<DeliveryBand>>((ref) => ref.watch(adminRepoProvider).bands());
+final adminStoreTypesProvider = FutureProvider<List<StoreType>>((ref) => ref.watch(adminRepoProvider).storeTypes());
+final adminRestaurantsProvider = FutureProvider<List<Restaurant>>((ref) => ref.watch(adminRepoProvider).restaurants());
 
 class AdminMenu {
   const AdminMenu(this.categories, this.items);

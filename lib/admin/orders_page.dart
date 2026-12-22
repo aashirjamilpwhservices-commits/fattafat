@@ -21,6 +21,8 @@ import '../widgets/order_timeline.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_widgets.dart';
+import '../core/map_config.dart';
+import '../widgets/osm_map.dart' show MapPreview;
 import 'order_watch.dart';
 
 enum DateFilter {
@@ -473,6 +475,14 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
           const Text(S.delivery, style: AppText.label),
           const SizedBox(height: Space.xs),
           Text('${o.address}, ${o.areaName}', style: AppText.body),
+          if (o.distanceKm != null) ...[
+            const SizedBox(height: Space.xs),
+            IconText(icon: AppIcons.rider, text: S.distanceKm(formatKm(o.distanceKm!))),
+          ],
+          if (o.lat != null && o.lng != null) ...[
+            const SizedBox(height: Space.m),
+            MapPreview(lat: o.lat!, lng: o.lng!, height: 180),
+          ],
           if ((o.landmark ?? '').trim().isNotEmpty) ...[
             const SizedBox(height: Space.s),
             KeyValueRow(label: S.landmarkLabel, value: o.landmark!),
@@ -494,9 +504,9 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               ),
               if (o.lat != null && o.lng != null)
                 AppButton.tonal(
-                  label: S.openMap,
+                  label: S.openInGoogleMaps,
                   icon: AppIcons.map,
-                  onPressed: () => openUrl(mapLink(o.lat!, o.lng!)),
+                  onPressed: () => openUrl(MapConfig.googleMapsLink(o.lat!, o.lng!)),
                 ),
               AppButton.outlined(
                 label: S.sendTracking,

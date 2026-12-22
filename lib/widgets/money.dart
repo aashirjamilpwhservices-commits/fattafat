@@ -14,8 +14,7 @@ class PriceText extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(formatPrice(value), style: AppText.tabular(style).copyWith(color: color));
+  Widget build(BuildContext context) => Text(formatPrice(value), style: AppText.tabular(style).copyWith(color: color));
 }
 
 /// Subtotal, Delivery fee, Total. Same block everywhere.
@@ -69,8 +68,7 @@ class BillSummary extends StatelessWidget {
               : formatPrice(total),
           strong: true,
         ),
-        if (showCash)
-          const IconText(icon: AppIcons.cash, text: S.cashOnDelivery),
+        if (showCash) const IconText(icon: AppIcons.cash, text: S.cashOnDelivery),
       ],
     );
   }

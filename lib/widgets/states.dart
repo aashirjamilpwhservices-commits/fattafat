@@ -28,41 +28,38 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: Sizes.readingMaxWidth),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.xxl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ExcludeSemantics(
-                  child: DecoratedBox(
-                    decoration: const BoxDecoration(color: AppColors.surfaceDim, shape: BoxShape.circle),
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.l),
-                      child: Icon(icon, size: Sizes.iconLarge, color: AppColors.outline),
-                    ),
-                  ),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: Sizes.readingMaxWidth),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.xxl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: DecoratedBox(
+                decoration: const BoxDecoration(color: AppColors.surfaceDim, shape: BoxShape.circle),
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.l),
+                  child: Icon(icon, size: Sizes.iconLarge, color: AppColors.outline),
                 ),
-                const SizedBox(height: Space.l),
-                Text(message, style: AppText.title, textAlign: TextAlign.center),
-                if (helper != null) ...[
-                  const SizedBox(height: Space.xs),
-                  Text(helper!, style: AppText.bodySmall, textAlign: TextAlign.center),
-                ],
-                if (actionLabel != null) ...[
-                  const SizedBox(height: Space.xl),
-                  AppButton(label: actionLabel!, icon: actionIcon, onPressed: onAction),
-                ],
-                if (secondary != null) ...[
-                  const SizedBox(height: Space.s),
-                  secondary!,
-                ],
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: Space.l),
+            Text(message, style: AppText.title, textAlign: TextAlign.center),
+            if (helper != null) ...[
+              const SizedBox(height: Space.xs),
+              Text(helper!, style: AppText.bodySmall, textAlign: TextAlign.center),
+            ],
+            if (actionLabel != null) ...[
+              const SizedBox(height: Space.xl),
+              AppButton(label: actionLabel!, icon: actionIcon, onPressed: onAction),
+            ],
+            if (secondary != null) ...[const SizedBox(height: Space.s), secondary!],
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Error with Try again.
@@ -73,12 +70,12 @@ class ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EmptyState(
-        icon: AppIcons.wifiOff,
-        message: message,
-        actionLabel: S.tryAgain,
-        actionIcon: AppIcons.refresh,
-        onAction: onRetry,
-      );
+    icon: AppIcons.wifiOff,
+    message: message,
+    actionLabel: S.tryAgain,
+    actionIcon: AppIcons.refresh,
+    onAction: onRetry,
+  );
 }
 
 /// Shimmer-free skeleton block. Matches the shape of what is loading.
@@ -93,15 +90,12 @@ class Skeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Pulse(
-        child: Container(
-          width: width,
-          height: height,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceDim,
-            borderRadius: BorderRadius.circular(radius),
-          ),
-        ),
-      );
+    child: Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(color: AppColors.surfaceDim, borderRadius: BorderRadius.circular(radius)),
+    ),
+  );
 }
 
 /// Skeleton for an aspect-ratio image.
@@ -111,9 +105,9 @@ class SkeletonImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AspectRatio(
-        aspectRatio: aspectRatio,
-        child: const Skeleton.box(height: double.infinity),
-      );
+    aspectRatio: aspectRatio,
+    child: const Skeleton.box(height: double.infinity),
+  );
 }
 
 /// Several text-line skeletons.
@@ -123,20 +117,17 @@ class SkeletonLines extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: S.loading,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < lines; i++) ...[
-              if (i > 0) const SizedBox(height: Space.s),
-              FractionallySizedBox(
-                widthFactor: i == 0 ? 0.6 : (i.isEven ? 0.9 : 0.75),
-                child: const Skeleton(),
-              ),
-            ],
-          ],
-        ),
-      );
+    label: S.loading,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < lines; i++) ...[
+          if (i > 0) const SizedBox(height: Space.s),
+          FractionallySizedBox(widthFactor: i == 0 ? 0.6 : (i.isEven ? 0.9 : 0.75), child: const Skeleton()),
+        ],
+      ],
+    ),
+  );
 }
 
 class _Pulse extends StatefulWidget {
@@ -148,8 +139,7 @@ class _Pulse extends StatefulWidget {
 }
 
 class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: Motion.skeletonPulse);
+  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.skeletonPulse);
 
   @override
   void didChangeDependencies() {
@@ -169,7 +159,7 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => FadeTransition(
-        opacity: Tween(begin: 1.0, end: 0.55).animate(CurvedAnimation(parent: _c, curve: Motion.standard)),
-        child: widget.child,
-      );
+    opacity: Tween(begin: 1.0, end: 0.55).animate(CurvedAnimation(parent: _c, curve: Motion.standard)),
+    child: widget.child,
+  );
 }

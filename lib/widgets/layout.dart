@@ -52,23 +52,23 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: Space.sectionTitleToContent),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(header: true, child: Text(title, style: AppText.title)),
-                  if (subtitle != null) Text(subtitle!, style: AppText.bodySmall),
-                ],
-              ),
-            ),
-            ?trailing,
-          ],
+    padding: const EdgeInsets.only(bottom: Space.sectionTitleToContent),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(header: true, child: Text(title, style: AppText.title)),
+              if (subtitle != null) Text(subtitle!, style: AppText.bodySmall),
+            ],
+          ),
         ),
-      );
+        ?trailing,
+      ],
+    ),
+  );
 }
 
 /// Page title (headline) with optional subtitle and actions.
@@ -80,26 +80,25 @@ class PageTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: Space.titleToContent),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: Space.m,
-          runSpacing: Space.s,
+    padding: const EdgeInsets.only(bottom: Space.titleToContent),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.m,
+      runSpacing: Space.s,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(header: true, child: Text(title, style: AppText.headline)),
-                if (subtitle != null) Text(subtitle!, style: AppText.bodySmall),
-              ],
-            ),
-            if (actions.isNotEmpty)
-              Wrap(spacing: Space.s, runSpacing: Space.s, children: actions),
+            Semantics(header: true, child: Text(title, style: AppText.headline)),
+            if (subtitle != null) Text(subtitle!, style: AppText.bodySmall),
           ],
         ),
-      );
+        if (actions.isNotEmpty) Wrap(spacing: Space.s, runSpacing: Space.s, children: actions),
+      ],
+    ),
+  );
 }
 
 /// Horizontal padding that keeps content within [maxWidth], centered,
@@ -144,37 +143,43 @@ class PageScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      final insets = pageInsets(c.maxWidth, maxWidth);
-      Widget scroll = CustomScrollView(
-        controller: controller,
-        slivers: [
-          if (header != null) SliverToBoxAdapter(child: header),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(insets.left, insets.top, insets.right,
-                slivers == null ? insets.bottom : 0),
-            sliver: SliverList.list(children: [
-              if (title != null) PageTitle(title: title!, subtitle: subtitle, actions: actions),
-              ...children,
-            ]),
-          ),
-          if (slivers != null)
-            for (final s in slivers!)
-              SliverPadding(padding: EdgeInsets.symmetric(horizontal: insets.left), sliver: s),
-          if (slivers != null) SliverToBoxAdapter(child: SizedBox(height: insets.bottom)),
-        ],
-      );
-      if (onRefresh != null) {
-        scroll = RefreshIndicator(onRefresh: onRefresh!, child: scroll);
-      }
-      if (bottomBar == null) return scroll;
-      return Column(
-        children: [
-          Expanded(child: scroll),
-          StickyBottomBar(maxWidth: maxWidth, child: bottomBar!),
-        ],
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, c) {
+        final insets = pageInsets(c.maxWidth, maxWidth);
+        Widget scroll = CustomScrollView(
+          controller: controller,
+          slivers: [
+            if (header != null) SliverToBoxAdapter(child: header),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(insets.left, insets.top, insets.right, slivers == null ? insets.bottom : 0),
+              sliver: SliverList.list(
+                children: [
+                  if (title != null) PageTitle(title: title!, subtitle: subtitle, actions: actions),
+                  ...children,
+                ],
+              ),
+            ),
+            if (slivers != null)
+              for (final s in slivers!)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: insets.left),
+                  sliver: s,
+                ),
+            if (slivers != null) SliverToBoxAdapter(child: SizedBox(height: insets.bottom)),
+          ],
+        );
+        if (onRefresh != null) {
+          scroll = RefreshIndicator(onRefresh: onRefresh!, child: scroll);
+        }
+        if (bottomBar == null) return scroll;
+        return Column(
+          children: [
+            Expanded(child: scroll),
+            StickyBottomBar(maxWidth: maxWidth, child: bottomBar!),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -186,17 +191,17 @@ class StickyBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, c) {
-          final insets = pageInsets(c.maxWidth, maxWidth, top: Space.m, bottom: Space.m);
-          return DecoratedBox(
-            decoration: const BoxDecoration(color: AppColors.surface, boxShadow: Shadows.softUp),
-            child: SafeArea(
-              top: false,
-              child: Padding(padding: insets, child: child),
-            ),
-          );
-        },
+    builder: (context, c) {
+      final insets = pageInsets(c.maxWidth, maxWidth, top: Space.m, bottom: Space.m);
+      return DecoratedBox(
+        decoration: const BoxDecoration(color: AppColors.surface, boxShadow: Shadows.softUp),
+        child: SafeArea(
+          top: false,
+          child: Padding(padding: insets, child: child),
+        ),
       );
+    },
+  );
 }
 
 /// Constrains a form to 560 wide, left aligned within the page.
@@ -207,9 +212,12 @@ class FormWidth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
-      );
+    alignment: Alignment.topLeft,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: child,
+    ),
+  );
 }
 
 /// Vertical stack with a fixed gap between children.
@@ -233,15 +241,12 @@ class Spaced extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: crossAxisAlignment,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) SizedBox(height: gap),
-            children[i],
-          ],
-        ],
-      );
+    crossAxisAlignment: crossAxisAlignment,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+    ],
+  );
 }
 
 /// Icon followed by text with the 8 gap.
@@ -262,13 +267,17 @@ class IconText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ExcludeSemantics(child: Icon(icon, size: iconSize, color: color)),
-          const SizedBox(width: Space.iconToText),
-          Flexible(child: Text(text, style: style.copyWith(color: color))),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ExcludeSemantics(
+        child: Icon(icon, size: iconSize, color: color),
+      ),
+      const SizedBox(width: Space.iconToText),
+      Flexible(
+        child: Text(text, style: style.copyWith(color: color)),
+      ),
+    ],
+  );
 }
 
 /// Simple label/value row used in bills and detail panels.
@@ -284,7 +293,9 @@ class KeyValueRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: Text(label, style: strong ? style : style.copyWith(color: AppColors.textMuted))),
+        Expanded(
+          child: Text(label, style: strong ? style : style.copyWith(color: AppColors.textMuted)),
+        ),
         const SizedBox(width: Space.l),
         Text(value, style: AppText.tabular(style), textAlign: TextAlign.end),
       ],
@@ -304,16 +315,16 @@ class InfoBanner extends StatelessWidget {
   });
 
   const InfoBanner.warning({super.key, required this.text, required this.icon, this.action})
-      : background = AppColors.placedBg,
-        foreground = AppColors.placedFg;
+    : background = AppColors.placedBg,
+      foreground = AppColors.placedFg;
 
   const InfoBanner.error({super.key, required this.text, required this.icon, this.action})
-      : background = AppColors.primaryContainer,
-        foreground = AppColors.onPrimaryContainer;
+    : background = AppColors.primaryContainer,
+      foreground = AppColors.onPrimaryContainer;
 
   const InfoBanner.success({super.key, required this.text, required this.icon, this.action})
-      : background = AppColors.deliveredBg,
-        foreground = AppColors.deliveredFg;
+    : background = AppColors.deliveredBg,
+      foreground = AppColors.deliveredFg;
 
   final String text;
   final IconData icon;
@@ -323,34 +334,36 @@ class InfoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        liveRegion: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: background, borderRadius: Radii.inputAll),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
-              runSpacing: Space.s,
-              spacing: Space.m,
+    liveRegion: true,
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: background, borderRadius: Radii.inputAll),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          runSpacing: Space.s,
+          spacing: Space.m,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ExcludeSemantics(child: Icon(icon, color: foreground, size: Sizes.icon)),
-                    const SizedBox(width: Space.iconToText),
-                    Flexible(
-                      child: Text(text, style: AppText.body.copyWith(color: foreground)),
-                    ),
-                  ],
+                ExcludeSemantics(
+                  child: Icon(icon, color: foreground, size: Sizes.icon),
                 ),
-                ?action,
+                const SizedBox(width: Space.iconToText),
+                Flexible(
+                  child: Text(text, style: AppText.body.copyWith(color: foreground)),
+                ),
               ],
             ),
-          ),
+            ?action,
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Grid with a fixed number of columns that sizes rows to their content.
@@ -371,9 +384,11 @@ class ResponsiveGrid extends StatelessWidget {
         rowChildren.add(Expanded(child: idx < children.length ? children[idx] : const SizedBox()));
       }
       if (rows.isNotEmpty) rows.add(SizedBox(height: gap));
-      rows.add(IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: rowChildren),
-      ));
+      rows.add(
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: rowChildren),
+        ),
+      );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
   }

@@ -13,6 +13,7 @@ import '../widgets/app_text_field.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import 'admin_widgets.dart';
+import 'delivery_page.dart' show RiderSwitch;
 import 'order_watch.dart';
 import 'orders_page.dart';
 
@@ -47,10 +48,10 @@ class DashboardPage extends ConsumerWidget {
           IconText(icon: icon, text: label),
           const SizedBox(height: Space.s),
           FittedBox(
- fit: BoxFit.scaleDown,
- alignment: Alignment.centerLeft,
- child: Text(value, style: AppText.tabular(AppText.headline), maxLines: 1),
-),
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: AppText.tabular(AppText.headline), maxLines: 1),
+          ),
         ],
       ),
     );
@@ -75,14 +76,20 @@ class DashboardPage extends ConsumerWidget {
 
     final store = settings.hasValue
         ? AppCard(
-            child: SwitchRow(
-              label: S.storeSwitch,
-              helper: settings.requireValue.isOpen ? S.storeOpenHelp : S.storeClosedHelp,
-              value: settings.requireValue.isOpen,
-              onChanged: (v) async {
-                final ok = await runSave(context, () => ref.read(adminRepoProvider).updateSettings({'is_open': v}));
-                if (ok) ref.invalidate(adminSettingsProvider);
-              },
+            child: Column(
+              children: [
+                RiderSwitch(settings: settings.requireValue),
+                const Divider(height: Space.l),
+                SwitchRow(
+                  label: S.storeSwitch,
+                  helper: settings.requireValue.isOpen ? S.storeOpenHelp : S.storeClosedHelp,
+                  value: settings.requireValue.isOpen,
+                  onChanged: (v) async {
+                    final ok = await runSave(context, () => ref.read(adminRepoProvider).updateSettings({'is_open': v}));
+                    if (ok) ref.invalidate(adminSettingsProvider);
+                  },
+                ),
+              ],
             ),
           )
         : const SizedBox.shrink();

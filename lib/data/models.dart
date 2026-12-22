@@ -2,6 +2,7 @@ import '../widgets/status_chip.dart';
 
 num _n(Object? v) => v is num ? v : num.parse('$v');
 num? _nn(Object? v) => v == null ? null : _n(v);
+double _d(Object? v) => v is num ? v.toDouble() : double.parse('$v');
 DateTime? _dt(Object? v) => v == null ? null : DateTime.parse('$v');
 
 class StoreStatus {
@@ -13,8 +14,21 @@ class StoreStatus {
     required this.contactNumber,
     required this.closedMessage,
     required this.openNow,
+    this.hubLat = defaultHubLat,
+    this.hubLng = defaultHubLng,
+    this.radiusKm = 5,
+    this.riderAvailable = true,
+    this.riderOffMessage = '',
   });
 
+  /// Talagang center, the default hub.
+  static const defaultHubLat = 32.9277, defaultHubLng = 72.4156;
+
+  final double hubLat;
+  final double hubLng;
+  final num radiusKm;
+  final bool riderAvailable;
+  final String riderOffMessage;
   final bool isOpen;
   final String opensAt;
   final String closesAt;
@@ -24,26 +38,39 @@ class StoreStatus {
   final bool openNow;
 
   factory StoreStatus.fromJson(Map<String, dynamic> j) => StoreStatus(
-        isOpen: j['is_open'] as bool,
-        opensAt: j['opens_at'] as String,
-        closesAt: j['closes_at'] as String,
-        minOrder: _n(j['min_order']),
-        contactNumber: j['contact_number'] as String,
-        closedMessage: j['closed_message'] as String,
-        openNow: (j['open_now'] as bool?) ?? false,
-      );
+    isOpen: j['is_open'] as bool,
+    opensAt: j['opens_at'] as String,
+    closesAt: j['closes_at'] as String,
+    minOrder: _n(j['min_order']),
+    contactNumber: j['contact_number'] as String,
+    closedMessage: j['closed_message'] as String,
+    openNow: (j['open_now'] as bool?) ?? false,
+    hubLat: j['hub_lat'] == null ? defaultHubLat : _d(j['hub_lat']),
+    hubLng: j['hub_lng'] == null ? defaultHubLng : _d(j['hub_lng']),
+    radiusKm: j['delivery_radius_km'] == null ? 5 : _n(j['delivery_radius_km']),
+    riderAvailable: (j['rider_available'] as bool?) ?? true,
+    riderOffMessage: (j['rider_off_message'] as String?) ?? '',
+  );
 
   /// Used only until settings load, so contact buttons always work.
   static const fallback = StoreStatus(
-    isOpen: false, opensAt: '18:00:00', closesAt: '22:00:00', minOrder: 0,
-    contactNumber: '03085162578', closedMessage: '', openNow: false,
+    isOpen: false,
+    opensAt: '18:00:00',
+    closesAt: '22:00:00',
+    minOrder: 0,
+    contactNumber: '03085162578',
+    closedMessage: '',
+    openNow: false,
   );
 }
 
 class Area {
   const Area({
-    required this.id, required this.name, required this.deliveryFee,
-    this.isActive = true, this.sortOrder = 0,
+    required this.id,
+    required this.name,
+    required this.deliveryFee,
+    this.isActive = true,
+    this.sortOrder = 0,
   });
   final String id;
   final String name;
@@ -52,24 +79,39 @@ class Area {
   final int sortOrder;
 
   factory Area.fromJson(Map<String, dynamic> j) => Area(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        deliveryFee: _n(j['delivery_fee']),
-        isActive: (j['is_active'] as bool?) ?? true,
-        sortOrder: (j['sort_order'] as int?) ?? 0,
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    deliveryFee: _n(j['delivery_fee']),
+    isActive: (j['is_active'] as bool?) ?? true,
+    sortOrder: (j['sort_order'] as int?) ?? 0,
+  );
 
   Map<String, dynamic> toJson() => {
-        'name': name, 'delivery_fee': deliveryFee, 'is_active': isActive, 'sort_order': sortOrder,
-      };
+    'name': name,
+    'delivery_fee': deliveryFee,
+    'is_active': isActive,
+    'sort_order': sortOrder,
+  };
 }
 
 /// A restaurant as customers see it (restaurant_list view).
 class RestaurantSummary {
   const RestaurantSummary({
-    required this.id, required this.name, required this.imageUrl, required this.opensAt,
-    required this.closesAt, required this.etaMinutes, required this.sortOrder, required this.openNow,
+    required this.id,
+    required this.name,
+    required this.imageUrl,
+    required this.opensAt,
+    required this.closesAt,
+    required this.etaMinutes,
+    required this.sortOrder,
+    required this.openNow,
+    this.storeTypeId,
+    this.storeType,
+    this.storeTypeIcon,
   });
+  final String? storeTypeId;
+  final String? storeType;
+  final String? storeTypeIcon;
   final String id;
   final String name;
   final String? imageUrl;
@@ -80,24 +122,36 @@ class RestaurantSummary {
   final bool openNow;
 
   factory RestaurantSummary.fromJson(Map<String, dynamic> j) => RestaurantSummary(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        imageUrl: j['image_url'] as String?,
-        opensAt: j['opens_at'] as String,
-        closesAt: j['closes_at'] as String,
-        etaMinutes: j['eta_minutes'] as int,
-        sortOrder: (j['sort_order'] as int?) ?? 0,
-        openNow: (j['open_now'] as bool?) ?? false,
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    imageUrl: j['image_url'] as String?,
+    opensAt: j['opens_at'] as String,
+    closesAt: j['closes_at'] as String,
+    etaMinutes: j['eta_minutes'] as int,
+    sortOrder: (j['sort_order'] as int?) ?? 0,
+    openNow: (j['open_now'] as bool?) ?? false,
+    storeTypeId: j['store_type_id'] as String?,
+    storeType: j['store_type'] as String?,
+    storeTypeIcon: j['store_type_icon'] as String?,
+  );
 }
 
 /// Full restaurant row (admin).
 class Restaurant {
   const Restaurant({
-    required this.id, required this.name, this.phone, this.imageUrl,
-    required this.opensAt, required this.closesAt, required this.etaMinutes,
-    required this.isOpen, required this.isActive, required this.sortOrder,
+    required this.id,
+    required this.name,
+    this.phone,
+    this.imageUrl,
+    required this.opensAt,
+    required this.closesAt,
+    required this.etaMinutes,
+    required this.isOpen,
+    required this.isActive,
+    required this.sortOrder,
+    this.storeTypeId,
   });
+  final String? storeTypeId;
   final String id;
   final String name;
   final String? phone;
@@ -110,17 +164,18 @@ class Restaurant {
   final int sortOrder;
 
   factory Restaurant.fromJson(Map<String, dynamic> j) => Restaurant(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        phone: j['phone'] as String?,
-        imageUrl: j['image_url'] as String?,
-        opensAt: j['opens_at'] as String,
-        closesAt: j['closes_at'] as String,
-        etaMinutes: j['eta_minutes'] as int,
-        isOpen: j['is_open'] as bool,
-        isActive: j['is_active'] as bool,
-        sortOrder: (j['sort_order'] as int?) ?? 0,
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    phone: j['phone'] as String?,
+    imageUrl: j['image_url'] as String?,
+    opensAt: j['opens_at'] as String,
+    closesAt: j['closes_at'] as String,
+    etaMinutes: j['eta_minutes'] as int,
+    isOpen: j['is_open'] as bool,
+    isActive: j['is_active'] as bool,
+    sortOrder: (j['sort_order'] as int?) ?? 0,
+    storeTypeId: j['store_type_id'] as String?,
+  );
 }
 
 class Category {
@@ -131,18 +186,28 @@ class Category {
   final int sortOrder;
 
   factory Category.fromJson(Map<String, dynamic> j) => Category(
-        id: j['id'] as String,
-        restaurantId: j['restaurant_id'] as String,
-        name: j['name'] as String,
-        sortOrder: (j['sort_order'] as int?) ?? 0,
-      );
+    id: j['id'] as String,
+    restaurantId: j['restaurant_id'] as String,
+    name: j['name'] as String,
+    sortOrder: (j['sort_order'] as int?) ?? 0,
+  );
 }
 
 class MenuItem {
   const MenuItem({
-    required this.id, required this.categoryId, required this.name, this.description,
-    required this.price, this.imageUrl, required this.isAvailable, required this.sortOrder,
+    required this.id,
+    required this.categoryId,
+    required this.name,
+    this.description,
+    required this.price,
+    this.imageUrl,
+    required this.isAvailable,
+    required this.sortOrder,
+    this.unitLabel,
+    this.isFeatured = false,
   });
+  final String? unitLabel;
+  final bool isFeatured;
   final String id;
   final String categoryId;
   final String name;
@@ -153,42 +218,73 @@ class MenuItem {
   final int sortOrder;
 
   factory MenuItem.fromJson(Map<String, dynamic> j) => MenuItem(
-        id: j['id'] as String,
-        categoryId: j['category_id'] as String,
-        name: j['name'] as String,
-        description: j['description'] as String?,
-        price: _n(j['price']),
-        imageUrl: j['image_url'] as String?,
-        isAvailable: j['is_available'] as bool,
-        sortOrder: (j['sort_order'] as int?) ?? 0,
-      );
+    id: j['id'] as String,
+    categoryId: j['category_id'] as String,
+    name: j['name'] as String,
+    description: j['description'] as String?,
+    price: _n(j['price']),
+    imageUrl: j['image_url'] as String?,
+    isAvailable: j['is_available'] as bool,
+    sortOrder: (j['sort_order'] as int?) ?? 0,
+    unitLabel: j['unit_label'] as String?,
+    isFeatured: (j['is_featured'] as bool?) ?? false,
+  );
 }
 
 class OrderItem {
-  const OrderItem({required this.name, required this.price, required this.quantity, this.menuItemId});
+  const OrderItem({required this.name, required this.price, required this.quantity, this.menuItemId, this.unitLabel});
+  final String? unitLabel;
   final String? menuItemId;
   final String name;
   final num price;
   final int quantity;
 
   factory OrderItem.fromJson(Map<String, dynamic> j) => OrderItem(
-        menuItemId: j['menu_item_id'] as String?,
-        name: j['name'] as String,
-        price: _n(j['price']),
-        quantity: j['quantity'] as int,
-      );
+    menuItemId: j['menu_item_id'] as String?,
+    name: j['name'] as String,
+    price: _n(j['price']),
+    quantity: j['quantity'] as int,
+    unitLabel: j['unit_label'] as String?,
+  );
 }
 
 class Order {
   const Order({
-    required this.id, required this.orderNumber, required this.trackingToken, required this.userId,
-    required this.restaurantId, required this.restaurantName, required this.etaMinutes,
-    required this.areaName, required this.status, required this.customerName,
-    required this.customerPhone, required this.address, this.landmark, this.lat, this.lng,
-    this.note, required this.subtotal, required this.deliveryFee, required this.total,
-    this.cancelReason, this.confirmedAt, this.outAt, this.deliveredAt, this.cancelledAt,
-    required this.createdAt, this.items = const [], this.admin,
+    required this.id,
+    required this.orderNumber,
+    required this.trackingToken,
+    required this.userId,
+    required this.restaurantId,
+    required this.restaurantName,
+    required this.etaMinutes,
+    required this.areaName,
+    required this.status,
+    required this.customerName,
+    required this.customerPhone,
+    required this.address,
+    this.landmark,
+    this.lat,
+    this.lng,
+    this.note,
+    required this.subtotal,
+    required this.deliveryFee,
+    required this.total,
+    this.cancelReason,
+    this.confirmedAt,
+    this.outAt,
+    this.deliveredAt,
+    this.cancelledAt,
+    required this.createdAt,
+    this.items = const [],
+    this.admin,
+    this.distanceKm,
+    this.customerReceivedAt,
+    this.accountEmail,
   });
+
+  final num? distanceKm;
+  final DateTime? customerReceivedAt;
+  final String? accountEmail;
 
   final String id;
   final String orderNumber;
@@ -221,11 +317,11 @@ class Order {
   int get itemCount => items.fold(0, (a, b) => a + b.quantity);
 
   Map<OrderStatus, DateTime?> get times => {
-        OrderStatus.placed: createdAt,
-        OrderStatus.confirmed: confirmedAt,
-        OrderStatus.outForDelivery: outAt,
-        OrderStatus.delivered: deliveredAt,
-      };
+    OrderStatus.placed: createdAt,
+    OrderStatus.confirmed: confirmedAt,
+    OrderStatus.outForDelivery: outAt,
+    OrderStatus.delivered: deliveredAt,
+  };
 
   factory Order.fromJson(Map<String, dynamic> j) {
     final adminRaw = j['order_admin'];
@@ -260,31 +356,54 @@ class Order {
           .map((e) => OrderItem.fromJson(e as Map<String, dynamic>))
           .toList(),
       admin: adminJson == null ? null : OrderAdmin.fromJson(adminJson as Map<String, dynamic>),
+      distanceKm: _nn(j['distance_km']),
+      customerReceivedAt: _dt(j['customer_received_at']),
+      accountEmail: j['account_email'] as String?,
     );
   }
 }
 
 class OrderAdmin {
-  const OrderAdmin({this.costPaid, this.riderCost, this.whyUs, this.adminNote});
+  const OrderAdmin({
+    this.costPaid,
+    this.riderCost,
+    this.whyUs,
+    this.adminNote,
+    this.customerRating,
+    this.customerReview,
+  });
+  final int? customerRating;
+  final String? customerReview;
   final num? costPaid;
   final num? riderCost;
   final String? whyUs;
   final String? adminNote;
 
   factory OrderAdmin.fromJson(Map<String, dynamic> j) => OrderAdmin(
-        costPaid: _nn(j['cost_paid']),
-        riderCost: _nn(j['rider_cost']),
-        whyUs: j['why_us'] as String?,
-        adminNote: j['admin_note'] as String?,
-      );
+    costPaid: _nn(j['cost_paid']),
+    riderCost: _nn(j['rider_cost']),
+    whyUs: j['why_us'] as String?,
+    adminNote: j['admin_note'] as String?,
+    customerRating: j['customer_rating'] as int?,
+    customerReview: j['customer_review'] as String?,
+  );
 }
 
 /// What the public tracking link returns. No personal details.
 class TrackedOrder {
   const TrackedOrder({
-    required this.orderNumber, required this.status, required this.restaurantName,
-    required this.etaMinutes, required this.subtotal, required this.deliveryFee, required this.total,
-    required this.createdAt, this.confirmedAt, this.outAt, this.deliveredAt, this.cancelledAt,
+    required this.orderNumber,
+    required this.status,
+    required this.restaurantName,
+    required this.etaMinutes,
+    required this.subtotal,
+    required this.deliveryFee,
+    required this.total,
+    required this.createdAt,
+    this.confirmedAt,
+    this.outAt,
+    this.deliveredAt,
+    this.cancelledAt,
     required this.items,
   });
 
@@ -303,36 +422,43 @@ class TrackedOrder {
   final List<OrderItem> items;
 
   Map<OrderStatus, DateTime?> get times => {
-        OrderStatus.placed: createdAt,
-        OrderStatus.confirmed: confirmedAt,
-        OrderStatus.outForDelivery: outAt,
-        OrderStatus.delivered: deliveredAt,
-      };
+    OrderStatus.placed: createdAt,
+    OrderStatus.confirmed: confirmedAt,
+    OrderStatus.outForDelivery: outAt,
+    OrderStatus.delivered: deliveredAt,
+  };
 
   factory TrackedOrder.fromJson(Map<String, dynamic> j) => TrackedOrder(
-        orderNumber: j['order_number'] as String,
-        status: OrderStatus.parse(j['status'] as String),
-        restaurantName: j['restaurant_name'] as String,
-        etaMinutes: j['eta_minutes'] as int,
-        subtotal: _n(j['subtotal']),
-        deliveryFee: _n(j['delivery_fee']),
-        total: _n(j['total']),
-        createdAt: DateTime.parse(j['created_at'] as String),
-        confirmedAt: _dt(j['confirmed_at']),
-        outAt: _dt(j['out_at']),
-        deliveredAt: _dt(j['delivered_at']),
-        cancelledAt: _dt(j['cancelled_at']),
-        items: ((j['items'] as List?) ?? const [])
-            .map((e) => OrderItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    orderNumber: j['order_number'] as String,
+    status: OrderStatus.parse(j['status'] as String),
+    restaurantName: j['restaurant_name'] as String,
+    etaMinutes: j['eta_minutes'] as int,
+    subtotal: _n(j['subtotal']),
+    deliveryFee: _n(j['delivery_fee']),
+    total: _n(j['total']),
+    createdAt: DateTime.parse(j['created_at'] as String),
+    confirmedAt: _dt(j['confirmed_at']),
+    outAt: _dt(j['out_at']),
+    deliveredAt: _dt(j['delivered_at']),
+    cancelledAt: _dt(j['cancelled_at']),
+    items: ((j['items'] as List?) ?? const []).map((e) => OrderItem.fromJson(e as Map<String, dynamic>)).toList(),
+  );
 
   factory TrackedOrder.fromOrder(Order o) => TrackedOrder(
-        orderNumber: o.orderNumber, status: o.status, restaurantName: o.restaurantName,
-        etaMinutes: o.etaMinutes, subtotal: o.subtotal, deliveryFee: o.deliveryFee, total: o.total,
-        createdAt: o.createdAt, confirmedAt: o.confirmedAt, outAt: o.outAt,
-        deliveredAt: o.deliveredAt, cancelledAt: o.cancelledAt, items: o.items,
-      );
+    orderNumber: o.orderNumber,
+    status: o.status,
+    restaurantName: o.restaurantName,
+    etaMinutes: o.etaMinutes,
+    subtotal: o.subtotal,
+    deliveryFee: o.deliveryFee,
+    total: o.total,
+    createdAt: o.createdAt,
+    confirmedAt: o.confirmedAt,
+    outAt: o.outAt,
+    deliveredAt: o.deliveredAt,
+    cancelledAt: o.cancelledAt,
+    items: o.items,
+  );
 }
 
 class PlacedOrder {
@@ -343,17 +469,21 @@ class PlacedOrder {
   final String trackingToken;
 
   factory PlacedOrder.fromJson(Map<String, dynamic> j) => PlacedOrder(
-        id: j['id'] as String,
-        orderNumber: j['order_number'] as String,
-        total: _n(j['total']),
-        trackingToken: j['tracking_token'] as String,
-      );
+    id: j['id'] as String,
+    orderNumber: j['order_number'] as String,
+    total: _n(j['total']),
+    trackingToken: j['tracking_token'] as String,
+  );
 }
 
 class CustomerStat {
   const CustomerStat({
-    required this.phone, required this.name, required this.orders,
-    required this.deliveredOrders, required this.lastOrder, required this.isRepeat,
+    required this.phone,
+    required this.name,
+    required this.orders,
+    required this.deliveredOrders,
+    required this.lastOrder,
+    required this.isRepeat,
   });
   final String phone;
   final String name;
@@ -363,19 +493,24 @@ class CustomerStat {
   final bool isRepeat;
 
   factory CustomerStat.fromJson(Map<String, dynamic> j) => CustomerStat(
-        phone: j['customer_phone'] as String,
-        name: j['name'] as String,
-        orders: j['orders'] as int,
-        deliveredOrders: j['delivered_orders'] as int,
-        lastOrder: DateTime.parse(j['last_order'] as String),
-        isRepeat: j['is_repeat'] as bool,
-      );
+    phone: j['customer_phone'] as String,
+    name: j['name'] as String,
+    orders: j['orders'] as int,
+    deliveredOrders: j['delivered_orders'] as int,
+    lastOrder: DateTime.parse(j['last_order'] as String),
+    isRepeat: j['is_repeat'] as bool,
+  );
 }
 
 class DailyReport {
   const DailyReport({
-    required this.day, required this.orders, required this.delivered, required this.cancelled,
-    required this.sales, required this.profit, required this.missingCosts,
+    required this.day,
+    required this.orders,
+    required this.delivered,
+    required this.cancelled,
+    required this.sales,
+    required this.profit,
+    required this.missingCosts,
   });
   final DateTime day;
   final int orders;
@@ -386,18 +521,24 @@ class DailyReport {
   final int missingCosts;
 
   factory DailyReport.fromJson(Map<String, dynamic> j) => DailyReport(
-        day: DateTime.parse(j['day'] as String),
-        orders: j['orders'] as int,
-        delivered: j['delivered'] as int,
-        cancelled: j['cancelled'] as int,
-        sales: _n(j['sales']),
-        profit: _n(j['profit']),
-        missingCosts: j['missing_costs'] as int,
-      );
+    day: DateTime.parse(j['day'] as String),
+    orders: j['orders'] as int,
+    delivered: j['delivered'] as int,
+    cancelled: j['cancelled'] as int,
+    sales: _n(j['sales']),
+    profit: _n(j['profit']),
+    missingCosts: j['missing_costs'] as int,
+  );
 }
 
 class ItemSale {
-  const ItemSale({required this.day, required this.restaurantName, required this.itemName, required this.quantity, required this.sales});
+  const ItemSale({
+    required this.day,
+    required this.restaurantName,
+    required this.itemName,
+    required this.quantity,
+    required this.sales,
+  });
   final DateTime day;
   final String restaurantName;
   final String itemName;
@@ -405,12 +546,12 @@ class ItemSale {
   final num sales;
 
   factory ItemSale.fromJson(Map<String, dynamic> j) => ItemSale(
-        day: DateTime.parse(j['day'] as String),
-        restaurantName: j['restaurant_name'] as String,
-        itemName: j['item_name'] as String,
-        quantity: (j['quantity'] as num).toInt(),
-        sales: _n(j['sales']),
-      );
+    day: DateTime.parse(j['day'] as String),
+    restaurantName: j['restaurant_name'] as String,
+    itemName: j['item_name'] as String,
+    quantity: (j['quantity'] as num).toInt(),
+    sales: _n(j['sales']),
+  );
 }
 
 class AreaSale {
@@ -421,24 +562,98 @@ class AreaSale {
   final num sales;
 
   factory AreaSale.fromJson(Map<String, dynamic> j) => AreaSale(
-        day: DateTime.parse(j['day'] as String),
-        areaName: j['area_name'] as String,
-        orders: j['orders'] as int,
-        sales: _n(j['sales']),
-      );
+    day: DateTime.parse(j['day'] as String),
+    areaName: j['area_name'] as String,
+    orders: j['orders'] as int,
+    sales: _n(j['sales']),
+  );
 }
 
 class TestSummary {
-  const TestSummary({required this.deliveredOrders, required this.customers, required this.repeatCustomers, required this.repeatRate});
+  const TestSummary({
+    required this.deliveredOrders,
+    required this.customers,
+    required this.repeatCustomers,
+    required this.repeatRate,
+  });
   final int deliveredOrders;
   final int customers;
   final int repeatCustomers;
   final num repeatRate;
 
   factory TestSummary.fromJson(Map<String, dynamic> j) => TestSummary(
-        deliveredOrders: (j['delivered_orders'] as num).toInt(),
-        customers: j['customers'] as int,
-        repeatCustomers: j['repeat_customers'] as int,
-        repeatRate: _n(j['repeat_rate']),
-      );
+    deliveredOrders: (j['delivered_orders'] as num).toInt(),
+    customers: j['customers'] as int,
+    repeatCustomers: j['repeat_customers'] as int,
+    repeatRate: _n(j['repeat_rate']),
+  );
+}
+
+/// A fee band: up to [upToKm] costs [fee].
+class DeliveryBand {
+  const DeliveryBand({this.id, required this.upToKm, required this.fee});
+  final String? id;
+  final num upToKm;
+  final num fee;
+
+  factory DeliveryBand.fromJson(Map<String, dynamic> j) =>
+      DeliveryBand(id: j['id'] as String?, upToKm: _n(j['up_to_km']), fee: _n(j['fee']));
+}
+
+/// What delivery_quote returns. [reason] is LOCATION_REQUIRED, OUT_OF_RANGE or RIDER_UNAVAILABLE.
+class DeliveryQuote {
+  const DeliveryQuote({required this.ok, this.reason, this.distanceKm, this.fee, this.radiusKm});
+  final bool ok;
+  final String? reason;
+  final num? distanceKm;
+  final num? fee;
+  final num? radiusKm;
+
+  factory DeliveryQuote.fromJson(Map<String, dynamic> j) => DeliveryQuote(
+    ok: j['ok'] as bool,
+    reason: j['reason'] as String?,
+    distanceKm: _nn(j['distance_km']),
+    fee: _nn(j['fee']),
+    radiusKm: _nn(j['radius_km']),
+  );
+}
+
+/// Where the customer wants delivery, chosen on the map.
+class DeliveryLocation {
+  const DeliveryLocation({required this.lat, required this.lng, this.areaName = '', this.line = ''});
+  final double lat;
+  final double lng;
+
+  /// Neighbourhood from the address lookup, or empty.
+  final String areaName;
+
+  /// Street or place name from the lookup, used to fill the address.
+  final String line;
+
+  Map<String, dynamic> toJson() => {'lat': lat, 'lng': lng, 'area': areaName, 'line': line};
+
+  factory DeliveryLocation.fromJson(Map<String, dynamic> j) => DeliveryLocation(
+    lat: _d(j['lat']),
+    lng: _d(j['lng']),
+    areaName: (j['area'] as String?) ?? '',
+    line: (j['line'] as String?) ?? '',
+  );
+}
+
+/// A shop type such as Restaurants or Bakeries.
+class StoreType {
+  const StoreType({required this.id, required this.name, required this.icon, this.isActive = true, this.sortOrder = 0});
+  final String id;
+  final String name;
+  final String icon;
+  final bool isActive;
+  final int sortOrder;
+
+  factory StoreType.fromJson(Map<String, dynamic> j) => StoreType(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    icon: (j['icon'] as String?) ?? 'storefront',
+    isActive: (j['is_active'] as bool?) ?? true,
+    sortOrder: (j['sort_order'] as int?) ?? 0,
+  );
 }

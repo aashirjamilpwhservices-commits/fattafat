@@ -7,6 +7,7 @@ import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart';
 import '../data/catalog_repo.dart';
+import '../data/location_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
@@ -18,7 +19,7 @@ Future<void> refreshCart(WidgetRef ref) async {
   if (cart.isEmpty) return;
   ref.invalidate(storeStatusProvider);
   ref.invalidate(restaurantsProvider);
-  ref.invalidate(activeAreasProvider);
+  ref.invalidate(deliveryBandsProvider);
   final fresh = await ref.read(catalogRepoProvider).itemsById(cart.lines.map((l) => l.menuItemId).toList());
   ref.read(cartProvider.notifier).applyFresh(fresh);
 }
@@ -61,10 +62,7 @@ class _CartPageState extends ConsumerState<CartPage> {
             InfoBanner.error(
               text: S.loadError,
               icon: AppIcons.wifiOff,
-              action: AppButton.tonal(
-                label: S.tryAgain,
-                onPressed: () => setState(() => _refresh = refreshCart(ref)),
-              ),
+              action: AppButton.tonal(label: S.tryAgain, onPressed: () => setState(() => _refresh = refreshCart(ref))),
             ),
             const SizedBox(height: Space.l),
           ],

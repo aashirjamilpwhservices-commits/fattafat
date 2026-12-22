@@ -66,10 +66,13 @@ class MyOrdersPage extends ConsumerWidget {
     } else if (async.hasError) {
       body = ErrorState(onRetry: () => ref.invalidate(myOrdersProvider));
     } else {
-      body = const Spaced(gap: Space.m, children: [
-        AppCard(child: SkeletonLines(lines: 3)),
-        AppCard(child: SkeletonLines(lines: 3)),
-      ]);
+      body = const Spaced(
+        gap: Space.m,
+        children: [
+          AppCard(child: SkeletonLines(lines: 3)),
+          AppCard(child: SkeletonLines(lines: 3)),
+        ],
+      );
     }
 
     return PageScaffold(

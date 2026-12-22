@@ -30,16 +30,16 @@ class QtyStepper extends StatelessWidget {
       label: itemName,
       value: '$quantity',
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.primaryContainer,
-          borderRadius: Radii.pillAll,
-        ),
+        decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: Radii.pillAll),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              icon: Icon(quantity <= 1 ? AppIcons.delete : AppIcons.remove,
-                  size: Sizes.iconInButton, color: AppColors.onPrimaryContainer),
+              icon: Icon(
+                quantity <= 1 ? AppIcons.delete : AppIcons.remove,
+                size: Sizes.iconInButton,
+                color: AppColors.onPrimaryContainer,
+              ),
               tooltip: quantity <= 1 ? S.delete : S.decrease,
               onPressed: !enabled ? null : () => quantity <= 1 ? onRemove() : onChanged(quantity - 1),
             ),

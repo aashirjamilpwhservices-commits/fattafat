@@ -183,6 +183,8 @@ class _RestaurantFormState extends ConsumerState<_RestaurantForm> {
   late bool _isOpen = r?.isOpen ?? true;
   late bool _isActive = r?.isActive ?? true;
   late String? _image = r?.imageUrl;
+  late String? _typeId = r?.storeTypeId;
+  String? _typeErr;
   final _uploaded = <String>[];
   String? _nameErr, _etaErr, _phoneErr;
   bool _busy = false;
@@ -201,13 +203,15 @@ class _RestaurantFormState extends ConsumerState<_RestaurantForm> {
       _nameErr = _name.text.trim().isEmpty ? S.required : null;
       _etaErr = eta == null || eta <= 0 ? S.enterNumber : null;
       _phoneErr = _phone.text.trim().isNotEmpty && !isValidPhone(_phone.text) ? S.badContact : null;
+      _typeErr = _typeId == null ? S.chooseShopType : null;
     });
-    if (_nameErr != null || _etaErr != null || _phoneErr != null) return;
+    if (_nameErr != null || _etaErr != null || _phoneErr != null || _typeErr != null) return;
     setState(() => _busy = true);
     final repo = ref.read(adminRepoProvider);
     final ok = await runSave(context, () async {
       await repo.saveRestaurant(r?.id, {
         'name': _name.text.trim(),
+        'store_type_id': _typeId,
         'phone': _phone.text.trim().isEmpty ? null : normalizePhone(_phone.text),
         'image_url': _image,
         'opens_at': _opens,
@@ -271,6 +275,35 @@ class _RestaurantFormState extends ConsumerState<_RestaurantForm> {
           error: _nameErr,
           maxLength: 80,
           textCapitalization: TextCapitalization.words,
+        ),
+        Builder(
+          builder: (context) {
+            final types = ref.watch(adminStoreTypesProvider).value ?? const <StoreType>[];
+            if (_typeId == null && types.isNotEmpty && r == null) _typeId = types.first.id;
+            return AppDropdown<String>(
+              label: S.shopType,
+              hint: S.chooseShopType,
+              value: types.any((t) => t.id == _typeId) ? _typeId : null,
+              error: _typeErr,
+              items: [
+                for (final t in types)
+                  DropdownMenuItem(
+                    value: t.id,
+                    child: Row(
+                      children: [
+                        Icon(AppIcons.shopType(t.icon), size: Sizes.iconInButton),
+                        const SizedBox(width: Space.s),
+                        Text(t.name),
+                      ],
+                    ),
+                  ),
+              ],
+              onChanged: (v) => setState(() {
+                _typeId = v;
+                _typeErr = null;
+              }),
+            );
+          },
         ),
         AppTextField(
           label: S.restaurantPhone,

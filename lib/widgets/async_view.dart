@@ -6,13 +6,7 @@ import 'states.dart';
 /// Renders loading (skeleton), error with Try again, and data states.
 /// Keeps showing old data while refreshing.
 class AsyncView<T> extends StatelessWidget {
-  const AsyncView({
-    super.key,
-    required this.value,
-    required this.data,
-    required this.loading,
-    required this.onRetry,
-  });
+  const AsyncView({super.key, required this.value, required this.data, required this.loading, required this.onRetry});
 
   final AsyncValue<T> value;
   final Widget Function(T data) data;

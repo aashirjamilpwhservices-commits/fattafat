@@ -8,9 +8,21 @@ import 'models.dart';
 
 /// Error codes raised by place_order.
 const placeOrderCodes = {
-  'STORE_CLOSED', 'RESTAURANT_CLOSED', 'ITEM_UNAVAILABLE', 'PRICE_CHANGED', 'BELOW_MIN_ORDER',
-  'AREA_NOT_SERVED', 'BAD_PHONE', 'MISSING_DETAILS', 'TEXT_TOO_LONG', 'BAD_QUANTITY',
-  'EMPTY_CART', 'TOO_MANY_OPEN_ORDERS', 'NOT_SIGNED_IN',
+  'STORE_CLOSED',
+  'RESTAURANT_CLOSED',
+  'ITEM_UNAVAILABLE',
+  'PRICE_CHANGED',
+  'BELOW_MIN_ORDER',
+  'LOCATION_REQUIRED',
+  'OUT_OF_RANGE',
+  'RIDER_UNAVAILABLE',
+  'BAD_PHONE',
+  'MISSING_DETAILS',
+  'TEXT_TOO_LONG',
+  'BAD_QUANTITY',
+  'EMPTY_CART',
+  'TOO_MANY_OPEN_ORDERS',
+  'NOT_SIGNED_IN',
 };
 
 class PlaceOrderException implements Exception {
@@ -40,32 +52,37 @@ class OrderRepo {
   Future<PlacedOrder> placeOrder({
     required String clientRef,
     required String restaurantId,
-    required String areaId,
+    required String areaName,
     required String name,
     required String phone,
     required String address,
     String? landmark,
-    double? lat,
-    double? lng,
+    required double lat,
+    required double lng,
     String? note,
     required List<({String menuItemId, int quantity})> items,
     required num expectedTotal,
   }) async {
     Future<PlacedOrder> call() async {
-      final res = await supa.rpc('place_order', params: {
-        'p_client_ref': clientRef,
-        'p_restaurant_id': restaurantId,
-        'p_area_id': areaId,
-        'p_name': name,
-        'p_phone': phone,
-        'p_address': address,
-        'p_landmark': landmark,
-        'p_lat': lat,
-        'p_lng': lng,
-        'p_note': note,
-        'p_items': [for (final i in items) {'menu_item_id': i.menuItemId, 'quantity': i.quantity}],
-        'p_expected_total': expectedTotal,
-      });
+      final res = await supa.rpc(
+        'place_order',
+        params: {
+          'p_client_ref': clientRef,
+          'p_restaurant_id': restaurantId,
+          'p_area_name': areaName,
+          'p_name': name,
+          'p_phone': phone,
+          'p_address': address,
+          'p_landmark': landmark,
+          'p_lat': lat,
+          'p_lng': lng,
+          'p_note': note,
+          'p_items': [
+            for (final i in items) {'menu_item_id': i.menuItemId, 'quantity': i.quantity},
+          ],
+          'p_expected_total': expectedTotal,
+        },
+      );
       return PlacedOrder.fromJson(Map<String, dynamic>.from(res as Map));
     }
 
@@ -151,8 +168,8 @@ final orderRepoProvider = Provider((ref) => const OrderRepo());
 
 final myOrdersProvider = FutureProvider<List<Order>>((ref) => ref.watch(orderRepoProvider).myOrders());
 
-final ownOrderProvider =
-    FutureProvider.family<Order?, String>((ref, id) => ref.watch(orderRepoProvider).order(id));
+final ownOrderProvider = FutureProvider.family<Order?, String>((ref, id) => ref.watch(orderRepoProvider).order(id));
 
-final trackedOrderProvider =
-    FutureProvider.family<TrackedOrder?, String>((ref, token) => ref.watch(orderRepoProvider).track(token));
+final trackedOrderProvider = FutureProvider.family<TrackedOrder?, String>(
+  (ref, token) => ref.watch(orderRepoProvider).track(token),
+);

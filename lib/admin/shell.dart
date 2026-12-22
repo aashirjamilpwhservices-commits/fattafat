@@ -21,7 +21,8 @@ const _all = [
   _Dest('/admin/orders', S.navAdminOrders, AppIcons.orders),
   _Dest('/admin/restaurants', S.navRestaurants, AppIcons.store),
   _Dest('/admin/menu', S.navMenu, AppIcons.menuBook),
-  _Dest('/admin/areas', S.navAreas, AppIcons.areas),
+  _Dest('/admin/delivery', S.navDelivery, AppIcons.areas),
+  _Dest('/admin/shop-types', S.navShopTypes, AppIcons.category),
   _Dest('/admin/settings', S.navSettings, AppIcons.settings),
   _Dest('/admin/customers', S.navCustomers, AppIcons.people),
   _Dest('/admin/reports', S.navReports, AppIcons.reports),
@@ -177,7 +178,7 @@ class AdminShell extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final i in [2, 4, 5, 6, 7])
+            for (final i in [2, 4, 5, 6, 7, 8])
               ListTile(
                 leading: Icon(_all[i].icon),
                 title: Text(_all[i].label),

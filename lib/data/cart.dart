@@ -33,27 +33,33 @@ class CartLine {
 
   num get lineTotal => price * quantity;
 
-  CartLine copyWith({int? quantity, num? price, num? oldPrice, bool clearOld = false, bool? unavailable, String? name, String? imageUrl}) =>
-      CartLine(
-        menuItemId: menuItemId,
-        name: name ?? this.name,
-        price: price ?? this.price,
-        quantity: quantity ?? this.quantity,
-        imageUrl: imageUrl ?? this.imageUrl,
-        oldPrice: clearOld ? null : (oldPrice ?? this.oldPrice),
-        unavailable: unavailable ?? this.unavailable,
-      );
+  CartLine copyWith({
+    int? quantity,
+    num? price,
+    num? oldPrice,
+    bool clearOld = false,
+    bool? unavailable,
+    String? name,
+    String? imageUrl,
+  }) => CartLine(
+    menuItemId: menuItemId,
+    name: name ?? this.name,
+    price: price ?? this.price,
+    quantity: quantity ?? this.quantity,
+    imageUrl: imageUrl ?? this.imageUrl,
+    oldPrice: clearOld ? null : (oldPrice ?? this.oldPrice),
+    unavailable: unavailable ?? this.unavailable,
+  );
 
-  Map<String, dynamic> toJson() =>
-      {'id': menuItemId, 'name': name, 'price': price, 'qty': quantity, 'img': imageUrl};
+  Map<String, dynamic> toJson() => {'id': menuItemId, 'name': name, 'price': price, 'qty': quantity, 'img': imageUrl};
 
   factory CartLine.fromJson(Map<String, dynamic> j) => CartLine(
-        menuItemId: j['id'] as String,
-        name: j['name'] as String,
-        price: j['price'] as num,
-        quantity: j['qty'] as int,
-        imageUrl: j['img'] as String?,
-      );
+    menuItemId: j['id'] as String,
+    name: j['name'] as String,
+    price: j['price'] as num,
+    quantity: j['qty'] as int,
+    imageUrl: j['img'] as String?,
+  );
 }
 
 class Cart {
@@ -75,18 +81,16 @@ class Cart {
   int quantityOf(String id) => lines.where((l) => l.menuItemId == id).fold(0, (a, l) => a + l.quantity);
 
   Map<String, dynamic> toJson() => {
-        'restaurantId': restaurantId,
-        'restaurantName': restaurantName,
-        'lines': lines.map((l) => l.toJson()).toList(),
-      };
+    'restaurantId': restaurantId,
+    'restaurantName': restaurantName,
+    'lines': lines.map((l) => l.toJson()).toList(),
+  };
 
   factory Cart.fromJson(Map<String, dynamic> j) => Cart(
-        restaurantId: j['restaurantId'] as String?,
-        restaurantName: j['restaurantName'] as String?,
-        lines: ((j['lines'] as List?) ?? const [])
-            .map((e) => CartLine.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    restaurantId: j['restaurantId'] as String?,
+    restaurantName: j['restaurantName'] as String?,
+    lines: ((j['lines'] as List?) ?? const []).map((e) => CartLine.fromJson(e as Map<String, dynamic>)).toList(),
+  );
 }
 
 class CartNotifier extends Notifier<Cart> {
@@ -125,8 +129,9 @@ class CartNotifier extends Notifier<Cart> {
       if (lines[i].quantity >= 20) return;
       lines[i] = lines[i].copyWith(quantity: lines[i].quantity + 1);
     } else {
-      lines.add(CartLine(
-          menuItemId: item.id, name: item.name, price: item.price, quantity: 1, imageUrl: item.imageUrl));
+      lines.add(
+        CartLine(menuItemId: item.id, name: item.name, price: item.price, quantity: 1, imageUrl: item.imageUrl),
+      );
     }
     _set(Cart(restaurantId: restaurantId, restaurantName: restaurantName, lines: lines));
   }
@@ -157,11 +162,13 @@ class CartNotifier extends Notifier<Cart> {
   void restore(CartLine line, int index) {
     final lines = [...state.lines];
     lines.insert(index.clamp(0, lines.length), line);
-    _set(Cart(
-      restaurantId: state.restaurantId ?? _lastRestaurant.$1,
-      restaurantName: state.restaurantName ?? _lastRestaurant.$2,
-      lines: lines,
-    ));
+    _set(
+      Cart(
+        restaurantId: state.restaurantId ?? _lastRestaurant.$1,
+        restaurantName: state.restaurantName ?? _lastRestaurant.$2,
+        lines: lines,
+      ),
+    );
   }
 
   void clear() => _set(const Cart());
@@ -178,13 +185,17 @@ class CartNotifier extends Notifier<Cart> {
         lines.add(l.copyWith(unavailable: true));
       } else if (m.price != l.price) {
         changed = true;
-        lines.add(l.copyWith(price: m.price, oldPrice: l.price, unavailable: false, name: m.name, imageUrl: m.imageUrl));
+        lines.add(
+          l.copyWith(price: m.price, oldPrice: l.price, unavailable: false, name: m.name, imageUrl: m.imageUrl),
+        );
       } else {
         lines.add(l.copyWith(unavailable: false, name: m.name, imageUrl: m.imageUrl));
       }
     }
-    _set(Cart(restaurantId: state.restaurantId, restaurantName: state.restaurantName, lines: lines),
-        bump: changed);
+    _set(
+      Cart(restaurantId: state.restaurantId, restaurantName: state.restaurantName, lines: lines),
+      bump: changed,
+    );
   }
 }
 
@@ -219,16 +230,7 @@ class SavedDetails {
   }
 
   Future<void> save() => prefs.setString(
-      _key,
-      jsonEncode({'name': name, 'phone': phone, 'areaId': areaId, 'address': address, 'landmark': landmark}));
+    _key,
+    jsonEncode({'name': name, 'phone': phone, 'areaId': areaId, 'address': address, 'landmark': landmark}),
+  );
 }
-
-/// The area the customer chose last, so the cart can show its fee.
-class SavedAreaNotifier extends Notifier<String?> {
-  @override
-  String? build() => SavedDetails.load().areaId;
-
-  void set(String? id) => state = id;
-}
-
-final savedAreaIdProvider = NotifierProvider<SavedAreaNotifier, String?>(SavedAreaNotifier.new);

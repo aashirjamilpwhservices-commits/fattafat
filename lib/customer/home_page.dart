@@ -13,6 +13,7 @@ import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import '../widgets/store_banner.dart';
+import 'location_bar.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -52,11 +53,7 @@ class HomePage extends ConsumerWidget {
     } else if (restaurants.hasError) {
       body = ErrorState(onRetry: reload);
     } else {
-      body = ResponsiveGrid(
-        columns: cols,
-        gap: gap,
-        children: List.generate(cols * 2, (_) => const _CardSkeleton()),
-      );
+      body = ResponsiveGrid(columns: cols, gap: gap, children: List.generate(cols * 2, (_) => const _CardSkeleton()));
     }
 
     return PageScaffold(
@@ -66,6 +63,8 @@ class HomePage extends ConsumerWidget {
           StoreBanner(status: status.requireValue)
         else if (!status.hasError)
           const Skeleton.box(height: Sizes.touch),
+        const SizedBox(height: Space.l),
+        const LocationBar(),
         const SizedBox(height: Space.betweenSections),
         const SectionHeader(title: S.restaurants),
         body,
@@ -95,10 +94,12 @@ class RestaurantCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(r.name,
-                    style: AppText.title.copyWith(color: muted ? AppColors.textMuted : AppColors.text),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  r.name,
+                  style: AppText.title.copyWith(color: muted ? AppColors.textMuted : AppColors.text),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 const SizedBox(height: Space.s),
                 Wrap(
                   spacing: Space.m,
@@ -123,15 +124,15 @@ class _CardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const AppCard(
-        padding: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SkeletonImage(),
-            Padding(padding: EdgeInsets.all(Space.cardPadding), child: SkeletonLines(lines: 2)),
-          ],
-        ),
-      );
+    padding: EdgeInsets.zero,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SkeletonImage(),
+        Padding(padding: EdgeInsets.all(Space.cardPadding), child: SkeletonLines(lines: 2)),
+      ],
+    ),
+  );
 }
 
 /// Shown for any address that isn't a page.
@@ -139,14 +140,16 @@ class NotFoundPage extends StatelessWidget {
   const NotFoundPage({super.key});
 
   @override
-  Widget build(BuildContext context) => PageScaffold(children: [
-        EmptyState(
-          icon: AppIcons.search,
-          message: S.pageNotFound,
-          helper: S.pageNotFoundHelp,
-          actionLabel: S.goHome,
-          actionIcon: AppIcons.home,
-          onAction: () => context.go('/'),
-        ),
-      ]);
+  Widget build(BuildContext context) => PageScaffold(
+    children: [
+      EmptyState(
+        icon: AppIcons.search,
+        message: S.pageNotFound,
+        helper: S.pageNotFoundHelp,
+        actionLabel: S.goHome,
+        actionIcon: AppIcons.home,
+        onAction: () => context.go('/'),
+      ),
+    ],
+  );
 }

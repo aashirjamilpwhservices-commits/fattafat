@@ -43,51 +43,62 @@ class CustomerShell extends ConsumerWidget {
             bottom: false,
             child: Column(
               children: [
-                LayoutBuilder(builder: (context, c) {
-                  final insets = pageInsets(c.maxWidth, Sizes.customerMaxWidth, top: 0, bottom: 0);
-                  return SizedBox(
-                    height: Sizes.touch + Space.l,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: insets.left, right: insets.right - Space.s),
-                      child: Row(
-                        children: [
-                          Semantics(
-                            link: true,
-                            label: S.navHome,
-                            child: InkWell(
-                              borderRadius: Radii.inputAll,
-                              onTap: () => context.go('/'),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(vertical: Space.s),
-                                child: Wordmark(),
+                LayoutBuilder(
+                  builder: (context, c) {
+                    final insets = pageInsets(c.maxWidth, Sizes.customerMaxWidth, top: 0, bottom: 0);
+                    return SizedBox(
+                      height: Sizes.touch + Space.l,
+                      child: Padding(
+                        padding: EdgeInsets.only(left: insets.left, right: insets.right - Space.s),
+                        child: Row(
+                          children: [
+                            Semantics(
+                              link: true,
+                              label: S.navHome,
+                              child: InkWell(
+                                borderRadius: Radii.inputAll,
+                                onTap: () => context.go('/'),
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: Space.s),
+                                  child: Wordmark(),
+                                ),
                               ),
                             ),
-                          ),
-                          const Spacer(),
-                          if (wide) ...[
-                            _TopLink(label: S.navHome, icon: AppIcons.home, selected: idx == 0, onTap: () => context.go('/')),
-                            _TopLink(
-                              label: S.navCart,
-                              icon: AppIcons.cart,
-                              selected: idx == 1,
-                              badge: count,
-                              onTap: () => context.go('/cart'),
+                            const Spacer(),
+                            if (wide) ...[
+                              _TopLink(
+                                label: S.navHome,
+                                icon: AppIcons.home,
+                                selected: idx == 0,
+                                onTap: () => context.go('/'),
+                              ),
+                              _TopLink(
+                                label: S.navCart,
+                                icon: AppIcons.cart,
+                                selected: idx == 1,
+                                badge: count,
+                                onTap: () => context.go('/cart'),
+                              ),
+                              _TopLink(
+                                label: S.navOrders,
+                                icon: AppIcons.orders,
+                                selected: idx == 2,
+                                onTap: () => context.go('/orders'),
+                              ),
+                              const SizedBox(width: Space.s),
+                            ],
+                            AppIconButton(icon: AppIcons.call, label: S.callUs, onPressed: () => callNumber(phone)),
+                            AppIconButton(
+                              icon: AppIcons.whatsapp,
+                              label: S.whatsappUs,
+                              onPressed: () => whatsappNumber(phone),
                             ),
-                            _TopLink(
-                              label: S.navOrders,
-                              icon: AppIcons.orders,
-                              selected: idx == 2,
-                              onTap: () => context.go('/orders'),
-                            ),
-                            const SizedBox(width: Space.s),
                           ],
-                          AppIconButton(icon: AppIcons.call, label: S.callUs, onPressed: () => callNumber(phone)),
-                          AppIconButton(icon: AppIcons.whatsapp, label: S.whatsappUs, onPressed: () => whatsappNumber(phone)),
-                        ],
+                        ),
                       ),
-                    ),
-                  );
-                }),
+                    );
+                  },
+                ),
                 const Divider(),
               ],
             ),
@@ -140,25 +151,25 @@ class _TopLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-        child: Semantics(
-          selected: selected,
-          label: label == S.navCart ? S.cartWithCount(badge) : null,
-          child: TextButton.icon(
-            onPressed: onTap,
-            style: TextButton.styleFrom(
-              backgroundColor: selected ? AppColors.primaryContainer : null,
-              foregroundColor: selected ? AppColors.onPrimaryContainer : AppColors.text,
-            ),
-            icon: Badge(
-              isLabelVisible: badge > 0,
-              label: Text('$badge'),
-              backgroundColor: AppColors.primary,
-              textColor: AppColors.onPrimary,
-              child: Icon(icon, size: Sizes.iconInButton),
-            ),
-            label: Text(label),
-          ),
+    padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+    child: Semantics(
+      selected: selected,
+      label: label == S.navCart ? S.cartWithCount(badge) : null,
+      child: TextButton.icon(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          backgroundColor: selected ? AppColors.primaryContainer : null,
+          foregroundColor: selected ? AppColors.onPrimaryContainer : AppColors.text,
         ),
-      );
+        icon: Badge(
+          isLabelVisible: badge > 0,
+          label: Text('$badge'),
+          backgroundColor: AppColors.primary,
+          textColor: AppColors.onPrimary,
+          child: Icon(icon, size: Sizes.iconInButton),
+        ),
+        label: Text(label),
+      ),
+    ),
+  );
 }

@@ -13,10 +13,13 @@ class LogoIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: S.appName,
-        image: true,
-        child: SizedBox.square(dimension: size, child: CustomPaint(painter: _LogoPainter())),
-      );
+    label: S.appName,
+    image: true,
+    child: SizedBox.square(
+      dimension: size,
+      child: CustomPaint(painter: _LogoPainter()),
+    ),
+  );
 }
 
 class _LogoPainter extends CustomPainter {
@@ -75,15 +78,15 @@ class Wordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: S.appName,
-        excludeSemantics: true,
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LogoIcon(),
-            SizedBox(width: Space.s),
-            Text(S.appName, style: AppText.wordmark),
-          ],
-        ),
-      );
+    label: S.appName,
+    excludeSemantics: true,
+    child: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LogoIcon(),
+        SizedBox(width: Space.s),
+        Text(S.appName, style: AppText.wordmark),
+      ],
+    ),
+  );
 }

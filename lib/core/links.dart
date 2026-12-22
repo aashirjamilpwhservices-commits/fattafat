@@ -9,8 +9,8 @@ Future<void> openUrl(String url) async {
 
 Future<void> callNumber(String phone) => openUrl('tel:${internationalPhone(phone)}');
 
-Future<void> whatsappNumber(String phone, [String? text]) => openUrl(
-    'https://wa.me/${waPhone(phone)}${text == null ? '' : '?text=${Uri.encodeComponent(text)}'}');
+Future<void> whatsappNumber(String phone, [String? text]) =>
+    openUrl('https://wa.me/${waPhone(phone)}${text == null ? '' : '?text=${Uri.encodeComponent(text)}'}');
 
 Future<void> whatsappShare(String text) => openUrl('https://wa.me/?text=${Uri.encodeComponent(text)}');
 

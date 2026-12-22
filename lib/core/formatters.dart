@@ -64,3 +64,9 @@ String formatWait(Duration d) {
   if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
   return '${d.inMinutes}m ${(d.inSeconds % 60).toString().padLeft(2, '0')}s';
 }
+
+/// 3 -> "3", 2.5 -> "2.5", 2.456 -> "2.5".
+String formatKm(num km) {
+  final r = (km * 10).round() / 10;
+  return r == r.roundToDouble() ? r.toInt().toString() : r.toStringAsFixed(1);
+}

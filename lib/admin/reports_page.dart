@@ -360,10 +360,10 @@ class _Figure extends StatelessWidget {
         Text(label, style: AppText.bodySmall),
         const SizedBox(height: Space.xs),
         FittedBox(
- fit: BoxFit.scaleDown,
- alignment: Alignment.centerLeft,
- child: Text(value, style: AppText.tabular(AppText.headline), maxLines: 1),
-),
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: AppText.tabular(AppText.headline), maxLines: 1),
+        ),
       ],
     ),
   );

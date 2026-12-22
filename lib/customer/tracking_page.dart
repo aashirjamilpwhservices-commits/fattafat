@@ -100,10 +100,14 @@ class OrderView extends ConsumerWidget {
         children: [
           const Text(S.needHelp, style: AppText.itemTitle),
           const SizedBox(height: Space.m),
-          Wrap(spacing: Space.s, runSpacing: Space.s, children: [
-            AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
-            AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
-          ]),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: [
+              AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
+              AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
+            ],
+          ),
         ],
       ),
     );
@@ -118,7 +122,9 @@ class OrderView extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Spaced(gap: Space.l, children: [status, help])),
+              Expanded(
+                child: Spaced(gap: Space.l, children: [status, help]),
+              ),
               const SizedBox(width: Space.xl),
               Expanded(child: items),
             ],
@@ -135,15 +141,15 @@ class _TrackingSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const PageScaffold(
-        maxWidth: Sizes.readingMaxWidth + Space.xxxl,
-        children: [
-          Skeleton(width: Sizes.cartPanelWidth / 2, height: Space.xxl),
-          SizedBox(height: Space.betweenSections),
-          AppCard(child: SkeletonLines(lines: 5)),
-          SizedBox(height: Space.m),
-          AppCard(child: SkeletonLines(lines: 4)),
-        ],
-      );
+    maxWidth: Sizes.readingMaxWidth + Space.xxxl,
+    children: [
+      Skeleton(width: Sizes.cartPanelWidth / 2, height: Space.xxl),
+      SizedBox(height: Space.betweenSections),
+      AppCard(child: SkeletonLines(lines: 5)),
+      SizedBox(height: Space.m),
+      AppCard(child: SkeletonLines(lines: 4)),
+    ],
+  );
 }
 
 class _NotFound extends ConsumerWidget {
@@ -152,17 +158,23 @@ class _NotFound extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final phone = ref.watch(contactNumberProvider);
-    return PageScaffold(children: [
-      EmptyState(
-        icon: AppIcons.orders,
-        message: S.notFound,
-        helper: S.notFoundHelp,
-        actionLabel: S.callUs,
-        actionIcon: AppIcons.call,
-        onAction: () => callNumber(phone),
-        secondary: AppButton.text(label: S.whatsappUs, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
-      ),
-    ]);
+    return PageScaffold(
+      children: [
+        EmptyState(
+          icon: AppIcons.orders,
+          message: S.notFound,
+          helper: S.notFoundHelp,
+          actionLabel: S.callUs,
+          actionIcon: AppIcons.call,
+          onAction: () => callNumber(phone),
+          secondary: AppButton.text(
+            label: S.whatsappUs,
+            icon: AppIcons.whatsapp,
+            onPressed: () => whatsappNumber(phone),
+          ),
+        ),
+      ],
+    );
   }
 }
 

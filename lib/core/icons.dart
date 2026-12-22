@@ -59,6 +59,46 @@ abstract final class AppIcons {
   static const IconData repeat = Symbols.repeat_rounded;
   static const IconData widgets = Symbols.widgets_rounded;
 
+  static const IconData star = Symbols.star_rounded;
+  static const IconData account = Symbols.account_circle_rounded;
+  static const IconData person = Symbols.person_rounded;
+  static const IconData mail = Symbols.mail_rounded;
+  static const IconData rider = Symbols.two_wheeler_rounded;
+  static const IconData radius = Symbols.radar_rounded;
+  static const IconData category = Symbols.category_rounded;
+  static const IconData openExternal = Symbols.open_in_new_rounded;
+  static const IconData notifications = Symbols.notifications_active_rounded;
+  static const IconData grid = Symbols.apps_rounded;
+  static const IconData pickFood = Symbols.storefront_rounded;
+  static const IconData addPhoto = Symbols.add_a_photo_rounded;
+  static const IconData privacy = Symbols.shield_rounded;
+  static const IconData help = Symbols.help_rounded;
+
+  // Home hero symbols, shown filled.
+  static const IconData lunch = Symbols.lunch_dining_rounded;
+  static const IconData pizza = Symbols.local_pizza_rounded;
+  static const IconData bakery = Symbols.bakery_dining_rounded;
+  static const IconData ramen = Symbols.ramen_dining_rounded;
+  static const IconData grill = Symbols.outdoor_grill_rounded;
+
+  /// Icons a shop type can use. Icon fonts are trimmed at build time, so the
+  /// list is fixed in the app; the database stores the name.
+  static const Map<String, IconData> shopTypes = {
+    'restaurant': Symbols.restaurant_rounded,
+    'bakery_dining': Symbols.bakery_dining_rounded,
+    'grocery': Symbols.grocery_rounded,
+    'checkroom': Symbols.checkroom_rounded,
+    'flatware': Symbols.flatware_rounded,
+    'local_pharmacy': Symbols.local_pharmacy_rounded,
+    'devices': Symbols.devices_rounded,
+    'toys': Symbols.toys_rounded,
+    'menu_book': Symbols.menu_book_rounded,
+    'spa': Symbols.spa_rounded,
+    'storefront': Symbols.storefront_rounded,
+  };
+
+  static IconData shopType(String? name) => shopTypes[name] ?? Symbols.storefront_rounded;
+
   // Status symbols.
   static const IconData placed = Symbols.receipt_long_rounded;
   static const IconData confirmed = Symbols.task_alt_rounded;

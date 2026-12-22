@@ -8,6 +8,7 @@ import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart';
 import '../data/catalog_repo.dart';
+import '../data/location_repo.dart';
 import '../data/models.dart';
 import '../widgets/app_button.dart';
 import '../widgets/feedback.dart';
@@ -16,25 +17,37 @@ import '../widgets/layout.dart';
 import '../widgets/money.dart';
 import '../widgets/qty_stepper.dart';
 import '../widgets/status_chip.dart';
+import 'location_bar.dart';
+import 'location_text.dart';
 
 /// Removes a line and offers Undo.
 void removeWithUndo(BuildContext context, WidgetRef ref, String id) {
   final n = ref.read(cartProvider.notifier);
   final removed = n.remove(id);
   if (removed == null) return;
-  AppSnackbar.show(context, S.removed(removed.$1.name),
-      actionLabel: S.undo, onAction: () => n.restore(removed.$1, removed.$2));
+  AppSnackbar.show(
+    context,
+    S.removed(removed.$1.name),
+    actionLabel: S.undo,
+    onAction: () => n.restore(removed.$1, removed.$2),
+  );
 }
 
-/// Delivery fee shown in the cart: the saved area's fee, or "From Rs X".
+/// Delivery fee shown in the cart: the quote for the saved location, the
+/// reason we can't deliver there, or "From Rs 100" until a location is set.
 ({num? fee, String? text, num? min}) cartFee(WidgetRef ref) {
-  final areas = ref.watch(activeAreasProvider).value ?? const <Area>[];
-  final savedId = ref.watch(savedAreaIdProvider);
-  final saved = areas.where((a) => a.id == savedId).firstOrNull;
-  if (saved != null) return (fee: saved.deliveryFee, text: null, min: null);
-  if (areas.isEmpty) return (fee: null, text: S.chooseAreaForFee, min: null);
-  final lowest = areas.map((a) => a.deliveryFee).reduce((a, b) => a < b ? a : b);
-  return (fee: null, text: S.feeFrom(formatPrice(lowest)), min: lowest);
+  final loc = ref.watch(deliveryLocationProvider);
+  final min = ref.watch(minDeliveryFeeProvider);
+  if (loc != null) {
+    final q = ref.watch(deliveryQuoteProvider).value;
+    if (q != null && q.ok) return (fee: q.fee, text: null, min: null);
+    if (q != null) {
+      final s = ref.watch(storeStatusProvider).value ?? StoreStatus.fallback;
+      return (fee: null, text: quoteMessage(q, s), min: null);
+    }
+  }
+  if (min == null) return (fee: null, text: S.setLocationForFee, min: null);
+  return (fee: null, text: S.fromPrice(formatPrice(min)), min: min);
 }
 
 /// One cart line with stepper.
@@ -48,22 +61,35 @@ class CartLineTile extends ConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FoodImage.square(url: line.imageUrl, semanticLabel: line.name, size: Sizes.touch + Space.l, greyed: line.unavailable),
+        FoodImage.square(
+          url: line.imageUrl,
+          semanticLabel: line.name,
+          size: Sizes.touch + Space.l,
+          greyed: line.unavailable,
+        ),
         const SizedBox(width: Space.m),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(line.name,
-                  style: AppText.itemTitle.copyWith(color: line.unavailable ? AppColors.textMuted : AppColors.text)),
-              Wrap(spacing: Space.s, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                PriceText(line.price, style: AppText.bodySmall, color: AppColors.textMuted),
-                if (line.oldPrice != null) ...[
-                  Text(formatPrice(line.oldPrice!),
-                      style: AppText.tabular(AppText.caption).copyWith(decoration: TextDecoration.lineThrough)),
-                  const AppBadge(label: S.priceChangedMark, icon: AppIcons.info, accent: true),
+              Text(
+                line.name,
+                style: AppText.itemTitle.copyWith(color: line.unavailable ? AppColors.textMuted : AppColors.text),
+              ),
+              Wrap(
+                spacing: Space.s,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  PriceText(line.price, style: AppText.bodySmall, color: AppColors.textMuted),
+                  if (line.oldPrice != null) ...[
+                    Text(
+                      formatPrice(line.oldPrice!),
+                      style: AppText.tabular(AppText.caption).copyWith(decoration: TextDecoration.lineThrough),
+                    ),
+                    const AppBadge(label: S.priceChangedMark, icon: AppIcons.info, accent: true),
+                  ],
                 ],
-              ]),
+              ),
               if (line.unavailable) ...[
                 const SizedBox(height: Space.xs),
                 const Text(S.nowUnavailable, style: AppText.bodySmall),
@@ -129,10 +155,16 @@ class CartContents extends ConsumerWidget {
           const SizedBox(height: Space.l),
         ],
         for (var i = 0; i < cart.lines.length; i++) ...[
-          if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: Space.m), child: Divider()),
+          if (i > 0)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: Space.m),
+              child: Divider(),
+            ),
           CartLineTile(line: cart.lines[i]),
         ],
         const SizedBox(height: Space.xl),
+        const LocationBar(),
+        const SizedBox(height: Space.l),
         BillSummary(subtotal: cart.subtotal, deliveryFee: fee.fee, deliveryFeeText: fee.text, minDeliveryFee: fee.min),
         const SizedBox(height: Space.l),
         if (storeClosed) ...[

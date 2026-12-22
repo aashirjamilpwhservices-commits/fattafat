@@ -8,14 +8,14 @@ abstract final class AppSnackbar {
     final m = ScaffoldMessenger.maybeOf(context);
     if (m == null) return;
     m.hideCurrentSnackBar();
-    m.showSnackBar(SnackBar(
-      content: Text(message),
-      duration: Motion.snackbar,
-      persist: false,
-      action: actionLabel == null
-          ? null
-          : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
-    ));
+    m.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: Motion.snackbar,
+        persist: false,
+        action: actionLabel == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
+      ),
+    );
   }
 }
 
@@ -52,26 +52,25 @@ abstract final class AppDialog {
     BuildContext context, {
     required String title,
     required Widget Function(BuildContext) builder,
-  }) =>
-      showDialog<T>(
-        context: context,
-        builder: (context) => Dialog(
-          insetPadding: const EdgeInsets.all(Space.l),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: Sizes.formMaxWidth),
-            child: Padding(
-              padding: const EdgeInsets.all(Space.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(title, style: AppText.title),
-                  const SizedBox(height: Space.l),
-                  Flexible(child: SingleChildScrollView(child: builder(context))),
-                ],
-              ),
-            ),
+  }) => showDialog<T>(
+    context: context,
+    builder: (context) => Dialog(
+      insetPadding: const EdgeInsets.all(Space.l),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: Sizes.formMaxWidth),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: AppText.title),
+              const SizedBox(height: Space.l),
+              Flexible(child: SingleChildScrollView(child: builder(context))),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }

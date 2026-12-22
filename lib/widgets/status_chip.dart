@@ -18,22 +18,21 @@ enum OrderStatus {
   final Color background;
   final Color foreground;
 
-  static OrderStatus parse(String s) =>
-      values.firstWhere((v) => v.db == s, orElse: () => OrderStatus.placed);
+  static OrderStatus parse(String s) => values.firstWhere((v) => v.db == s, orElse: () => OrderStatus.placed);
 
   OrderStatus? get next => switch (this) {
-        placed => confirmed,
-        confirmed => outForDelivery,
-        outForDelivery => delivered,
-        _ => null,
-      };
+    placed => confirmed,
+    confirmed => outForDelivery,
+    outForDelivery => delivered,
+    _ => null,
+  };
 
   OrderStatus? get previous => switch (this) {
-        outForDelivery => confirmed,
-        delivered => outForDelivery,
-        cancelled => confirmed,
-        _ => null,
-      };
+    outForDelivery => confirmed,
+    delivered => outForDelivery,
+    cancelled => confirmed,
+    _ => null,
+  };
 
   bool get isFinished => this == delivered || this == cancelled;
 }
@@ -55,11 +54,11 @@ class OpenChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Pill(
-        label: open ? S.open : S.closed,
-        icon: open ? AppIcons.delivered : AppIcons.schedule,
-        bg: open ? AppColors.deliveredBg : AppColors.cancelledBg,
-        fg: open ? AppColors.deliveredFg : AppColors.cancelledFg,
-      );
+    label: open ? S.open : S.closed,
+    icon: open ? AppIcons.delivered : AppIcons.schedule,
+    bg: open ? AppColors.deliveredBg : AppColors.cancelledBg,
+    fg: open ? AppColors.deliveredFg : AppColors.cancelledFg,
+  );
 }
 
 /// Small neutral or accent badge, such as "Unavailable" or "Repeat".
@@ -71,11 +70,11 @@ class AppBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Pill(
-        label: label,
-        icon: icon,
-        bg: accent ? AppColors.accent : AppColors.surfaceDim,
-        fg: accent ? AppColors.onAccent : AppColors.textMuted,
-      );
+    label: label,
+    icon: icon,
+    bg: accent ? AppColors.accent : AppColors.surfaceDim,
+    fg: accent ? AppColors.onAccent : AppColors.textMuted,
+  );
 }
 
 class _Pill extends StatelessWidget {
@@ -87,24 +86,28 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: bg, borderRadius: Radii.pillAll),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: Space.xs),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                ExcludeSemantics(child: Icon(icon, size: AppText.caption.fontSize! + Space.xs, color: fg)),
-                const SizedBox(width: Space.xs),
-              ],
-              Flexible(
-                child: Text(label,
-                    style: AppText.caption.copyWith(color: fg),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
-              ),
-            ],
+    decoration: BoxDecoration(color: bg, borderRadius: Radii.pillAll),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: Space.xs),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            ExcludeSemantics(
+              child: Icon(icon, size: AppText.caption.fontSize! + Space.xs, color: fg),
+            ),
+            const SizedBox(width: Space.xs),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              style: AppText.caption.copyWith(color: fg),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }

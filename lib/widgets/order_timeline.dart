@@ -19,12 +19,7 @@ class OrderTimeline extends StatelessWidget {
   /// Times for placed, confirmed, out for delivery and delivered.
   final Map<OrderStatus, DateTime?> times;
 
-  static const steps = [
-    OrderStatus.placed,
-    OrderStatus.confirmed,
-    OrderStatus.outForDelivery,
-    OrderStatus.delivered,
-  ];
+  static const steps = [OrderStatus.placed, OrderStatus.confirmed, OrderStatus.outForDelivery, OrderStatus.delivered];
 
   @override
   Widget build(BuildContext context) {
@@ -111,11 +106,11 @@ class _StepRow extends StatelessWidget {
                   children: [
                     Text(
                       status.label,
-                      style: (isCurrent ? AppText.itemTitle : AppText.body)
-                          .copyWith(color: done ? AppColors.text : AppColors.textMuted),
+                      style: (isCurrent ? AppText.itemTitle : AppText.body).copyWith(
+                        color: done ? AppColors.text : AppColors.textMuted,
+                      ),
                     ),
-                    if (done && time != null)
-                      Text(formatClock(time!), style: AppText.tabular(AppText.caption)),
+                    if (done && time != null) Text(formatClock(time!), style: AppText.tabular(AppText.caption)),
                   ],
                 ),
               ),

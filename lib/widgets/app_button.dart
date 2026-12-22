@@ -20,18 +20,36 @@ class AppButton extends StatelessWidget {
   });
 
   const AppButton.tonal({
-    super.key, required this.label, required this.onPressed, this.icon,
-    this.loading = false, this.expand = false, this.large = false, this.semanticLabel,
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.loading = false,
+    this.expand = false,
+    this.large = false,
+    this.semanticLabel,
   }) : kind = AppButtonKind.tonal;
 
   const AppButton.outlined({
-    super.key, required this.label, required this.onPressed, this.icon,
-    this.loading = false, this.expand = false, this.large = false, this.semanticLabel,
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.loading = false,
+    this.expand = false,
+    this.large = false,
+    this.semanticLabel,
   }) : kind = AppButtonKind.outlined;
 
   const AppButton.text({
-    super.key, required this.label, required this.onPressed, this.icon,
-    this.loading = false, this.expand = false, this.large = false, this.semanticLabel,
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.loading = false,
+    this.expand = false,
+    this.large = false,
+    this.semanticLabel,
   }) : kind = AppButtonKind.text;
 
   final String label;
@@ -60,10 +78,7 @@ class AppButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: Sizes.iconInButton),
-                const SizedBox(width: Space.s),
-              ],
+              if (icon != null) ...[Icon(icon, size: Sizes.iconInButton), const SizedBox(width: Space.s)],
               Flexible(child: Text(label, overflow: TextOverflow.ellipsis, maxLines: 1)),
             ],
           ),
@@ -85,21 +100,21 @@ class AppButton extends StatelessWidget {
     final Widget button = switch (kind) {
       AppButtonKind.filled => FilledButton(onPressed: tap, style: style, child: content),
       AppButtonKind.tonal => FilledButton(
-          onPressed: tap,
-          style: style.copyWith(
-            backgroundColor: WidgetStateProperty.resolveWith((s) {
-              if (s.contains(WidgetState.disabled)) return AppColors.surfaceDim;
-              if (s.contains(WidgetState.pressed) || s.contains(WidgetState.hovered)) {
-                return AppColors.divider;
-              }
-              return AppColors.primaryContainer;
-            }),
-            foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled)
-                ? AppColors.textMuted
-                : AppColors.onPrimaryContainer),
+        onPressed: tap,
+        style: style.copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith((s) {
+            if (s.contains(WidgetState.disabled)) return AppColors.surfaceDim;
+            if (s.contains(WidgetState.pressed) || s.contains(WidgetState.hovered)) {
+              return AppColors.divider;
+            }
+            return AppColors.primaryContainer;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled) ? AppColors.textMuted : AppColors.onPrimaryContainer,
           ),
-          child: content,
         ),
+        child: content,
+      ),
       AppButtonKind.outlined => OutlinedButton(onPressed: tap, style: style, child: content),
       AppButtonKind.text => TextButton(onPressed: tap, style: style, child: content),
     };
@@ -136,11 +151,9 @@ class AppIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        icon: Icon(icon, color: color),
-        tooltip: label,
-        onPressed: onPressed,
-        style: filled
-            ? IconButton.styleFrom(backgroundColor: AppColors.primaryContainer)
-            : null,
-      );
+    icon: Icon(icon, color: color),
+    tooltip: label,
+    onPressed: onPressed,
+    style: filled ? IconButton.styleFrom(backgroundColor: AppColors.primaryContainer) : null,
+  );
 }

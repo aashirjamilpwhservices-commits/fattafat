@@ -5,13 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/formatters.dart';
-import '../core/geo.dart';
 import '../core/icons.dart';
 import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart';
 import '../data/catalog_repo.dart';
+import '../data/location_repo.dart';
 import '../data/models.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
@@ -20,11 +20,13 @@ import '../widgets/layout.dart';
 import '../widgets/money.dart';
 import '../widgets/states.dart';
 import 'cart_page.dart';
+import 'location_bar.dart';
+import 'location_text.dart';
 
 /// Field limits match place_order.
 const _maxName = 80, _maxAddress = 300, _maxLandmark = 150, _maxNote = 300;
 
-enum _F { name, phone, area, address, landmark, note }
+enum _F { name, phone, location, address, landmark, note }
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({super.key});
@@ -45,10 +47,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   final _focus = {for (final f in _F.values) f: FocusNode()};
   final _touched = <_F>{};
   final _errors = <_F, String?>{};
-  late String? _areaId = _saved.areaId;
-  ({double lat, double lng})? _loc;
-  bool _locating = false;
-  String? _locMessage;
   bool _busy = false;
 
   /// One client_ref per attempt; reused on retry so a weak signal or a
@@ -71,7 +69,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       });
     }
     // Reload prices and fees when checkout opens.
-    Future.microtask(() => refreshCart(ref));
+    Future.microtask(() {
+      refreshCart(ref);
+      ref.invalidate(deliveryQuoteProvider);
+    });
+    final loc = ref.read(deliveryLocationProvider);
+    if (loc != null) _fillAddress(loc);
   }
 
   @override
@@ -90,7 +93,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return switch (f) {
       _F.name => v.isEmpty ? S.enterName : (v.length > _maxName ? S.tooLong(_maxName) : null),
       _F.phone => isValidPhone(v) ? null : S.enterPhone,
-      _F.area => _areaId == null ? S.chooseAreaError : null,
+      _F.location => _locationError(),
       _F.address => v.isEmpty ? S.enterAddress : (v.length > _maxAddress ? S.tooLong(_maxAddress) : null),
       _F.landmark => v.length > _maxLandmark ? S.tooLong(_maxLandmark) : null,
       _F.note => v.length > _maxNote ? S.tooLong(_maxNote) : null,
@@ -105,29 +108,38 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.3, duration: Motion.of(context, Motion.normal));
   }
 
-  Future<void> _shareLocation() async {
-    setState(() {
-      _locating = true;
-      _locMessage = null;
-    });
-    final l = await currentLocation();
+  String? _locationError() {
+    if (ref.read(deliveryLocationProvider) == null) return S.locationRequired;
+    final q = ref.read(deliveryQuoteProvider).value;
+    if (q != null && !q.ok) return quoteMessage(q, ref.read(storeStatusProvider).value ?? StoreStatus.fallback);
+    return null;
+  }
+
+  /// Fills the address from the map lookup, but never over what was typed.
+  void _fillAddress(DeliveryLocation l) {
+    final c = _c[_F.address]!;
+    if (c.text.trim().isEmpty && l.line.isNotEmpty) c.text = l.line;
+  }
+
+  Future<void> _changeLocation() async {
+    final l = await openLocationPicker(context, ref);
+    if (!mounted || l == null) return;
+    _fillAddress(l);
+    _touched.add(_F.location);
+    // The quote reloads for the new pin; check again once it arrives.
+    final q = await ref.read(deliveryQuoteProvider.future);
     if (!mounted) return;
-    setState(() {
-      _locating = false;
-      _loc = l;
-      _locMessage = l == null ? S.locationDenied : null;
-    });
+    setState(() => _errors[_F.location] = q != null && !q.ok ? _locationError() : null);
   }
 
   Future<void> _saveDetails() => SavedDetails(
-        name: _c[_F.name]!.text.trim(),
-        phone: _c[_F.phone]!.text.trim(),
-        areaId: _areaId,
-        address: _c[_F.address]!.text.trim(),
-        landmark: _c[_F.landmark]!.text.trim(),
-      ).save();
+    name: _c[_F.name]!.text.trim(),
+    phone: _c[_F.phone]!.text.trim(),
+    address: _c[_F.address]!.text.trim(),
+    landmark: _c[_F.landmark]!.text.trim(),
+  ).save();
 
-  Future<void> _place(Area area) async {
+  Future<void> _place() async {
     // Validate everything and jump to the first error.
     _touched.addAll(_F.values);
     for (final f in _F.values) {
@@ -137,6 +149,29 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final first = _F.values.where((f) => _errors[f] != null).firstOrNull;
     if (first != null) return _focusField(first);
 
+    final loc = ref.read(deliveryLocationProvider)!;
+    final DeliveryQuote? quote;
+    try {
+      setState(() => _busy = true);
+      quote = await ref.read(deliveryQuoteProvider.future);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _banner = (text: S.networkFail, action: null, route: null, contact: false);
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    if (quote == null || !quote.ok) {
+      setState(() {
+        _busy = false;
+        _errors[_F.location] = _locationError();
+      });
+      return _focusField(_F.location);
+    }
+
     final cart = ref.read(cartProvider);
     if (cart.version != _cartVersion) {
       _clientRef = const Uuid().v4();
@@ -145,19 +180,21 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     setState(() => _busy = true);
     await _saveDetails();
     try {
-      final placed = await ref.read(orderRepoProvider).placeOrder(
+      final placed = await ref
+          .read(orderRepoProvider)
+          .placeOrder(
             clientRef: _clientRef,
             restaurantId: cart.restaurantId!,
-            areaId: area.id,
+            areaName: loc.areaName,
             name: _c[_F.name]!.text.trim(),
             phone: _c[_F.phone]!.text.trim(),
             address: _c[_F.address]!.text.trim(),
             landmark: _c[_F.landmark]!.text.trim(),
-            lat: _loc?.lat,
-            lng: _loc?.lng,
+            lat: loc.lat,
+            lng: loc.lng,
             note: _c[_F.note]!.text.trim(),
             items: [for (final l in cart.lines) (menuItemId: l.menuItemId, quantity: l.quantity)],
-            expectedTotal: cart.subtotal + area.deliveryFee,
+            expectedTotal: cart.subtotal + (quote.fee ?? 0),
           );
       ref.read(cartProvider.notifier).clear();
       ref.invalidate(myOrdersProvider);
@@ -203,14 +240,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         _setBanner(S.errItemUnavailable, action: S.goToCart, route: '/cart');
       case 'PRICE_CHANGED':
         refreshCart(ref);
-        ref.invalidate(activeAreasProvider);
+        ref.invalidate(deliveryBandsProvider);
         _setBanner(S.errPriceChanged);
       case 'BELOW_MIN_ORDER':
         ref.invalidate(storeStatusProvider);
         _setBanner(S.errBelowMin(formatPrice(status.minOrder)), action: S.goToCart, route: '/cart');
-      case 'AREA_NOT_SERVED':
-        ref.invalidate(activeAreasProvider);
-        field(_F.area, S.errAreaNotServed);
+      case 'LOCATION_REQUIRED':
+        field(_F.location, S.locationRequired);
+      case 'OUT_OF_RANGE' || 'RIDER_UNAVAILABLE':
+        ref.invalidate(storeStatusProvider);
+        ref.read(deliveryQuoteProvider.future).then((_) {
+          if (mounted) field(_F.location, _locationError() ?? S.locationRequired);
+        });
       case 'BAD_PHONE':
         field(_F.phone, S.errBadPhone);
       case 'MISSING_DETAILS':
@@ -219,7 +260,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         field(f, f == _F.name ? S.enterName : S.enterAddress);
       case 'TEXT_TOO_LONG':
         _setBanner(S.errTooLong);
-        final f = [_F.address, _F.note, _F.landmark, _F.name].firstWhere((f) => _validate(f) != null, orElse: () => _F.address);
+        final f = [
+          _F.address,
+          _F.note,
+          _F.landmark,
+          _F.name,
+        ].firstWhere((f) => _validate(f) != null, orElse: () => _F.address);
         _focusField(f);
       case 'BAD_QUANTITY':
         _setBanner(S.errBadQuantity, action: S.goToCart, route: '/cart');
@@ -240,57 +286,40 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
-    final areasAsync = ref.watch(activeAreasProvider);
     final phone = ref.watch(contactNumberProvider);
+    final loc = ref.watch(deliveryLocationProvider);
+    final quoteAsync = ref.watch(deliveryQuoteProvider);
+    final quote = quoteAsync.value;
+    final status = ref.watch(storeStatusProvider).value ?? StoreStatus.fallback;
+    final fee = quote != null && quote.ok ? quote.fee : null;
 
     if (cart.isEmpty) {
-      return PageScaffold(title: S.checkoutTitle, children: [
-        EmptyState(
-          icon: AppIcons.cart,
-          message: S.cartEmpty,
-          actionLabel: S.cartEmptyAction,
-          onAction: () => context.go('/'),
-        ),
-      ]);
-    }
-    if (!areasAsync.hasValue) {
       return PageScaffold(
         title: S.checkoutTitle,
-        maxWidth: Sizes.formMaxWidth,
         children: [
-          if (areasAsync.hasError)
-            ErrorState(onRetry: () => ref.invalidate(activeAreasProvider))
-          else
-            const AppCard(child: SkeletonLines(lines: 6)),
+          EmptyState(
+            icon: AppIcons.cart,
+            message: S.cartEmpty,
+            actionLabel: S.cartEmptyAction,
+            onAction: () => context.go('/'),
+          ),
         ],
       );
     }
-    final areas = areasAsync.requireValue;
-    final area = areas.where((a) => a.id == _areaId).firstOrNull;
-    if (_areaId != null && area == null && areas.isNotEmpty) _areaId = null;
-    final total = cart.subtotal + (area?.deliveryFee ?? 0);
+    final total = cart.subtotal + (fee ?? 0);
     final hasProblems = cart.hasProblems;
+    final locError = _err(_F.location);
 
     return PageScaffold(
       title: S.checkoutTitle,
       maxWidth: Sizes.formMaxWidth,
       bottomBar: Builder(
         builder: (context) => AppButton(
-          label: _banner?.text == S.networkFail
-              ? S.tryAgain
-              : S.placeOrder(formatPrice(area == null ? cart.subtotal : total)),
+          label: _banner?.text == S.networkFail ? S.tryAgain : S.placeOrder(formatPrice(total)),
           large: true,
           expand: true,
           loading: _busy,
-          onPressed: areas.isEmpty || hasProblems ? null : () {
-            if (area == null) {
-              _touched.add(_F.area);
-              setState(() => _errors[_F.area] = S.chooseAreaError);
-              _place(Area(id: '', name: '', deliveryFee: 0));
-              return;
-            }
-            _place(area);
-          },
+          onPressed: hasProblems ? null : _place,
         ),
       ),
       children: [
@@ -331,35 +360,58 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 maxLength: 20,
               ),
               const SizedBox(height: Space.fieldToField),
-              if (areas.isEmpty)
-                InfoBanner(
-                  text: S.noAreas,
-                  icon: AppIcons.info,
-                  action: AppButton.tonal(label: S.callUs, icon: AppIcons.call, onPressed: () => callNumber(phone)),
-                )
-              else
-                AppDropdown<String>(
-                  label: S.area,
-                  hint: S.chooseArea,
-                  value: area?.id,
-                  focusNode: _focus[_F.area],
-                  error: _err(_F.area),
-                  items: [
-                    for (final a in areas)
-                      DropdownMenuItem(
-                        value: a.id,
-                        child: Text(S.areaWithFee(a.name, formatPrice(a.deliveryFee)), overflow: TextOverflow.ellipsis),
+              const FieldLabel(label: S.deliverTo),
+              const SizedBox(height: Space.s),
+              Focus(
+                focusNode: _focus[_F.location],
+                child: loc == null
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: AppButton.outlined(
+                          label: S.setYourLocation,
+                          icon: AppIcons.locationOn,
+                          onPressed: _changeLocation,
+                        ),
+                      )
+                    : AppCard(
+                        padding: EdgeInsets.zero,
+                        borderColor: locError != null ? AppColors.primary : AppColors.divider,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            LazyMapPreview(lat: loc.lat, lng: loc.lng, height: 140),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.s, Space.m),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(placeName(loc), style: AppText.itemTitle),
+                                        Text(
+                                          quoteAsync.isLoading && quote == null
+                                              ? S.checkingDelivery
+                                              : (quote == null ? '' : quoteMessage(quote, status)),
+                                          style: AppText.bodySmall.copyWith(
+                                            color: quote != null && !quote.ok ? AppColors.primary : AppColors.textMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  AppButton.text(label: S.change, onPressed: _changeLocation),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                  ],
-                  onChanged: (v) {
-                    setState(() {
-                      _areaId = v;
-                      _touched.add(_F.area);
-                      _errors[_F.area] = _validate(_F.area);
-                    });
-                    ref.read(savedAreaIdProvider.notifier).set(v);
-                  },
-                ),
+              ),
+              if (locError != null) ...[
+                const SizedBox(height: Space.xs),
+                Text(locError, style: AppText.bodySmall.copyWith(color: AppColors.primary)),
+              ],
               const SizedBox(height: Space.fieldToField),
               AppTextField(
                 label: S.address,
@@ -385,27 +437,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 maxLength: _maxLandmark,
               ),
               const SizedBox(height: Space.fieldToField),
-              const FieldLabel(label: S.shareLocation, optional: true),
-              const SizedBox(height: Space.s),
-              if (_loc == null) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AppButton.outlined(
-                    label: _locating ? S.gettingLocation : S.shareLocation,
-                    icon: AppIcons.location,
-                    loading: _locating,
-                    onPressed: _shareLocation,
-                  ),
-                ),
-                const SizedBox(height: Space.xs),
-                Text(_locMessage ?? S.shareLocationHelp, style: AppText.bodySmall),
-              ] else
-                InfoBanner.success(
-                  text: S.locationAdded,
-                  icon: AppIcons.locationOn,
-                  action: AppButton.text(label: S.removeLocation, onPressed: () => setState(() => _loc = null)),
-                ),
-              const SizedBox(height: Space.fieldToField),
               AppTextField(
                 label: S.note,
                 optional: true,
@@ -423,12 +454,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 child: Spaced(
                   gap: Space.l,
                   children: [
-                    const IconText(icon: AppIcons.cash, text: S.cashOnDeliveryHelp, style: AppText.body, color: AppColors.text),
-                    BillSummary(
-                      subtotal: cart.subtotal,
-                      deliveryFee: area?.deliveryFee,
-                      deliveryFeeText: S.chooseArea,
+                    const IconText(
+                      icon: AppIcons.cash,
+                      text: S.cashOnDeliveryHelp,
+                      style: AppText.body,
+                      color: AppColors.text,
                     ),
+                    BillSummary(subtotal: cart.subtotal, deliveryFee: fee, deliveryFeeText: S.setLocationForFee),
                   ],
                 ),
               ),
@@ -438,13 +470,20 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   text: _banner!.text,
                   icon: AppIcons.error,
                   action: _banner!.contact
-                      ? Wrap(spacing: Space.s, children: [
-                          AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
-                          AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
-                        ])
+                      ? Wrap(
+                          spacing: Space.s,
+                          children: [
+                            AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
+                            AppButton.tonal(
+                              label: S.whatsapp,
+                              icon: AppIcons.whatsapp,
+                              onPressed: () => whatsappNumber(phone),
+                            ),
+                          ],
+                        )
                       : _banner!.action == null
-                          ? null
-                          : AppButton.tonal(label: _banner!.action!, onPressed: () => context.go(_banner!.route!)),
+                      ? null
+                      : AppButton.tonal(label: _banner!.action!, onPressed: () => context.go(_banner!.route!)),
                 ),
               ],
             ],

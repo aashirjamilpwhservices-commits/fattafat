@@ -14,7 +14,11 @@ class CatalogRepo {
   }
 
   Future<List<RestaurantSummary>> restaurants() async {
-    final rows = await supa.from('restaurant_list').select().order('sort_order', ascending: true).order('name', ascending: true);
+    final rows = await supa
+        .from('restaurant_list')
+        .select()
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
     final list = rows.map(RestaurantSummary.fromJson).toList();
     // Open ones first, then sort_order.
     list.sort((a, b) {
@@ -55,12 +59,6 @@ class CatalogRepo {
     final rows = await supa.from('menu_items').select().inFilter('id', ids);
     return rows.map(MenuItem.fromJson).toList();
   }
-
-  /// Always filtered by is_active on the customer side.
-  Future<List<Area>> activeAreas() async {
-    final rows = await supa.from('areas').select().eq('is_active', true).order('sort_order', ascending: true).order('name', ascending: true);
-    return rows.map(Area.fromJson).toList();
-  }
 }
 
 class RestaurantMenu {
@@ -77,13 +75,13 @@ final catalogRepoProvider = Provider((ref) => const CatalogRepo());
 final storeStatusProvider = FutureProvider<StoreStatus>((ref) => ref.watch(catalogRepoProvider).storeStatus());
 
 /// Contact number from settings, with the default until settings load.
-final contactNumberProvider = Provider<String>((ref) =>
-    ref.watch(storeStatusProvider).value?.contactNumber ?? StoreStatus.fallback.contactNumber);
+final contactNumberProvider = Provider<String>(
+  (ref) => ref.watch(storeStatusProvider).value?.contactNumber ?? StoreStatus.fallback.contactNumber,
+);
 
-final restaurantsProvider =
-    FutureProvider<List<RestaurantSummary>>((ref) => ref.watch(catalogRepoProvider).restaurants());
-
-final activeAreasProvider = FutureProvider<List<Area>>((ref) => ref.watch(catalogRepoProvider).activeAreas());
+final restaurantsProvider = FutureProvider<List<RestaurantSummary>>(
+  (ref) => ref.watch(catalogRepoProvider).restaurants(),
+);
 
 final restaurantMenuProvider = FutureProvider.family<RestaurantMenu?, String>((ref, id) async {
   final repo = ref.watch(catalogRepoProvider);

@@ -127,18 +127,13 @@ abstract final class Motion {
   static const curve = Curves.easeInOutCubicEmphasized;
   static const standard = Curves.easeInOut;
 
-  static Duration of(BuildContext context, Duration d) =>
-      MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
+  static Duration of(BuildContext context, Duration d) => MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
 }
 
 /// Soft shadow for sticky bars, menus, sheets and dialogs only.
 abstract final class Shadows {
-  static const soft = [
-    BoxShadow(color: AppColors.shadow, blurRadius: 16, offset: Offset(0, 4)),
-  ];
-  static const softUp = [
-    BoxShadow(color: AppColors.shadow, blurRadius: 16, offset: Offset(0, -4)),
-  ];
+  static const soft = [BoxShadow(color: AppColors.shadow, blurRadius: 16, offset: Offset(0, 4))];
+  static const softUp = [BoxShadow(color: AppColors.shadow, blurRadius: 16, offset: Offset(0, -4))];
   static const double elevation = 3;
 }
 
@@ -149,43 +144,79 @@ abstract final class AppText {
   static const _tabular = [FontFeature.tabularFigures()];
 
   static const display = TextStyle(
-    fontFamily: fontFamily, fontFamilyFallback: fallback,
-    fontSize: 32, height: 40 / 32, fontWeight: FontWeight.w700, color: AppColors.text,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 32,
+    height: 40 / 32,
+    fontWeight: FontWeight.w700,
+    color: AppColors.text,
     fontFeatures: _tabular,
   );
   static const headline = TextStyle(
-    fontFamily: fontFamily, fontFamilyFallback: fallback,
-    fontSize: 24, height: 32 / 24, fontWeight: FontWeight.w700, color: AppColors.text,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 24,
+    height: 32 / 24,
+    fontWeight: FontWeight.w700,
+    color: AppColors.text,
   );
   static const title = TextStyle(
-    fontFamily: fontFamily, fontFamilyFallback: fallback,
-    fontSize: 18, height: 24 / 18, fontWeight: FontWeight.w700, color: AppColors.text,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 18,
+    height: 24 / 18,
+    fontWeight: FontWeight.w700,
+    color: AppColors.text,
   );
   static const itemTitle = TextStyle(
-    fontFamily: fontFamily, fontFamilyFallback: fallback,
-    fontSize: 16, height: 24 / 16, fontWeight: FontWeight.w500, color: AppColors.text,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 16,
+    height: 24 / 16,
+    fontWeight: FontWeight.w500,
+    color: AppColors.text,
   );
   static const body = TextStyle(
-    fontFamily: fontFamily, fontFamilyFallback: fallback,
-    fontSize: 16, height: 24 / 16, fontWeight: FontWeight.w400, color: AppColors.text,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 16,
+    height: 24 / 16,
+    fontWeight: FontWeight.w400,
+    color: AppColors.text,
   );
   static const bodySmall = TextStyle(
-    fontFamily: fontFamily, fontFamilyFallback: fallback,
-    fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w400, color: AppColors.textMuted,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 14,
+    height: 20 / 14,
+    fontWeight: FontWeight.w400,
+    color: AppColors.textMuted,
   );
   static const label = TextStyle(
-    fontFamily: fontFamily, fontFamilyFallback: fallback,
-    fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500, color: AppColors.text,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 14,
+    height: 20 / 14,
+    fontWeight: FontWeight.w500,
+    color: AppColors.text,
   );
   static const caption = TextStyle(
-    fontFamily: fontFamily, fontFamilyFallback: fallback,
-    fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w500, color: AppColors.textMuted,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 12,
+    height: 16 / 12,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textMuted,
   );
 
   /// Wordmark only: "FattaFat" at 22 / 700.
   static const wordmark = TextStyle(
-    fontFamily: fontFamily, fontFamilyFallback: fallback,
-    fontSize: Sizes.wordmarkText, height: 1.2, fontWeight: FontWeight.w700, color: AppColors.text,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: Sizes.wordmarkText,
+    height: 1.2,
+    fontWeight: FontWeight.w700,
+    color: AppColors.text,
   );
 
   /// Adds tabular figures for prices and tables.

@@ -384,6 +384,8 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
   late final _name = TextEditingController(text: widget.item?.name ?? '');
   late final _price = TextEditingController(text: widget.item == null ? '' : _plain(widget.item!.price));
   late final _desc = TextEditingController(text: widget.item?.description ?? '');
+  late final _unit = TextEditingController(text: widget.item?.unitLabel ?? '');
+  late bool _featured = widget.item?.isFeatured ?? false;
   final _nameFocus = FocusNode();
   late String _categoryId = widget.item?.categoryId ?? widget.categoryId;
   late bool _available = widget.item?.isAvailable ?? true;
@@ -401,6 +403,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     _name.dispose();
     _price.dispose();
     _desc.dispose();
+    _unit.dispose();
     _nameFocus.dispose();
     super.dispose();
   }
@@ -422,6 +425,8 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
         'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(),
         'image_url': _image,
         'is_available': _available,
+        'unit_label': _unit.text.trim().isEmpty ? null : _unit.text.trim(),
+        'is_featured': _featured,
         'category_id': _categoryId,
         if (widget.item == null) 'sort_order': _nextSort,
       });
@@ -440,6 +445,8 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
         _name.clear();
         _price.clear();
         _desc.clear();
+        _unit.clear();
+        _featured = false;
         _image = null;
         _uploaded.clear();
         _available = true;
@@ -491,6 +498,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: decimalOnly,
         ),
+        AppTextField(label: S.unitLabel, controller: _unit, optional: true, helper: S.unitLabelHelp, maxLength: 30),
         AppTextField(label: S.description, controller: _desc, optional: true, maxLines: 3, minLines: 2, maxLength: 200),
         if (widget.categories.length > 1)
           AppDropdown<String>(
@@ -508,6 +516,12 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
           }),
         ),
         SwitchRow(label: S.available, value: _available, onChanged: (v) => setState(() => _available = v)),
+        SwitchRow(
+          label: S.featured,
+          helper: S.featuredHelp,
+          value: _featured,
+          onChanged: (v) => setState(() => _featured = v),
+        ),
         if (_added > 0) Text(S.itemsSaved(_added), style: AppText.bodySmall),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
