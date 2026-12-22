@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'customers_page.dart';
 import 'reports_page.dart';
+import 'reviews_page.dart';
 import 'dashboard_page.dart';
 import 'delivery_page.dart';
 import 'shop_types_page.dart';
@@ -23,3 +24,4 @@ Widget shopTypesPage() => const ShopTypesPage();
 Widget settingsPage() => const SettingsPage();
 Widget customersPage() => const CustomersPage();
 Widget reportsPage() => const ReportsPage();
+Widget reviewsPage() => const ReviewsPage();

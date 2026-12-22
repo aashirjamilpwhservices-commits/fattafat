@@ -308,6 +308,7 @@ class Order {
     this.admin,
     this.distanceKm,
     this.customerReceivedAt,
+    this.review,
     this.accountEmail,
   });
 
@@ -343,6 +344,11 @@ class Order {
   final List<OrderItem> items;
   final OrderAdmin? admin;
 
+  /// The customer's review of FattaFat, if they left one.
+  final OrderReview? review;
+
+  bool get confirmedByCustomer => customerReceivedAt != null;
+
   int get itemCount => items.fold(0, (a, b) => a + b.quantity);
 
   Map<OrderStatus, DateTime?> get times => {
@@ -355,6 +361,8 @@ class Order {
   factory Order.fromJson(Map<String, dynamic> j) {
     final adminRaw = j['order_admin'];
     final adminJson = adminRaw is List ? (adminRaw.isEmpty ? null : adminRaw.first) : adminRaw;
+    final reviewRaw = j['order_reviews'];
+    final reviewJson = reviewRaw is List ? (reviewRaw.isEmpty ? null : reviewRaw.first) : reviewRaw;
     return Order(
       id: j['id'] as String,
       orderNumber: j['order_number'] as String,
@@ -385,11 +393,57 @@ class Order {
           .map((e) => OrderItem.fromJson(e as Map<String, dynamic>))
           .toList(),
       admin: adminJson == null ? null : OrderAdmin.fromJson(adminJson as Map<String, dynamic>),
+      review: reviewJson == null ? null : OrderReview.fromJson(reviewJson as Map<String, dynamic>),
       distanceKm: _nn(j['distance_km']),
       customerReceivedAt: _dt(j['customer_received_at']),
       accountEmail: j['account_email'] as String?,
     );
   }
+}
+
+/// A customer's review of FattaFat for one order. Seen only by the admin and that customer.
+class OrderReview {
+  const OrderReview({required this.orderId, required this.rating, this.comment, required this.createdAt});
+  final String orderId;
+  final int rating;
+  final String? comment;
+  final DateTime createdAt;
+
+  factory OrderReview.fromJson(Map<String, dynamic> j) => OrderReview(
+    orderId: j['order_id'] as String,
+    rating: j['rating'] as int,
+    comment: j['comment'] as String?,
+    createdAt: DateTime.parse(j['created_at'] as String),
+  );
+}
+
+/// A review on the admin Reviews screen, with its order.
+class ReviewRow {
+  const ReviewRow({required this.review, required this.orderNumber, required this.customerName, required this.phone});
+  final OrderReview review;
+  final String orderNumber;
+  final String customerName;
+  final String phone;
+
+  factory ReviewRow.fromJson(Map<String, dynamic> j) {
+    final o = (j['orders'] as Map?) ?? const {};
+    return ReviewRow(
+      review: OrderReview.fromJson(j),
+      orderNumber: (o['order_number'] as String?) ?? '',
+      customerName: (o['customer_name'] as String?) ?? '',
+      phone: (o['customer_phone'] as String?) ?? '',
+    );
+  }
+}
+
+class ReviewSummary {
+  const ReviewSummary({required this.reviews, this.average});
+  final int reviews;
+  final num? average;
+  static const empty = ReviewSummary(reviews: 0);
+
+  factory ReviewSummary.fromJson(Map<String, dynamic> j) =>
+      ReviewSummary(reviews: (j['reviews'] as num?)?.toInt() ?? 0, average: _nn(j['average']));
 }
 
 class OrderAdmin {
@@ -513,6 +567,8 @@ class CustomerStat {
     required this.deliveredOrders,
     required this.lastOrder,
     required this.isRepeat,
+    this.staffRating,
+    this.cancelledOrders = 0,
   });
   final String phone;
   final String name;
@@ -521,6 +577,10 @@ class CustomerStat {
   final DateTime lastOrder;
   final bool isRepeat;
 
+  /// Average of the staff's private ratings of this customer.
+  final num? staffRating;
+  final int cancelledOrders;
+
   factory CustomerStat.fromJson(Map<String, dynamic> j) => CustomerStat(
     phone: j['customer_phone'] as String,
     name: j['name'] as String,
@@ -528,6 +588,8 @@ class CustomerStat {
     deliveredOrders: j['delivered_orders'] as int,
     lastOrder: DateTime.parse(j['last_order'] as String),
     isRepeat: j['is_repeat'] as bool,
+    staffRating: _nn(j['staff_rating']),
+    cancelledOrders: (j['cancelled_orders'] as num?)?.toInt() ?? 0,
   );
 }
 

@@ -41,6 +41,11 @@ final reportProvider = FutureProvider.family<ReportData, DayRange>((ref, r) asyn
     repo.daily(from: r.from, to: r.to),
     repo.itemSales(from: r.from, to: r.to),
     repo.areaSales(from: r.from, to: r.to),
+    repo.orders(
+      fromUtc: r.from == null ? null : pkDayStartUtc(r.from!),
+      toUtc: r.to == null ? null : pkDayStartUtc(r.to!).add(const Duration(days: 1)),
+      limit: 5000,
+    ),
   ]);
   final items = <String, ({String restaurant, String item, int quantity, num sales})>{};
   for (final s in results[2] as List<ItemSale>) {
@@ -65,6 +70,7 @@ final reportProvider = FutureProvider.family<ReportData, DayRange>((ref, r) asyn
       ..sort((a, b) => b.quantity != a.quantity ? b.quantity.compareTo(a.quantity) : b.sales.compareTo(a.sales)),
     areas: areas.values.toList()
       ..sort((a, b) => b.orders != a.orders ? b.orders.compareTo(a.orders) : b.sales.compareTo(a.sales)),
+    orderRows: results[4] as List<Order>,
   );
 });
 

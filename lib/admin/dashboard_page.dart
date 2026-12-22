@@ -17,6 +17,8 @@ import 'delivery_page.dart' show RiderSwitch;
 import 'order_watch.dart';
 import 'orders_page.dart';
 import '../data/live.dart';
+import '../widgets/stars.dart';
+import 'reviews_page.dart' show adminReviewSummaryProvider;
 
 /// Today's figures (Pakistan day) and orders missing costs across all days.
 final _dashboardProvider = FutureProvider<({DailyReport? today, int missing})>((ref) async {
@@ -74,6 +76,21 @@ class DashboardPage extends ConsumerWidget {
         : const AdminListSkeleton(rows: 1);
 
     final missing = stats.value?.missing ?? 0;
+    final rating = ref.watch(adminReviewSummaryProvider).value;
+    final ratingRow = rating == null || rating.reviews == 0
+        ? null
+        : AppCard(
+            onTap: () => context.go('/admin/reviews'),
+            semanticLabel:
+                '${S.averageRating}: ${S.ratingWithCount(formatRating(rating.average ?? 0), rating.reviews)}',
+            child: Row(
+              children: [
+                const Expanded(child: Text(S.averageRating, style: AppText.label)),
+                StarScore(rating.average ?? 0, count: rating.reviews, style: AppText.itemTitle),
+                const ExcludeSemantics(child: Icon(AppIcons.chevronRight, color: AppColors.textMuted)),
+              ],
+            ),
+          );
 
     final store = settings.hasValue
         ? AppCard(
@@ -108,6 +125,7 @@ class DashboardPage extends ConsumerWidget {
           gap: Space.l,
           children: [
             figures,
+            ?ratingRow,
             if (missing > 0)
               InfoBanner.warning(
                 text: S.missingCosts(missing),

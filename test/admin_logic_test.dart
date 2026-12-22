@@ -91,4 +91,45 @@ void main() {
     expect(cart.quantityOf('b'), 3);
     expect(cart.hasProblems, isFalse);
   });
+
+  test('Pakistan day starts at 19:00 UTC the day before', () {
+    expect(pkDayStartUtc('2026-12-22'), DateTime.utc(2026, 12, 21, 19));
+  });
+
+  test('CSV has one row per order with rating, comment, distance and confirmation', () {
+    final order = Order.fromJson({
+      'id': 'o1',
+      'order_number': 'FF-0042',
+      'tracking_token': 't',
+      'user_id': 'u',
+      'restaurant_id': 'r',
+      'restaurant_name': 'Shop',
+      'eta_minutes': 40,
+      'area_name': 'Main Bazaar',
+      'status': 'delivered',
+      'customer_name': 'Ali, Khan',
+      'customer_phone': '03001234567',
+      'address': 'x',
+      'subtotal': 500,
+      'delivery_fee': 100,
+      'total': 600,
+      'created_at': '2026-12-22T10:00:00Z',
+      'distance_km': 1.8,
+      'customer_received_at': '2026-12-22T10:40:00Z',
+      'order_reviews': {'order_id': 'o1', 'rating': 5, 'comment': '=great', 'created_at': '2026-12-22T11:00:00Z'},
+    });
+    final d = ReportData(
+      summary: const TestSummary(deliveredOrders: 0, customers: 0, repeatCustomers: 0, repeatRate: 0),
+      days: const [],
+      items: const [],
+      areas: const [],
+      orderRows: [order],
+    );
+    final row = buildCsv(d, 'All').split('\r\n').last;
+    expect(row, contains('FF-0042'));
+    expect(row, contains('"Ali, Khan"'));
+    expect(row, contains(',1.80,'));
+    expect(row, contains(',Yes,5,'));
+    expect(row, endsWith("'=great"));
+  });
 }

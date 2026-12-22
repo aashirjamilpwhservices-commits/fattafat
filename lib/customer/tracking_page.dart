@@ -20,14 +20,16 @@ import '../widgets/order_timeline.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'order_alerts.dart';
+import 'order_actions.dart';
 
 /// Same design for the own-order page and the public link.
 class OrderView extends ConsumerWidget {
-  const OrderView({super.key, required this.order, this.cancelReason, this.onRefresh, this.own = false});
+  const OrderView({super.key, required this.order, this.cancelReason, this.onRefresh, this.own});
   final TrackedOrder order;
 
-  /// The customer's own order page: shows the sound switch while the order is on its way.
-  final bool own;
+  /// Set only on the customer's own order page: adds I received my order,
+  /// the review and the sound switch. The public link never shows them.
+  final Order? own;
 
   /// Shown only on the customer's own order page.
   final String? cancelReason;
@@ -75,7 +77,13 @@ class OrderView extends ConsumerWidget {
             ),
     );
 
-    final sound = own && !o.status.isFinished ? const AppCard(child: OrderSoundSwitch()) : null;
+    final mine = own;
+    final dismissed = ref.watch(dismissedReviewsProvider);
+    final sound = mine != null && !o.status.isFinished ? const AppCard(child: OrderSoundSwitch()) : null;
+    final received = mine != null && canConfirmReceived(mine) ? ReceivedCard(order: mine) : null;
+    final review = mine != null && (mine.review != null || wantsReview(mine, dismissed))
+        ? ReviewCard(key: ValueKey('review-${mine.id}'), order: mine)
+        : null;
 
     final items = AppCard(
       child: Column(
@@ -128,14 +136,14 @@ class OrderView extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Spaced(gap: Space.l, children: [status, ?sound, help]),
+                child: Spaced(gap: Space.l, children: [status, ?received, ?review, ?sound, help]),
               ),
               const SizedBox(width: Space.xl),
               Expanded(child: items),
             ],
           )
         else
-          Spaced(gap: Space.betweenCards(width), children: [status, ?sound, items, help]),
+          Spaced(gap: Space.betweenCards(width), children: [status, ?received, ?review, ?sound, items, help]),
       ],
     );
   }
@@ -206,7 +214,7 @@ class _OwnOrderPageState extends ConsumerState<OwnOrderPage> {
       return OrderView(
         order: TrackedOrder.fromOrder(o),
         cancelReason: o.cancelReason,
-        own: true,
+        own: o,
         onRefresh: () => ref.refresh(ownOrderProvider(widget.orderId).future),
       );
     }

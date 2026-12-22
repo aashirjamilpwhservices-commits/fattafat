@@ -154,6 +154,64 @@ abstract final class S {
   static String alertCancelled(String n) => 'Your order $n was cancelled.';
   static String alertPlaced(String n) => 'Your order $n is placed again.';
   static const viewOrder = 'View';
+
+  // Confirm delivery
+  static const receivedButton = 'I received my order';
+  static const receivedTitle = 'Did you receive your order?';
+  static String receivedBody(String total) => 'Did you receive your order and pay $total?';
+  static const yesReceived = 'Yes, received';
+  static const notYet = 'Not yet';
+  static const receivedDone = 'Thank you! Your order is marked as received.';
+  static const receivedHelp = 'Tap this when the rider has given you the food.';
+  static const cannotConfirm = "This order can't be confirmed now.";
+
+  // Reviews
+  static const rateService = 'How was our service?';
+  static const rateServiceHelp = 'Only FattaFat sees your review.';
+  static const reviewComment = 'Anything to tell us?';
+  static const sendReview = 'Send review';
+  static const notNow = 'Not now';
+  static const reviewThanks = 'Thanks for your review!';
+  static const yourReview = 'Your review';
+  static const chooseRating = 'Choose 1 to 5 stars';
+  static const tapAStar = 'Tap a star';
+  static String ofFive(int n) => '$n of 5';
+  static String starsLabel(int n) => n == 1 ? '1 star' : '$n stars';
+  static String ratingOutOf5(String r) => '$r out of 5';
+  static String ratingWithCount(String r, int n) => '$r out of 5, from $n ${n == 1 ? 'review' : 'reviews'}';
+  static const alreadyReviewed = 'You already reviewed this order.';
+  static const cannotReview = 'You can review an order after it is delivered.';
+
+  // Admin: reviews
+  static const confirmedByCustomer = 'Confirmed by customer';
+  static const customerReviewTitle = "Customer's review";
+  static const staffReviewTitle = 'Rate this customer';
+  static const staffOnly = 'Only staff can see this';
+  static const staffNote = 'Private note';
+  static const staffNoteHint = 'For example: paid on time, phone was off';
+  static const saveRating = 'Save rating';
+  static String history(int orders, int cancelled) =>
+      'Ordered $orders ${orders == 1 ? 'time' : 'times'} before, cancelled $cancelled';
+  static const staffRatingShort = 'Staff rating';
+  static String cancelledCount(int n) => '$n cancelled';
+  static const csvOrders = 'Orders';
+  static const yes = 'Yes';
+  static const no = 'No';
+  static const csvOrder = 'Order';
+  static const csvPlaced = 'Placed';
+  static const csvStatus = 'Status';
+  static const csvDistance = 'Distance (km)';
+  static const csvCustomerRating = "Customer's rating";
+  static const csvCustomerComment = "Customer's comment";
+  static const navReviews = 'Reviews';
+  static const reviewsTitle = 'Reviews';
+  static const averageRating = 'Average rating';
+  static const reviewsTotal = 'Reviews';
+  static const allStars = 'All';
+  static const noReviews = 'No reviews yet.';
+  static const noReviewsForFilter = 'No reviews with this rating.';
+  static const noComment = 'No comment';
+  static const lowRatings = 'Low ratings';
   static const dismiss = 'Dismiss';
   static const tapForSounds = 'Tap anywhere to turn on order sounds';
   static const orderSounds = 'Order sounds';

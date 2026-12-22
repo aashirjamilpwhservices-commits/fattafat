@@ -36,6 +36,9 @@ abstract final class AppColors {
   static const deliveredFg = Color(0xFF1B6B3A);
   static const cancelledBg = Color(0xFFF6F3F2);
   static const cancelledFg = Color(0xFF5E5653);
+
+  /// Filled rating stars: at least 3:1 against white, like other icons.
+  static const star = Color(0xFFA86F00);
 }
 
 /// The spacing scale: 4, 8, 12, 16, 24, 32, 48. No other values.
@@ -87,6 +90,7 @@ abstract final class Sizes {
   static const double pickerMinHeight = 600;
   static const double pickerMapMin = 300;
   static const double iconInButton = 20;
+  static const double iconSmall = 20;
   static const double iconLarge = 48;
   static const double menuItemImage = 96;
   static const double logoInWordmark = 32;

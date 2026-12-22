@@ -114,6 +114,13 @@ class OrderAlerts extends Notifier<OrderAlertState> {
     _updateActive();
   }
 
+  /// The customer is about to change this order themselves (I received my
+  /// order): remember the new status so their own action makes no alert.
+  void expect(String orderId, OrderStatus status) {
+    _known[orderId] = status;
+    _updateActive();
+  }
+
   void _onChange(LiveChange c) {
     if (c.table != 'orders') return;
     final r = c.record;

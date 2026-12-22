@@ -11,7 +11,7 @@ import '../widgets/status_chip.dart';
 import 'models.dart';
 import 'live.dart';
 
-const _orderSelect = '*, order_items(*), order_admin(*)';
+const _orderSelect = '*, order_items(*), order_admin(*), order_reviews(*)';
 
 /// Admin reads and writes. Database rules decide what is allowed.
 class AdminRepo {
@@ -267,6 +267,26 @@ class AdminRepo {
   }
 
   Future<TestSummary> testSummary() async => TestSummary.fromJson(await supa.from('test_summary').select().single());
+
+  // ---------- Reviews ----------
+  Future<ReviewSummary> reviewSummary() async {
+    final row = await supa.from('review_summary').select().maybeSingle();
+    return row == null ? ReviewSummary.empty : ReviewSummary.fromJson(row);
+  }
+
+  /// Newest first; [stars] filters to one rating.
+  Future<List<ReviewRow>> reviews({int? stars, int limit = 200}) async {
+    var q = supa.from('order_reviews').select('*, orders(order_number, customer_name, customer_phone)');
+    if (stars != null) q = q.eq('rating', stars);
+    final rows = await q.order('created_at', ascending: false).limit(limit);
+    return rows.map(ReviewRow.fromJson).toList();
+  }
+
+  /// Past orders, cancellations and staff rating for one phone number.
+  Future<CustomerStat?> customer(String phone) async {
+    final row = await supa.from('customer_stats').select().eq('customer_phone', phone).maybeSingle();
+    return row == null ? null : CustomerStat.fromJson(row);
+  }
 
   Future<List<CustomerStat>> customers() async {
     final rows = await supa.from('customer_stats').select().order('last_order', ascending: false);

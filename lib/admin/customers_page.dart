@@ -16,6 +16,7 @@ import '../widgets/status_chip.dart';
 import 'admin_logic.dart';
 import 'admin_widgets.dart';
 import '../data/live.dart';
+import '../widgets/stars.dart';
 
 final customersProvider = FutureProvider<List<CustomerStat>>((ref) {
   ref.watch(liveOrdersProvider);
@@ -106,7 +107,18 @@ class _CustomerCard extends StatelessWidget {
               ),
               Text(displayPhone(c.phone), style: AppText.tabular(AppText.body)),
               const SizedBox(height: Space.xs),
-              Text('${S.ordersCount(c.orders)} · ${S.deliveredCount(c.deliveredOrders)}', style: AppText.bodySmall),
+              Text(
+                '${S.ordersCount(c.orders)} · ${S.deliveredCount(c.deliveredOrders)} · ${S.cancelledCount(c.cancelledOrders)}',
+                style: AppText.bodySmall,
+              ),
+              if (c.staffRating != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${S.staffRatingShort} ', style: AppText.bodySmall),
+                    StarScore(c.staffRating!, style: AppText.bodySmall),
+                  ],
+                ),
               Text(S.lastOrder(formatDateTime(c.lastOrder)), style: AppText.tabular(AppText.bodySmall)),
             ],
           ),

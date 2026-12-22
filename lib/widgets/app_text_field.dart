@@ -67,7 +67,9 @@ class AppTextField extends StatelessWidget {
           child: FieldLabel(label: label, optional: optional),
         ),
         const SizedBox(height: Space.s),
+        // Its own node, so text next to the field isn't read as part of its label.
         Semantics(
+          container: true,
           label: optional ? '$label (${S.optional})' : label,
           child: TextField(
             controller: controller,

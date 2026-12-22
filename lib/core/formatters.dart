@@ -66,6 +66,9 @@ String formatWait(Duration d) {
 }
 
 /// 3 -> "3", 2.5 -> "2.5", 2.456 -> "2.5".
+/// A rating with at most one decimal: 4, 4.5.
+String formatRating(num r) => formatKm(r);
+
 String formatKm(num km) {
   final r = (km * 10).round() / 10;
   return r == r.roundToDouble() ? r.toInt().toString() : r.toStringAsFixed(1);

@@ -226,23 +226,17 @@ class _TypeFormState extends ConsumerState<_TypeForm> {
             runSpacing: Space.s,
             children: [
               for (final e in AppIcons.shopTypes.entries)
-                Semantics(
-                  selected: _icon == e.key,
-                  button: true,
-                  label: e.key.replaceAll('_', ' '),
-                  excludeSemantics: true,
-                  onTap: () => setState(() => _icon = e.key),
-                  child: IconButton.outlined(
-                    isSelected: _icon == e.key,
-                    icon: Icon(e.value),
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(Sizes.touch, Sizes.touch),
-                      backgroundColor: _icon == e.key ? AppColors.primaryContainer : null,
-                      foregroundColor: _icon == e.key ? AppColors.onPrimaryContainer : AppColors.text,
-                      side: BorderSide(color: _icon == e.key ? AppColors.primary : AppColors.divider),
-                    ),
-                    onPressed: () => setState(() => _icon = e.key),
+                IconButton.outlined(
+                  tooltip: e.key.replaceAll('_', ' '),
+                  isSelected: _icon == e.key,
+                  icon: Icon(e.value),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(Sizes.touch, Sizes.touch),
+                    backgroundColor: _icon == e.key ? AppColors.primaryContainer : null,
+                    foregroundColor: _icon == e.key ? AppColors.onPrimaryContainer : AppColors.text,
+                    side: BorderSide(color: _icon == e.key ? AppColors.primary : AppColors.divider),
                   ),
+                  onPressed: () => setState(() => _icon = e.key),
                 ),
             ],
           ),

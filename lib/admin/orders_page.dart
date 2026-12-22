@@ -25,6 +25,7 @@ import '../core/map_config.dart';
 import '../widgets/osm_map.dart' show MapPreview;
 import 'order_watch.dart';
 import '../data/live.dart';
+import '../widgets/stars.dart';
 
 enum DateFilter {
   all(S.allDates),
@@ -444,6 +445,13 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               if (prev != null || !o.status.isFinished) menu,
             ],
           ),
+          if (o.confirmedByCustomer) ...[
+            const SizedBox(height: Space.s),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: AppBadge(label: S.confirmedByCustomer, icon: AppIcons.person),
+            ),
+          ],
           if (o.status == OrderStatus.cancelled && (o.cancelReason ?? '').isNotEmpty) ...[
             const SizedBox(height: Space.s),
             Text(S.cancelReason(o.cancelReason!), style: AppText.body),
@@ -476,6 +484,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
           const SectionHeader(title: S.customer),
           Text(o.customerName, style: AppText.itemTitle),
           Text(displayPhone(o.customerPhone), style: AppText.tabular(AppText.body)),
+          _CustomerHistory(phone: o.customerPhone),
           const SizedBox(height: Space.l),
           const Text(S.delivery, style: AppText.label),
           const SizedBox(height: Space.xs),
@@ -551,6 +560,27 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     );
 
     final costs = _CostsCard(key: ValueKey('costs-${o.id}'), order: o);
+    final review = o.review == null
+        ? null
+        : AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionHeader(title: S.customerReviewTitle, subtitle: formatDateTime(o.review!.createdAt)),
+                StarPicker(value: o.review!.rating),
+                const SizedBox(height: Space.s),
+                Text(
+                  (o.review!.comment ?? '').isEmpty ? S.noComment : o.review!.comment!,
+                  style: AppText.body.copyWith(
+                    color: (o.review!.comment ?? '').isEmpty ? AppColors.textMuted : AppColors.text,
+                  ),
+                ),
+              ],
+            ),
+          );
+    final staff = o.status == OrderStatus.delivered || o.status == OrderStatus.cancelled
+        ? _StaffReviewCard(key: ValueKey('staff-${o.id}'), order: o)
+        : null;
 
     final two = widget.embedded ? width >= 1600 : width >= Breakpoints.expanded;
     final cards = two
@@ -559,17 +589,17 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Spaced(gap: Space.l, children: [statusCard, customerCard]),
+                  child: Spaced(gap: Space.l, children: [statusCard, customerCard, ?staff]),
                 ),
                 const SizedBox(width: Space.l),
                 Expanded(
-                  child: Spaced(gap: Space.l, children: [itemsCard, costs]),
+                  child: Spaced(gap: Space.l, children: [itemsCard, ?review, costs]),
                 ),
               ],
             ),
           ]
         : [
-            Spaced(gap: Space.l, children: [statusCard, customerCard, itemsCard, costs]),
+            Spaced(gap: Space.l, children: [statusCard, customerCard, itemsCard, ?review, ?staff, costs]),
           ];
 
     return AdminPage(
@@ -739,3 +769,102 @@ class _CostsCardState extends ConsumerState<_CostsCard> {
     );
   }
 }
+
+/// Staff's private rating of the customer. Never sent to the customer side.
+class _StaffReviewCard extends ConsumerStatefulWidget {
+  const _StaffReviewCard({super.key, required this.order});
+  final Order order;
+
+  @override
+  ConsumerState<_StaffReviewCard> createState() => _StaffReviewCardState();
+}
+
+class _StaffReviewCardState extends ConsumerState<_StaffReviewCard> {
+  late int _rating = widget.order.admin?.customerRating ?? 0;
+  late final _note = TextEditingController(text: widget.order.admin?.customerReview ?? '');
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    await runSave(context, () async {
+      await ref.read(adminRepoProvider).saveOrderAdmin(widget.order.id, {
+        'customer_rating': _rating == 0 ? null : _rating,
+        'customer_review': _note.text.trim().isEmpty ? null : _note.text.trim(),
+      });
+      ref.invalidate(adminOrderProvider(widget.order.id));
+    });
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(title: S.staffReviewTitle),
+        const IconText(icon: AppIcons.privacy, text: S.staffOnly),
+        const SizedBox(height: Space.s),
+        StarPicker(value: _rating, onChanged: (v) => setState(() => _rating = v)),
+        const SizedBox(height: Space.m),
+        AppTextField(
+          label: S.staffNote,
+          controller: _note,
+          optional: true,
+          helper: S.staffNoteHint,
+          maxLines: 3,
+          minLines: 2,
+          maxLength: 500,
+        ),
+        const SizedBox(height: Space.s),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AppButton.tonal(label: S.saveRating, loading: _saving, onPressed: _save),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Past orders, cancellations and staff rating for this phone, shown when they ordered before.
+class _CustomerHistory extends ConsumerWidget {
+  const _CustomerHistory({required this.phone});
+  final String phone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(adminCustomerProvider(phone)).value;
+    if (c == null) return const SizedBox.shrink();
+    final before = c.orders + c.cancelledOrders - 1;
+    if (before <= 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.s),
+      child: Wrap(
+        spacing: Space.m,
+        runSpacing: Space.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          IconText(icon: AppIcons.orders, text: S.history(before, c.cancelledOrders)),
+          if (c.staffRating != null)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${S.staffRatingShort} ', style: AppText.bodySmall),
+                StarScore(c.staffRating!, style: AppText.bodySmall),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+final adminCustomerProvider = FutureProvider.family<CustomerStat?, String>((ref, phone) {
+  ref.watch(liveOrdersProvider);
+  return ref.read(adminRepoProvider).customer(phone);
+});

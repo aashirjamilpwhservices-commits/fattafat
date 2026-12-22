@@ -4,6 +4,12 @@ import '../core/strings.dart';
 import '../data/models.dart';
 
 /// Matches a phone typed any way (0300-..., +92 300 ...) or part of a name.
+/// The first moment of a Pakistan day ("2026-12-22"), in UTC.
+DateTime pkDayStartUtc(String day) {
+  final p = day.split('-').map(int.parse).toList();
+  return DateTime.utc(p[0], p[1], p[2]).subtract(const Duration(hours: 5));
+}
+
 bool customerMatches(CustomerStat c, String query) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return true;
@@ -16,11 +22,20 @@ bool customerMatches(CustomerStat c, String query) {
 }
 
 class ReportData {
-  const ReportData({required this.summary, required this.days, required this.items, required this.areas});
+  const ReportData({
+    required this.summary,
+    required this.days,
+    required this.items,
+    required this.areas,
+    this.orderRows = const [],
+  });
   final TestSummary summary;
   final List<DailyReport> days;
   final List<({String restaurant, String item, int quantity, num sales})> items;
   final List<({String area, int orders, num sales})> areas;
+
+  /// Every order in the range, for the per-order rows of the CSV.
+  final List<Order> orderRows;
 
   int get orders => days.fold(0, (a, d) => a + d.orders);
   int get delivered => days.fold(0, (a, d) => a + d.delivered);
@@ -56,6 +71,31 @@ String buildCsv(ReportData d, String rangeLabel) {
     [S.topAreas],
     [S.area, S.orders, S.sales],
     for (final a in d.areas) [a.area, a.orders, a.sales],
+    [],
+    [S.csvOrders],
+    [
+      S.csvOrder,
+      S.csvPlaced,
+      S.customer,
+      S.csvStatus,
+      S.total,
+      S.csvDistance,
+      S.confirmedByCustomer,
+      S.csvCustomerRating,
+      S.csvCustomerComment,
+    ],
+    for (final o in d.orderRows)
+      [
+        o.orderNumber,
+        formatDateTime(o.createdAt),
+        o.customerName,
+        o.status.label,
+        o.total,
+        o.distanceKm,
+        o.confirmedByCustomer ? S.yes : S.no,
+        o.review?.rating,
+        o.review?.comment,
+      ],
   ];
   return rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 }

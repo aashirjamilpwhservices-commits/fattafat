@@ -117,6 +117,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/admin/delivery', pageBuilder: (c, s) => _page(s, _admin(() => admin.deliveryPage()))),
           GoRoute(path: '/admin/shop-types', pageBuilder: (c, s) => _page(s, _admin(() => admin.shopTypesPage()))),
           GoRoute(path: '/admin/settings', pageBuilder: (c, s) => _page(s, _admin(() => admin.settingsPage()))),
+          GoRoute(path: '/admin/reviews', pageBuilder: (c, s) => _page(s, _admin(() => admin.reviewsPage()))),
           GoRoute(path: '/admin/customers', pageBuilder: (c, s) => _page(s, _admin(() => admin.customersPage()))),
           GoRoute(path: '/admin/reports', pageBuilder: (c, s) => _page(s, _admin(() => admin.reportsPage()))),
         ],

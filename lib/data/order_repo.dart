@@ -39,7 +39,12 @@ class PlaceOrderException implements Exception {
   String toString() => 'PlaceOrderException($code)';
 }
 
-const _orderSelect = '*, order_items(*)';
+const _orderSelect = '*, order_items(*), order_reviews(*)';
+
+class OrderActionException implements Exception {
+  const OrderActionException(this.code);
+  final String code;
+}
 
 class OrderRepo {
   const OrderRepo();
@@ -149,6 +154,31 @@ class OrderRepo {
     return [
       for (final r in rows) (id: r['id'] as String, number: r['order_number'] as String, status: r['status'] as String),
     ];
+  }
+
+  /// The customer says the order arrived. Allowed when out for delivery or delivered.
+  Future<void> confirmReceived(String orderId) async {
+    try {
+      await supa.rpc('confirm_received', params: {'p_order_id': orderId});
+    } on PostgrestException catch (e) {
+      throw OrderActionException(_actionCode(e.message));
+    }
+  }
+
+  /// One review per order, after delivery; it can't be changed.
+  Future<void> submitReview(String orderId, int rating, String comment) async {
+    try {
+      await supa.rpc('submit_review', params: {'p_order_id': orderId, 'p_rating': rating, 'p_comment': comment});
+    } on PostgrestException catch (e) {
+      throw OrderActionException(_actionCode(e.message));
+    }
+  }
+
+  static String _actionCode(String message) {
+    for (final c in const ['CANNOT_CONFIRM', 'CANNOT_REVIEW', 'ALREADY_REVIEWED', 'BAD_RATING', 'TEXT_TOO_LONG']) {
+      if (message.contains(c)) return c;
+    }
+    return 'UNKNOWN';
   }
 
   /// The signed-in user id, or null.
