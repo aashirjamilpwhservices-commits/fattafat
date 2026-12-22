@@ -12,7 +12,6 @@ import '../data/cart.dart';
 import '../data/catalog_repo.dart';
 import '../data/models.dart';
 import '../widgets/app_button.dart';
-import '../widgets/feedback.dart';
 import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
 import '../widgets/money.dart';
@@ -20,6 +19,8 @@ import '../widgets/qty_stepper.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'cart_view.dart';
+import '../widgets/shop_image.dart';
+import 'add_to_cart.dart';
 
 class MenuPage extends ConsumerWidget {
   const MenuPage({super.key, required this.restaurantId});
@@ -63,6 +64,7 @@ class _MenuViewState extends ConsumerState<_MenuView> {
   final _scroll = ScrollController();
   late final _keys = {for (final c in widget.menu.categories) c.id: GlobalKey()};
   final _chipKeys = <String, GlobalKey>{};
+  final _footerKey = GlobalKey();
   String? _active;
   bool _jumping = false;
 
@@ -121,21 +123,9 @@ class _MenuViewState extends ConsumerState<_MenuView> {
     _jumping = false;
   }
 
-  Future<void> _add(MenuItem item) async {
+  Future<void> _add(MenuItem item) {
     final r = widget.menu.restaurant;
-    final n = ref.read(cartProvider.notifier);
-    if (n.conflictsWith(r.id)) {
-      final other = ref.read(cartProvider).restaurantName ?? '';
-      final start = await AppDialog.confirm(
-        context,
-        title: S.startNewCartTitle,
-        body: S.startNewCartBody(other),
-        confirmLabel: S.startNewCart,
-        cancelLabel: S.keepCart,
-      );
-      if (!start) return;
-    }
-    n.add(item, restaurantId: r.id, restaurantName: r.name);
+    return addToCart(context, ref, item, restaurantId: r.id, restaurantName: r.name);
   }
 
   @override
@@ -157,104 +147,128 @@ class _MenuViewState extends ConsumerState<_MenuView> {
         final insets = pageInsets(contentWidth, maxW);
         final side = wide ? pageInsets(c.maxWidth, Sizes.customerMaxWidth).left : insets.left;
 
-        final scroll = CustomScrollView(
-          controller: _scroll,
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(side, insets.top, wide ? Space.xl : insets.right, 0),
-              sliver: SliverToBoxAdapter(
-                child: _Header(restaurant: r, store: store),
-              ),
+        // Wide: menu and cart side by side in one scroll view, the cart pinned
+        // while the menu scrolls, and the footer full width at the end.
+        final left = wide ? 0.0 : side;
+        final right = wide ? 0.0 : insets.right;
+        final footer = FooterScope.of(context);
+        final menuSlivers = <Widget>[
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(left, insets.top, right, 0),
+            sliver: SliverToBoxAdapter(
+              child: _Header(restaurant: r, store: store),
             ),
-            if (_cats.length > 1)
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _ChipBar(
-                  height: _chipBarHeight,
-                  padding: EdgeInsets.only(left: side, right: wide ? Space.xl : insets.right),
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: EdgeInsets.only(left: side, right: wide ? Space.xl : insets.right),
-                    children: [
-                      for (final cat in _cats) ...[
-                        Padding(
-                          key: _chipKeys.putIfAbsent(cat.id, GlobalKey.new),
-                          padding: const EdgeInsets.only(right: Space.s),
-                          child: Center(
-                            child: ChoiceChip(
-                              label: Text(cat.name),
-                              selected: _active == cat.id,
-                              showCheckmark: false,
-                              onSelected: (_) => _jumpTo(cat.id),
-                            ),
+          ),
+          if (_cats.length > 1)
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _ChipBar(
+                height: _chipBarHeight,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.only(left: left, right: right),
+                  children: [
+                    for (final cat in _cats) ...[
+                      Padding(
+                        key: _chipKeys.putIfAbsent(cat.id, GlobalKey.new),
+                        padding: const EdgeInsets.only(right: Space.s),
+                        child: Center(
+                          child: ChoiceChip(
+                            label: Text(cat.name),
+                            selected: _active == cat.id,
+                            showCheckmark: false,
+                            onSelected: (_) => _jumpTo(cat.id),
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            if (_cats.isEmpty)
-              const SliverToBoxAdapter(
-                child: EmptyState(icon: AppIcons.menuBook, message: S.noMenu),
-              ),
-            for (final cat in _cats)
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(side, Space.xl, wide ? Space.xl : insets.right, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    key: _keys[cat.id],
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SectionHeader(title: cat.name),
-                      AppCard(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: [
-                            for (final (i, item) in widget.menu.itemsIn(cat.id).indexed) ...[
-                              if (i > 0) const Divider(),
-                              _ItemRow(
-                                item: item,
-                                quantity: cartHere ? cart.quantityOf(item.id) : 0,
-                                canAdd: canAdd,
-                                onAdd: () => _add(item),
-                              ),
-                            ],
-                          ],
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
               ),
-            SliverToBoxAdapter(child: SizedBox(height: insets.bottom + (wide ? 0 : Space.xxxl))),
+            ),
+          if (_cats.isEmpty)
+            const SliverToBoxAdapter(
+              child: EmptyState(icon: AppIcons.menuBook, message: S.noMenu),
+            ),
+          for (final cat in _cats)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(left, Space.xl, right, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  key: _keys[cat.id],
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SectionHeader(title: cat.name),
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (final (i, item) in widget.menu.itemsIn(cat.id).indexed) ...[
+                            if (i > 0) const Divider(),
+                            _ItemRow(
+                              item: item,
+                              quantity: cartHere ? cart.quantityOf(item.id) : 0,
+                              canAdd: canAdd,
+                              onAdd: () => _add(item),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          SliverToBoxAdapter(child: SizedBox(height: insets.bottom + (wide || footer != null ? 0 : Space.xxxl))),
+        ];
+
+        final cartPanel = AppCard(
+          child: cart.isEmpty
+              ? const EmptyState(icon: AppIcons.cart, message: S.cartEmpty)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SectionHeader(title: S.cartTitle),
+                    if (!cartHere) ...[
+                      Text(S.startNewCartBody(cart.restaurantName ?? ''), style: AppText.bodySmall),
+                      const SizedBox(height: Space.l),
+                    ],
+                    const CartContents(),
+                  ],
+                ),
+        );
+
+        final scroll = CustomScrollView(
+          controller: _scroll,
+          slivers: [
+            if (wide)
+              SliverPadding(
+                padding: EdgeInsets.only(left: side, right: side + Sizes.cartPanelWidth + Space.xl),
+                sliver: SliverMainAxisGroup(slivers: menuSlivers),
+              )
+            else
+              ...menuSlivers,
+            if (footer != null)
+              SliverFooter(
+                footer: KeyedSubtree(key: _footerKey, child: footer),
+                gap: wide ? Space.betweenSections : 0,
+              ),
           ],
         );
 
         if (wide) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          return Stack(
             children: [
-              Expanded(child: scroll),
-              SizedBox(
-                width: Sizes.cartPanelWidth + side,
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(0, insets.top, side, insets.bottom),
-                  child: AppCard(
-                    child: cart.isEmpty
-                        ? const EmptyState(icon: AppIcons.cart, message: S.cartEmpty)
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const SectionHeader(title: S.cartTitle),
-                              if (!cartHere) ...[
-                                Text(S.startNewCartBody(cart.restaurantName ?? ''), style: AppText.bodySmall),
-                                const SizedBox(height: Space.l),
-                              ],
-                              const CartContents(),
-                            ],
-                          ),
-                  ),
+              Positioned.fill(child: scroll),
+              Positioned(
+                top: insets.top,
+                right: side,
+                width: Sizes.cartPanelWidth,
+                child: _StickyPanel(
+                  controller: _scroll,
+                  footerKey: _footerKey,
+                  maxHeight: c.maxHeight - insets.top * 2,
+                  child: cartPanel,
                 ),
               ),
             ],
@@ -303,13 +317,23 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FoodImage(
-          url: r.imageUrl,
-          semanticLabel: r.name,
-          aspectRatio: Sizes.headerImageAspect,
-          radius: Radii.card,
-          greyed: !r.openNow,
-        ),
+        if ((r.imageUrl ?? '').isNotEmpty)
+          FoodImage(
+            url: r.imageUrl,
+            semanticLabel: r.name,
+            aspectRatio: Sizes.headerImageAspect,
+            radius: Radii.card,
+            greyed: !r.openNow,
+          )
+        else
+          ShopImage(
+            id: r.id,
+            name: r.name,
+            imageUrl: null,
+            typeIcon: r.storeTypeIcon,
+            height: MediaQuery.sizeOf(context).width < Breakpoints.medium ? Sizes.shopHeaderPhone : Sizes.shopHeaderMax,
+            radius: Radii.card,
+          ),
         const SizedBox(height: Space.l),
         Semantics(header: true, container: true, child: Text(r.name, style: AppText.headline)),
         const SizedBox(height: Space.s),
@@ -391,8 +415,11 @@ class _ItemRow extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(width: Space.l),
-          FoodImage.square(url: item.imageUrl, semanticLabel: item.name, greyed: muted),
+          // No photo: no image box at all, the text uses the full width.
+          if ((item.imageUrl ?? '').isNotEmpty) ...[
+            const SizedBox(width: Space.l),
+            FoodImage.square(url: item.imageUrl, semanticLabel: item.name, greyed: muted),
+          ],
         ],
       ),
     );
@@ -400,9 +427,8 @@ class _ItemRow extends ConsumerWidget {
 }
 
 class _ChipBar extends SliverPersistentHeaderDelegate {
-  _ChipBar({required this.height, required this.padding, required this.child});
+  _ChipBar({required this.height, required this.child});
   final double height;
-  final EdgeInsets padding;
   final Widget child;
 
   @override
@@ -458,5 +484,68 @@ class _MenuSkeleton extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// The cart beside the menu: stays in view while the menu scrolls, and moves
+/// up with the page when the footer arrives, so it never covers it.
+class _StickyPanel extends StatefulWidget {
+  const _StickyPanel({required this.controller, required this.footerKey, required this.maxHeight, required this.child});
+  final ScrollController controller;
+  final GlobalKey footerKey;
+  final double maxHeight;
+  final Widget child;
+
+  @override
+  State<_StickyPanel> createState() => _StickyPanelState();
+}
+
+class _StickyPanelState extends State<_StickyPanel> {
+  final _panel = GlobalKey();
+  double _shift = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_update);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+  }
+
+  @override
+  void didUpdateWidget(_StickyPanel old) {
+    super.didUpdateWidget(old);
+    // The cart may have grown or shrunk.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_update);
+    super.dispose();
+  }
+
+  void _update() {
+    if (!mounted) return;
+    final me = context.findRenderObject() as RenderBox?;
+    final panel = _panel.currentContext?.findRenderObject() as RenderBox?;
+    final footer = widget.footerKey.currentContext?.findRenderObject() as RenderBox?;
+    var shift = 0.0;
+    if (me != null && panel != null && footer != null && me.attached && footer.attached) {
+      final top = me.localToGlobal(Offset.zero).dy;
+      final footerTop = footer.localToGlobal(Offset.zero).dy;
+      final overlap = top + panel.size.height + Space.betweenSections - footerTop;
+      if (overlap > 0) shift = -overlap;
+    }
+    if (shift != _shift) setState(() => _shift = shift);
+  }
+
+  @override
+  Widget build(BuildContext context) => Transform.translate(
+    offset: Offset(0, _shift),
+    child: ConstrainedBox(
+      // A long cart scrolls inside the panel.
+      constraints: BoxConstraints(maxHeight: widget.maxHeight > 0 ? widget.maxHeight : double.infinity),
+      child: SingleChildScrollView(key: _panel, child: widget.child),
+    ),
   );
 }

@@ -89,7 +89,9 @@ class StarPicker extends StatelessWidget {
       spacing: Space.s,
       children: [
         Row(mainAxisSize: MainAxisSize.min, children: stars),
-        ExcludeSemantics(child: number),
+        // Flutter web does not announce a star button's selected state, so
+        // the "4 of 5" text is read, and announced again when it changes.
+        Semantics(container: true, liveRegion: true, child: number),
       ],
     );
   }

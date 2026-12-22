@@ -17,6 +17,8 @@ import 'image_tools.dart';
 
 import 'package:flutter/foundation.dart' show listEquals;
 
+import '../widgets/status_chip.dart';
+
 /// Admin page body: same rhythm as the customer side, max 1400 wide.
 class AdminPage extends StatelessWidget {
   const AdminPage({
@@ -98,6 +100,7 @@ class TimeField extends StatelessWidget {
         FieldLabel(label: label),
         const SizedBox(height: Space.s),
         Semantics(
+          container: true,
           button: true,
           label: '$label, ${formatTimeOfDay(value)}',
           onTap: pick,
@@ -280,4 +283,35 @@ class ReorderButtons extends StatelessWidget {
       AppIconButton(icon: AppIcons.arrowDown, label: S.moveDown, onPressed: onDown),
     ],
   );
+}
+
+/// A photo thumbnail in admin lists. Without a photo it shows an "Add photo"
+/// symbol, because real photos improve the customer page more than anything.
+class AdminThumb extends StatelessWidget {
+  const AdminThumb({super.key, required this.url, required this.label, required this.size});
+  final String? url;
+  final String label;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    if ((url ?? '').isNotEmpty) return FoodImage.square(url: url, semanticLabel: label, size: size);
+    return Tooltip(
+      message: S.addPhotoHint,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(color: AppColors.primaryContainer, borderRadius: Radii.inputAll),
+        child: const Icon(AppIcons.addPhoto, color: AppColors.primary, size: Sizes.iconSmall),
+      ),
+    );
+  }
+}
+
+/// "Add photo" label next to a shop or item without one.
+class AddPhotoBadge extends StatelessWidget {
+  const AddPhotoBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => const AppBadge(label: S.addPhotoHint, icon: AppIcons.addPhoto);
 }

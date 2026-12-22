@@ -12,7 +12,6 @@ import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/async_view.dart';
 import '../widgets/feedback.dart';
-import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
@@ -201,7 +200,7 @@ class _CategoryBlock extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.s, Space.s),
                 child: AdminListRow(
-                  leading: FoodImage.square(url: items[i].imageUrl, semanticLabel: items[i].name, size: Sizes.touch),
+                  leading: AdminThumb(url: items[i].imageUrl, label: items[i].name, size: Sizes.touch),
                   content: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -212,6 +211,7 @@ class _CategoryBlock extends ConsumerWidget {
                         children: [
                           Text(formatPrice(items[i].price), style: AppText.tabular(AppText.bodySmall)),
                           if (!items[i].isAvailable) const AppBadge(label: S.unavailable),
+                          if ((items[i].imageUrl ?? '').isEmpty) const AddPhotoBadge(),
                         ],
                       ),
                     ],

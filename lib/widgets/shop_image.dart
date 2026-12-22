@@ -1,0 +1,97 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/icons.dart';
+import '../core/tokens.dart';
+import 'food_image.dart';
+
+/// A shop's picture. With a photo it is the photo; without one it is a soft
+/// color block with the shop's first letter at the bottom left and a large
+/// faint symbol for its shop type at the bottom right. Never an empty box.
+class ShopImage extends StatelessWidget {
+  const ShopImage({
+    super.key,
+    required this.id,
+    required this.name,
+    required this.imageUrl,
+    this.typeIcon,
+    required this.height,
+    this.radius = 0,
+    this.greyed = false,
+    this.small = false,
+  });
+
+  final String id;
+  final String name;
+  final String? imageUrl;
+
+  /// The shop type's icon name, such as `bakery_dining`.
+  final String? typeIcon;
+  final double height;
+  final double radius;
+  final bool greyed;
+
+  /// Smaller letter, for picks and search results.
+  final bool small;
+
+  /// The same shop always gets the same colors.
+  static ({Color bg, Color fg}) pairFor(String id) {
+    var h = 0;
+    for (final c in id.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return AppColors.shopPairs[h % AppColors.shopPairs.length];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl;
+    if (url != null && url.isNotEmpty) {
+      return SizedBox(
+        height: height,
+        width: double.infinity,
+        child: FoodImage.fill(url: url, semanticLabel: name, radius: radius, greyed: greyed),
+      );
+    }
+    final pair = pairFor(id);
+    final fg = greyed ? AppColors.textMuted : pair.fg;
+    final bg = greyed ? AppColors.surfaceDim : pair.bg;
+    final letter = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+    final pad = small ? Space.m : Space.l;
+    return Semantics(
+      container: true,
+      image: true,
+      excludeSemantics: true,
+      label: name,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Container(
+          height: height,
+          color: bg,
+          padding: EdgeInsets.fromLTRB(pad, pad, pad, small ? Space.s : Space.m),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Text(
+                  letter,
+                  style: AppText.display.copyWith(
+                    fontSize: small ? Sizes.shopLetterSmall : Sizes.shopLetter,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                    color: fg,
+                  ),
+                ),
+              ),
+              Icon(
+                AppIcons.shopType(typeIcon),
+                fill: 1,
+                size: (height * 0.5).clamp(Sizes.icon, Sizes.iconLarge * 1.5),
+                color: fg.withValues(alpha: 0.28),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

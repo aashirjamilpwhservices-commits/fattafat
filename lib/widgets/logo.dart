@@ -74,18 +74,21 @@ class _LogoPainter extends CustomPainter {
 
 /// Icon at 32 px, an 8 px gap, then "FattaFat".
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key});
+  const Wordmark({super.key, this.onDark = false});
+
+  /// White text, for the dark footer.
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: S.appName,
     excludeSemantics: true,
-    child: const Row(
+    child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        LogoIcon(),
-        SizedBox(width: Space.s),
-        Text(S.appName, style: AppText.wordmark),
+        const LogoIcon(),
+        const SizedBox(width: Space.s),
+        Text(S.appName, style: onDark ? AppText.wordmark.copyWith(color: AppColors.onFooter) : AppText.wordmark),
       ],
     ),
   );

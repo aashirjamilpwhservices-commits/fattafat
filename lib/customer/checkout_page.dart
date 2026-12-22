@@ -305,6 +305,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             icon: AppIcons.cart,
             message: S.cartEmpty,
             actionLabel: S.cartEmptyAction,
+            actionIcon: AppIcons.restaurant,
             onAction: () => context.go('/'),
           ),
         ],

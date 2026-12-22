@@ -754,3 +754,32 @@ class StoreType {
     sortOrder: (j['sort_order'] as int?) ?? 0,
   );
 }
+
+/// An item with the shop it belongs to (Home search and picks).
+class ShopItem {
+  const ShopItem({required this.item, required this.restaurantId});
+  final MenuItem item;
+  final String restaurantId;
+
+  factory ShopItem.fromJson(Map<String, dynamic> j) {
+    final cat = j['categories'];
+    final c = cat is List ? (cat.isEmpty ? null : cat.first) : cat;
+    return ShopItem(item: MenuItem.fromJson(j), restaurantId: (c as Map<String, dynamic>)['restaurant_id'] as String);
+  }
+}
+
+/// Answers for the admin setup checklist.
+class SetupState {
+  const SetupState({
+    required this.fees,
+    required this.shop,
+    required this.item,
+    required this.photos,
+    required this.hadOrder,
+  });
+  final bool fees;
+  final bool shop;
+  final bool item;
+  final bool photos;
+  final bool hadOrder;
+}

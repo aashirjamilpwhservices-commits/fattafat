@@ -1,4 +1,5 @@
 import 'package:fattafat/admin/admin_logic.dart';
+import 'package:fattafat/core/formatters.dart';
 import 'package:fattafat/data/cart.dart';
 import 'package:fattafat/data/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,5 +132,46 @@ void main() {
     expect(row, contains(',1.80,'));
     expect(row, contains(',Yes,5,'));
     expect(row, endsWith("'=great"));
+  });
+
+  test('Dashboard compares with yesterday in words, never with arrows', () {
+    expect(compareCount(5, 2), '3 more than yesterday');
+    expect(compareCount(1, 3), '2 fewer than yesterday');
+    expect(compareCount(4, 4), 'Same as yesterday');
+    expect(compareMoney(1500, 1000), 'Rs 500 more than yesterday');
+    expect(compareMoney(800, 1000), 'Rs 200 less than yesterday');
+    expect(compareRating(4.5, 4), '0.5 higher than yesterday');
+    expect(compareRating(3, 4.2), '1.2 lower than yesterday');
+    expect(compareRating(null, 4), 'No reviews today');
+    expect(compareRating(4, null), 'Nothing yesterday to compare');
+  });
+
+  test('Last 7 days fills days without orders with 0, oldest first', () {
+    DailyReport day(String d, int n) => DailyReport.fromJson({
+      'day': d,
+      'orders': n,
+      'delivered': n,
+      'cancelled': 0,
+      'sales': 0,
+      'profit': 0,
+      'missing_costs': 0,
+    });
+    final week = lastSevenDays([
+      day('2026-12-22', 4),
+      day('2026-12-19', 2),
+      day('2026-12-10', 9),
+    ], DateTime(2026, 12, 22));
+    expect(week.length, 7);
+    expect(isoDay(week.first.day), '2026-12-16');
+    expect([for (final d in week) d.orders], [0, 0, 0, 2, 0, 0, 4]);
+  });
+
+  test('Average rating of one Pakistan day', () {
+    OrderReview r(int stars, String at) => OrderReview(orderId: 'x', rating: stars, createdAt: DateTime.parse(at));
+    // 20:00 UTC on the 21st is already the 22nd in Pakistan.
+    final list = [r(5, '2026-12-21T20:00:00Z'), r(3, '2026-12-22T10:00:00Z'), r(1, '2026-12-21T10:00:00Z')];
+    expect(averageOn(list, '2026-12-22'), 4);
+    expect(averageOn(list, '2026-12-21'), 1);
+    expect(averageOn(list, '2026-12-20'), isNull);
   });
 }

@@ -269,6 +269,26 @@ class AdminRepo {
   Future<TestSummary> testSummary() async => TestSummary.fromJson(await supa.from('test_summary').select().single());
 
   // ---------- Reviews ----------
+  /// What the setup checklist needs: is there at least one band, shop, item,
+  /// photo and order. Small "is there one" queries, not counts.
+  Future<SetupState> setupState() async {
+    Future<bool> any(String table, [String? notNullColumn]) async {
+      var q = supa.from(table).select('id');
+      if (notNullColumn != null) q = q.not(notNullColumn, 'is', null);
+      return (await q.limit(1)).isNotEmpty;
+    }
+
+    final r = await Future.wait([
+      any('delivery_bands'),
+      any('restaurants'),
+      any('menu_items'),
+      any('restaurants', 'image_url'),
+      any('menu_items', 'image_url'),
+      any('orders'),
+    ]);
+    return SetupState(fees: r[0], shop: r[1], item: r[2], photos: r[3] || r[4], hadOrder: r[5]);
+  }
+
   Future<ReviewSummary> reviewSummary() async {
     final row = await supa.from('review_summary').select().maybeSingle();
     return row == null ? ReviewSummary.empty : ReviewSummary.fromJson(row);
@@ -295,6 +315,12 @@ class AdminRepo {
 }
 
 final adminRepoProvider = Provider((ref) => const AdminRepo());
+
+final adminSetupProvider = FutureProvider<SetupState>((ref) {
+  ref.watch(liveCatalogProvider);
+  ref.watch(liveOrdersProvider);
+  return ref.watch(adminRepoProvider).setupState();
+});
 
 final adminSettingsProvider = FutureProvider<StoreStatus>((ref) {
   ref.watch(liveCatalogProvider);

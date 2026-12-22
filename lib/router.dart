@@ -15,6 +15,7 @@ import 'customer/menu_page.dart';
 import 'customer/my_orders_page.dart';
 import 'customer/tracking_page.dart';
 import 'widgets/deferred.dart';
+import 'customer/privacy_page.dart';
 
 /// Rebuilds routes when the sign-in state changes.
 class _AuthRefresh extends ChangeNotifier {
@@ -61,7 +62,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (context, state, child) => CustomerShell(location: state.uri.path, child: child),
         routes: [
-          GoRoute(path: '/', pageBuilder: (c, s) => _page(s, const HomePage())),
+          GoRoute(
+            path: '/',
+            pageBuilder: (c, s) => _page(s, HomePage(section: s.uri.queryParameters['s'])),
+          ),
+          GoRoute(path: '/privacy', pageBuilder: (c, s) => _page(s, const PrivacyPage())),
           GoRoute(
             path: '/r/:restaurantId',
             pageBuilder: (c, s) => _page(s, MenuPage(restaurantId: s.pathParameters['restaurantId']!)),

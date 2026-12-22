@@ -41,8 +41,10 @@ class OsmCredit extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.all(Space.xs),
       child: Semantics(
+        container: true,
         link: true,
         label: S.openStreetMapCredit,
+        onTap: () => openUrl(MapConfig.copyrightUrl),
         excludeSemantics: true,
         child: Material(
           color: AppColors.surface.withValues(alpha: 0.9),

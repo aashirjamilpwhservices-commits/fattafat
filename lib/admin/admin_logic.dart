@@ -4,6 +4,51 @@ import '../core/strings.dart';
 import '../data/models.dart';
 
 /// Matches a phone typed any way (0300-..., +92 300 ...) or part of a name.
+/// "3 more than yesterday", "2 fewer than yesterday", "Same as yesterday".
+String compareCount(int today, int? yesterday) {
+  if (yesterday == null) return S.noneYesterday;
+  final d = today - yesterday;
+  if (d == 0) return S.sameAsYesterday;
+  return d > 0 ? S.moreThanYesterday(d) : S.fewerThanYesterday(-d);
+}
+
+/// "Rs 500 more than yesterday", "Rs 200 less than yesterday".
+String compareMoney(num today, num? yesterday) {
+  if (yesterday == null) return S.noneYesterday;
+  final d = today - yesterday;
+  if (d == 0) return S.sameAsYesterday;
+  return d > 0 ? S.moneyMoreThanYesterday(formatPrice(d)) : S.moneyLessThanYesterday(formatPrice(-d));
+}
+
+/// "0.5 higher than yesterday". Null today means no reviews today.
+String compareRating(num? today, num? yesterday) {
+  if (today == null) return S.noReviewsToday;
+  if (yesterday == null) return S.noneYesterday;
+  final d = ((today - yesterday) * 10).round() / 10;
+  if (d == 0) return S.sameAsYesterday;
+  return d > 0 ? S.higherThanYesterday(formatRating(d)) : S.lowerThanYesterday(formatRating(-d));
+}
+
+/// The last 7 Pakistan days ending [today], oldest first, with the order count
+/// of each; days without orders are 0.
+List<({DateTime day, int orders})> lastSevenDays(List<DailyReport> rows, DateTime today) {
+  final byDay = {for (final r in rows) isoDay(r.day): r.orders};
+  return [
+    for (var i = 6; i >= 0; i--)
+      (day: today.subtract(Duration(days: i)), orders: byDay[isoDay(today.subtract(Duration(days: i)))] ?? 0),
+  ];
+}
+
+/// Average rating of the reviews written on one Pakistan day (yyyy-MM-dd), or null.
+num? averageOn(List<OrderReview> reviews, String day) {
+  final r = [
+    for (final x in reviews)
+      if (isoDay(toPk(x.createdAt)) == day) x.rating,
+  ];
+  if (r.isEmpty) return null;
+  return r.reduce((a, b) => a + b) / r.length;
+}
+
 /// The first moment of a Pakistan day ("2026-12-22"), in UTC.
 DateTime pkDayStartUtc(String day) {
   final p = day.split('-').map(int.parse).toList();

@@ -12,7 +12,6 @@ import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/async_view.dart';
 import '../widgets/feedback.dart';
-import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
@@ -92,6 +91,7 @@ class RestaurantsPage extends ConsumerWidget {
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     if (!r.isActive) const AppBadge(label: S.hidden, icon: AppIcons.visibilityOff),
+                                    if ((r.imageUrl ?? '').isEmpty) const AddPhotoBadge(),
                                     IconText(
                                       icon: AppIcons.schedule,
                                       text: S.hours(formatTimeOfDay(r.opensAt), formatTimeOfDay(r.closesAt)),
@@ -107,11 +107,7 @@ class RestaurantsPage extends ConsumerWidget {
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    FoodImage.square(
-                                      url: r.imageUrl,
-                                      semanticLabel: r.name,
-                                      size: Sizes.touch + Space.l,
-                                    ),
+                                    AdminThumb(url: r.imageUrl, label: r.name, size: Sizes.touch + Space.l),
                                     const SizedBox(width: Space.l),
                                     Expanded(child: info),
                                     if (!narrow) ...[const SizedBox(width: Space.l), switches],

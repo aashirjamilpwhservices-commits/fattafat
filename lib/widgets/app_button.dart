@@ -122,6 +122,7 @@ class AppButton extends StatelessWidget {
     if (semanticLabel == null) return button;
     // Keep the tap action when replacing the spoken label.
     return Semantics(
+      container: true,
       button: true,
       enabled: onPressed != null,
       label: semanticLabel,

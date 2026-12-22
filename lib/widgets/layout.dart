@@ -113,6 +113,48 @@ EdgeInsets pageInsets(double width, double maxWidth, {double top = Space.xl, dou
 ///
 /// Give [children] for simple pages or [slivers] for long lists.
 /// [bottomBar] stays fixed at the bottom with a soft shadow.
+/// Gives every [PageScaffold] below it a footer at the end of its scroll.
+/// The customer shell provides one; admin pages and checkout don't.
+class FooterScope extends InheritedWidget {
+  const FooterScope({super.key, required this.footer, required super.child});
+  final Widget? footer;
+
+  static Widget? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<FooterScope>()?.footer;
+
+  @override
+  bool updateShouldNotify(FooterScope old) => old.footer != footer;
+}
+
+/// The footer at the end of a scroll view. On short pages it sits at the
+/// bottom of the window instead of floating in the middle.
+class SliverFooter extends StatelessWidget {
+  const SliverFooter({super.key, required this.footer, this.gap = Space.betweenSections});
+  final Widget footer;
+  final double gap;
+
+  // Not SliverFillRemaining: that measures its child with intrinsic sizes,
+  // which the footer's LayoutBuilder can't give, so long pages lost the footer.
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, c) {
+      final left = c.viewportMainAxisExtent - c.precedingScrollExtent;
+      return SliverToBoxAdapter(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: left > 0 ? left : 0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: gap),
+              footer,
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class PageScaffold extends StatelessWidget {
   const PageScaffold({
     super.key,
@@ -146,6 +188,7 @@ class PageScaffold extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final insets = pageInsets(c.maxWidth, maxWidth);
+        final footer = FooterScope.of(context);
         Widget scroll = CustomScrollView(
           controller: controller,
           slivers: [
@@ -166,6 +209,7 @@ class PageScaffold extends StatelessWidget {
                   sliver: s,
                 ),
             if (slivers != null) SliverToBoxAdapter(child: SizedBox(height: insets.bottom)),
+            if (footer != null) SliverFooter(footer: footer, gap: 0),
           ],
         );
         if (onRefresh != null) {

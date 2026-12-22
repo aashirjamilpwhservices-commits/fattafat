@@ -1,10 +1,18 @@
 // Material Symbols Rounded only. Screens use these names.
+// One exception: the official WhatsApp glyph, because people know that logo.
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppIcons {
   static const IconData call = Symbols.call_rounded;
-  static const IconData whatsapp = Symbols.chat_rounded;
+
+  /// The official WhatsApp glyph from the font_awesome_flutter brand font
+  /// (same as FontAwesomeIcons.whatsapp.data, written out so it stays const).
+  static const IconData whatsapp = IconData(
+    0xf232,
+    fontFamily: 'FontAwesomeBrands',
+    fontPackage: 'font_awesome_flutter',
+  );
   static const IconData home = Symbols.home_rounded;
   static const IconData cart = Symbols.shopping_bag_rounded;
   static const IconData orders = Symbols.receipt_long_rounded;
@@ -72,6 +80,7 @@ abstract final class AppIcons {
   static const IconData pickFood = Symbols.storefront_rounded;
   static const IconData addPhoto = Symbols.add_a_photo_rounded;
   static const IconData privacy = Symbols.shield_rounded;
+  static const IconData radioOff = Symbols.radio_button_unchecked_rounded;
   static const IconData help = Symbols.help_rounded;
 
   // Home hero symbols, shown filled.
@@ -80,6 +89,9 @@ abstract final class AppIcons {
   static const IconData bakery = Symbols.bakery_dining_rounded;
   static const IconData ramen = Symbols.ramen_dining_rounded;
   static const IconData grill = Symbols.outdoor_grill_rounded;
+
+  /// The hero mosaic, in order. Change here when other shop types launch.
+  static const heroTiles = [lunch, rider, pizza, bakery, ramen, grill];
 
   /// Icons a shop type can use. Icon fonts are trimmed at build time, so the
   /// list is fixed in the app; the database stores the name.

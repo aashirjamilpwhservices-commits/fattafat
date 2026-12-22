@@ -26,9 +26,19 @@ class FoodImage extends StatelessWidget {
     this.greyed = false,
   }) : aspectRatio = 1;
 
+  /// Fills the box its parent gives it, such as a fixed-height shop card image.
+  const FoodImage.fill({
+    super.key,
+    required this.url,
+    required this.semanticLabel,
+    this.radius = Radii.smallImage,
+    this.greyed = false,
+  }) : aspectRatio = null,
+       size = null;
+
   final String? url;
   final String semanticLabel;
-  final double aspectRatio;
+  final double? aspectRatio;
   final double? size;
   final double radius;
   final bool greyed;
@@ -93,6 +103,7 @@ class FoodImage extends StatelessWidget {
       child: ClipRRect(borderRadius: BorderRadius.circular(radius), child: img),
     );
     if (size != null) return SizedBox.square(dimension: size, child: clipped);
-    return AspectRatio(aspectRatio: aspectRatio, child: clipped);
+    if (aspectRatio == null) return SizedBox.expand(child: clipped);
+    return AspectRatio(aspectRatio: aspectRatio!, child: clipped);
   }
 }

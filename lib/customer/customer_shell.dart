@@ -14,6 +14,7 @@ import '../widgets/logo.dart';
 import 'cart_page.dart' show refreshCart;
 import 'order_alerts.dart';
 import '../data/live.dart';
+import 'site_footer.dart';
 
 /// App bar with wordmark, Call and WhatsApp; bottom navigation on phones,
 /// top bar links on wider screens.
@@ -117,7 +118,12 @@ class CustomerShell extends ConsumerWidget {
               return CustomerLiveBars(padding: EdgeInsets.fromLTRB(insets.left, Space.s, insets.right, 0));
             },
           ),
-          Expanded(child: _CartWatcher(child: child)),
+          Expanded(
+            child: FooterScope(
+              footer: location == '/checkout' ? null : const SiteFooter(),
+              child: _CartWatcher(child: child),
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: wide

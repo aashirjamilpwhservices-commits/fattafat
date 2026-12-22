@@ -39,6 +39,21 @@ abstract final class AppColors {
 
   /// Filled rating stars: at least 3:1 against white, like other icons.
   static const star = Color(0xFFA86F00);
+
+  // Footer: dark band at the bottom of customer pages.
+  static const footer = text;
+  static const onFooter = Color(0xFFFFFFFF);
+  static const footerLink = Color(0xFFD9D1CE);
+  static const footerDivider = Color(0xFF3A3432);
+
+  /// Soft background and strong foreground pairs for shops without a photo.
+  /// The same shop always gets the same pair (chosen from its id).
+  static const shopPairs = [
+    (bg: Color(0xFFFDE7E3), fg: Color(0xFF7A1A0D)),
+    (bg: Color(0xFFFFF1CF), fg: Color(0xFF6B4A00)),
+    (bg: Color(0xFFE3F4E8), fg: Color(0xFF1B6B3A)),
+    (bg: Color(0xFFE4EEF9), fg: Color(0xFF1D4E89)),
+  ];
 }
 
 /// The spacing scale: 4, 8, 12, 16, 24, 32, 48. No other values.
@@ -72,6 +87,8 @@ abstract final class Radii {
   static const double smallImage = 12;
   static const double card = 16;
   static const double dialog = 24;
+  static const double hero = 24;
+  static const double tile = 20;
   static const double pill = 999;
 
   static const inputAll = BorderRadius.all(Radius.circular(input));
@@ -113,6 +130,22 @@ abstract final class Sizes {
   static const double skeletonLine = 12;
   static const double bannerImageAspect = 16 / 9;
   static const double headerImageAspect = 21 / 9;
+
+  // Home
+  static const double heroMaxPhone = 440;
+  static const double heroTile = 96;
+  static const double heroTilePhone = 52;
+  static const double heroTileIcon = 48;
+  static const double heroTileIconPhone = 28;
+  static const double shopCardImage = 120;
+  static const double shopHeaderMax = 160;
+  static const double shopHeaderPhone = 120;
+  static const double shopLetter = 44;
+  static const double shopLetterSmall = 32;
+  static const double stepIcon = 40;
+  static const double pickCardWidth = 220;
+  static const double pickImage = 120;
+  static const double footerColumn = 200;
 }
 
 /// Layout widths. Design at 360 first.
@@ -216,6 +249,25 @@ abstract final class AppText {
     fontWeight: FontWeight.w500,
     color: AppColors.textMuted,
   );
+
+  /// Home hero headline only: 48 / 56 on large screens, 32 / 40 on phones.
+  static const heroLarge = TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 48,
+    height: 56 / 48,
+    fontWeight: FontWeight.w700,
+    color: AppColors.onPrimary,
+  );
+  static const heroSmall = TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 32,
+    height: 40 / 32,
+    fontWeight: FontWeight.w700,
+    color: AppColors.onPrimary,
+  );
+  static TextStyle hero(double width) => width >= Breakpoints.expanded ? heroLarge : heroSmall;
 
   /// Wordmark only: "FattaFat" at 22 / 700.
   static const wordmark = TextStyle(
