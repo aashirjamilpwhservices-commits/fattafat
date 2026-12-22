@@ -61,7 +61,12 @@ class OrderView extends ConsumerWidget {
                 OrderTimeline(current: o.status, times: o.times),
                 if (!o.status.isFinished) ...[
                   const SizedBox(height: Space.l),
-                  IconText(icon: AppIcons.outForDelivery, text: S.etaLine(o.etaMinutes)),
+                  IconText(
+                    icon: AppIcons.outForDelivery,
+                    text: o.confirmedAt == null || o.status == OrderStatus.placed
+                        ? S.etaLine(o.etaMinutes)
+                        : S.etaBy(formatClock(o.confirmedAt!.add(Duration(minutes: o.etaMinutes)))),
+                  ),
                 ],
               ],
             ),

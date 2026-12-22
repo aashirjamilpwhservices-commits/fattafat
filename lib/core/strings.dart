@@ -165,6 +165,7 @@ abstract final class S {
   static const needHelp = 'Need help with your order?';
   static String placedAt(String t) => 'Placed at $t';
   static String etaLine(int m) => 'Delivery in about $m min after we confirm';
+  static String etaBy(String t) => 'Expected by about $t';
   static String qtyName(int q, String name) => '$q × $name';
 
   // My orders
@@ -206,6 +207,8 @@ abstract final class S {
   static const storeClosedHelp = 'Customers see your closed message.';
   static const newestOrders = 'Newest orders';
   static const seeAll = 'See all';
+  static const enterCosts = 'Enter costs';
+  static const needsCosts = 'Needs costs';
   static String missingCosts(int n) => n == 1
       ? '1 order needs costs entered. Profit is not complete.'
       : '$n orders need costs entered. Profit is not complete.';
@@ -244,6 +247,9 @@ abstract final class S {
   static const cancelReasonLabel = 'Reason';
   static const cancelReasonHelp = 'The customer can see this';
   static const keepOrder = 'Keep order';
+  static const enterReason = 'Enter a reason';
+  static const newBadge = 'New';
+  static const moreActions = 'More actions';
   static const statusUpdated = 'Status updated';
   static const costsAndFeedback = 'Costs and feedback';
   static const foodCost = 'Food cost';

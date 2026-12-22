@@ -46,16 +46,20 @@ class OrderWatchState {
   bool get ringing => shiftStarted && !muted && newCount > 0;
 
   OrderWatchState copyWith({
-    bool? shiftStarted, bool? muted, bool? connected, Set<String>? placedIds, Set<String>? acked, int? version,
-  }) =>
-      OrderWatchState(
-        shiftStarted: shiftStarted ?? this.shiftStarted,
-        muted: muted ?? this.muted,
-        connected: connected ?? this.connected,
-        placedIds: placedIds ?? this.placedIds,
-        acked: acked ?? this.acked,
-        version: version ?? this.version,
-      );
+    bool? shiftStarted,
+    bool? muted,
+    bool? connected,
+    Set<String>? placedIds,
+    Set<String>? acked,
+    int? version,
+  }) => OrderWatchState(
+    shiftStarted: shiftStarted ?? this.shiftStarted,
+    muted: muted ?? this.muted,
+    connected: connected ?? this.connected,
+    placedIds: placedIds ?? this.placedIds,
+    acked: acked ?? this.acked,
+    version: version ?? this.version,
+  );
 }
 
 /// Never miss an order: Realtime, plus a refetch every 20 seconds and
@@ -82,14 +86,11 @@ class OrderWatch extends Notifier<OrderWatchState> {
   }
 
   void _start() {
-    _channel = _repo.watchOrders(
-      (_) => refresh(),
-      (status, _) {
-        final ok = status == RealtimeSubscribeStatus.subscribed;
-        if (ok != state.connected) state = state.copyWith(connected: ok);
-        if (ok) refresh();
-      },
-    );
+    _channel = _repo.watchOrders((_) => refresh(), (status, _) {
+      final ok = status == RealtimeSubscribeStatus.subscribed;
+      if (ok != state.connected) state = state.copyWith(connected: ok);
+      if (ok) refresh();
+    });
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => refresh());
     _on('visibilitychange', web.document, () {
       if (web.document.visibilityState == 'visible') {

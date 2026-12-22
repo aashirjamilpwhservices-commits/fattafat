@@ -21,9 +21,12 @@ Future<web.File?> pickImageFile() {
     final files = input.files;
     c.complete(files != null && files.length > 0 ? files.item(0) : null);
   }.toJS;
-  input.addEventListener('cancel', ((web.Event _) {
-    if (!c.isCompleted) c.complete(null);
-  }).toJS);
+  input.addEventListener(
+    'cancel',
+    ((web.Event _) {
+      if (!c.isCompleted) c.complete(null);
+    }).toJS,
+  );
   input.click();
   return c.future;
 }

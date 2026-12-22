@@ -56,8 +56,10 @@ class AreasPage extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(list[i].name, style: AppText.itemTitle),
-                                    Text('${S.deliveryFee}: ${formatPrice(list[i].deliveryFee)}',
-                                        style: AppText.tabular(AppText.bodySmall)),
+                                    Text(
+                                      '${S.deliveryFee}: ${formatPrice(list[i].deliveryFee)}',
+                                      style: AppText.tabular(AppText.bodySmall),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -157,8 +159,13 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
 
   Future<void> _delete() async {
     final a = widget.area!;
-    final yes = await AppDialog.confirm(context,
-        title: S.deleteArea, body: S.deleteAreaBody(a.name), confirmLabel: S.delete, destructive: true);
+    final yes = await AppDialog.confirm(
+      context,
+      title: S.deleteArea,
+      body: S.deleteAreaBody(a.name),
+      confirmLabel: S.delete,
+      destructive: true,
+    );
     if (!yes || !mounted) return;
     final ok = await runSave(context, () => ref.read(adminRepoProvider).deleteArea(a.id));
     if (ok && mounted) Navigator.of(context).pop(true);
@@ -166,25 +173,39 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
 
   @override
   Widget build(BuildContext context) => Spaced(
-        gap: Space.fieldToField,
+    gap: Space.fieldToField,
+    children: [
+      AppTextField(
+        label: S.areaName,
+        controller: _name,
+        error: _nameErr,
+        maxLength: 60,
+        textCapitalization: TextCapitalization.words,
+      ),
+      AppTextField(
+        label: S.deliveryFee,
+        controller: _fee,
+        error: _feeErr,
+        prefixText: 'Rs ',
+        keyboardType: TextInputType.number,
+        inputFormatters: decimalOnly,
+      ),
+      SwitchRow(label: S.active, value: _active, onChanged: (v) => setState(() => _active = v)),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: Space.s,
+        runSpacing: Space.s,
         children: [
-          AppTextField(label: S.areaName, controller: _name, error: _nameErr, maxLength: 60,
-              textCapitalization: TextCapitalization.words),
-          AppTextField(label: S.deliveryFee, controller: _fee, error: _feeErr, prefixText: 'Rs ',
-              keyboardType: TextInputType.number, inputFormatters: decimalOnly),
-          SwitchRow(label: S.active, value: _active, onChanged: (v) => setState(() => _active = v)),
+          if (widget.area != null) AppButton.text(label: S.deleteArea, icon: AppIcons.delete, onPressed: _delete),
           Wrap(
-            alignment: WrapAlignment.spaceBetween,
             spacing: Space.s,
-            runSpacing: Space.s,
             children: [
-              if (widget.area != null) AppButton.text(label: S.deleteArea, icon: AppIcons.delete, onPressed: _delete),
-              Wrap(spacing: Space.s, children: [
-                AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop(false)),
-                AppButton(label: S.save, loading: _busy, onPressed: _save),
-              ]),
+              AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop(false)),
+              AppButton(label: S.save, loading: _busy, onPressed: _save),
             ],
           ),
         ],
-      );
+      ),
+    ],
+  );
 }

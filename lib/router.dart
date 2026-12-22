@@ -89,20 +89,31 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (c, s) => _page(s, _admin(() => admin.AdminLoginPage(from: s.uri.queryParameters['from']))),
       ),
       ShellRoute(
-        builder: (context, state, child) =>
-            _admin(() => admin.AdminShell(location: state.uri.path, child: child)),
+        builder: (context, state, child) => _admin(() => admin.AdminShell(location: state.uri.path, child: child)),
         routes: [
           GoRoute(path: '/admin', pageBuilder: (c, s) => _page(s, _admin(() => admin.dashboardPage()))),
           GoRoute(
             path: '/admin/orders',
-            pageBuilder: (c, s) => _page(s, _admin(() => admin.ordersPage(null))),
+            pageBuilder: (c, s) => _page(
+              s,
+              _admin(() => admin.ordersPage(null, missingCosts: s.uri.queryParameters['costs'] == 'missing')),
+            ),
           ),
           GoRoute(
             path: '/admin/orders/:id',
-            pageBuilder: (c, s) => _page(s, _admin(() => admin.ordersPage(s.pathParameters['id']))),
+            pageBuilder: (c, s) => _page(
+              s,
+              _admin(
+                () =>
+                    admin.ordersPage(s.pathParameters['id'], missingCosts: s.uri.queryParameters['costs'] == 'missing'),
+              ),
+            ),
           ),
           GoRoute(path: '/admin/restaurants', pageBuilder: (c, s) => _page(s, _admin(() => admin.restaurantsPage()))),
-          GoRoute(path: '/admin/menu', pageBuilder: (c, s) => _page(s, _admin(() => admin.menuPage(s.uri.queryParameters['r'])))),
+          GoRoute(
+            path: '/admin/menu',
+            pageBuilder: (c, s) => _page(s, _admin(() => admin.menuPage(s.uri.queryParameters['r']))),
+          ),
           GoRoute(path: '/admin/areas', pageBuilder: (c, s) => _page(s, _admin(() => admin.areasPage()))),
           GoRoute(path: '/admin/settings', pageBuilder: (c, s) => _page(s, _admin(() => admin.settingsPage()))),
           GoRoute(path: '/admin/customers', pageBuilder: (c, s) => _page(s, _admin(() => admin.customersPage()))),

@@ -30,9 +30,7 @@ class RestaurantsPage extends ConsumerWidget {
     return AdminPage(
       title: S.restaurantsTitle,
       onRefresh: reload,
-      actions: [
-        AppButton(label: S.addRestaurant, icon: AppIcons.add, onPressed: () => _edit(context, ref, null)),
-      ],
+      actions: [AppButton(label: S.addRestaurant, icon: AppIcons.add, onPressed: () => _edit(context, ref, null))],
       children: [
         const InfoBanner(
           icon: AppIcons.info,
@@ -58,71 +56,77 @@ class RestaurantsPage extends ConsumerWidget {
                       AppCard(
                         onTap: () => _edit(context, ref, r),
                         semanticLabel: r.name,
-                        child: LayoutBuilder(builder: (context, c) {
-                          final narrow = c.maxWidth < Breakpoints.medium - Space.xxxl;
-                          final switches = Wrap(
-                            spacing: Space.l,
-                            runSpacing: Space.s,
-                            children: [
-                              _MiniSwitch(
-                                label: S.openToday,
-                                value: r.isOpen,
-                                onChanged: (v) async {
-                                  await runSave(context, () => repo.saveRestaurant(r.id, {'is_open': v}));
-                                  ref.invalidate(adminRestaurantsProvider);
-                                },
-                              ),
-                              _MiniSwitch(
-                                label: S.showInApp,
-                                value: r.isActive,
-                                onChanged: (v) async {
-                                  await runSave(context, () => repo.saveRestaurant(r.id, {'is_active': v}));
-                                  ref.invalidate(adminRestaurantsProvider);
-                                },
-                              ),
-                            ],
-                          );
-                          final info = Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(r.name, style: AppText.title),
-                              const SizedBox(height: Space.xs),
-                              Wrap(
-                                spacing: Space.s,
-                                runSpacing: Space.xs,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  if (!r.isActive) const AppBadge(label: S.hidden, icon: AppIcons.visibilityOff),
-                                  IconText(
-                                    icon: AppIcons.schedule,
-                                    text: S.hours(formatTimeOfDay(r.opensAt), formatTimeOfDay(r.closesAt)),
-                                  ),
-                                  IconText(icon: AppIcons.outForDelivery, text: S.aboutMinutes(r.etaMinutes)),
-                                ],
-                              ),
-                            ],
-                          );
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  FoodImage.square(url: r.imageUrl, semanticLabel: r.name, size: Sizes.touch + Space.l),
-                                  const SizedBox(width: Space.l),
-                                  Expanded(child: info),
-                                  if (!narrow) ...[const SizedBox(width: Space.l), switches],
-                                  AppIconButton(
-                                    icon: AppIcons.menuBook,
-                                    label: S.navMenu,
-                                    onPressed: () => context.go('/admin/menu?r=${r.id}'),
-                                  ),
-                                ],
-                              ),
-                              if (narrow) ...[const SizedBox(height: Space.s), switches],
-                            ],
-                          );
-                        }),
+                        child: LayoutBuilder(
+                          builder: (context, c) {
+                            final narrow = c.maxWidth < Breakpoints.medium - Space.xxxl;
+                            final switches = Wrap(
+                              spacing: Space.l,
+                              runSpacing: Space.s,
+                              children: [
+                                _MiniSwitch(
+                                  label: S.openToday,
+                                  value: r.isOpen,
+                                  onChanged: (v) async {
+                                    await runSave(context, () => repo.saveRestaurant(r.id, {'is_open': v}));
+                                    ref.invalidate(adminRestaurantsProvider);
+                                  },
+                                ),
+                                _MiniSwitch(
+                                  label: S.showInApp,
+                                  value: r.isActive,
+                                  onChanged: (v) async {
+                                    await runSave(context, () => repo.saveRestaurant(r.id, {'is_active': v}));
+                                    ref.invalidate(adminRestaurantsProvider);
+                                  },
+                                ),
+                              ],
+                            );
+                            final info = Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(r.name, style: AppText.title),
+                                const SizedBox(height: Space.xs),
+                                Wrap(
+                                  spacing: Space.s,
+                                  runSpacing: Space.xs,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (!r.isActive) const AppBadge(label: S.hidden, icon: AppIcons.visibilityOff),
+                                    IconText(
+                                      icon: AppIcons.schedule,
+                                      text: S.hours(formatTimeOfDay(r.opensAt), formatTimeOfDay(r.closesAt)),
+                                    ),
+                                    IconText(icon: AppIcons.outForDelivery, text: S.aboutMinutes(r.etaMinutes)),
+                                  ],
+                                ),
+                              ],
+                            );
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    FoodImage.square(
+                                      url: r.imageUrl,
+                                      semanticLabel: r.name,
+                                      size: Sizes.touch + Space.l,
+                                    ),
+                                    const SizedBox(width: Space.l),
+                                    Expanded(child: info),
+                                    if (!narrow) ...[const SizedBox(width: Space.l), switches],
+                                    AppIconButton(
+                                      icon: AppIcons.menuBook,
+                                      label: S.navMenu,
+                                      onPressed: () => context.go('/admin/menu?r=${r.id}'),
+                                    ),
+                                  ],
+                                ),
+                                if (narrow) ...[const SizedBox(height: Space.s), switches],
+                              ],
+                            );
+                          },
+                        ),
                       ),
                   ],
                 ),
@@ -149,15 +153,15 @@ class _MiniSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label, style: AppText.label),
-            const SizedBox(width: Space.s),
-            Switch(value: value, onChanged: onChanged),
-          ],
-        ),
-      );
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: AppText.label),
+        const SizedBox(width: Space.s),
+        Switch(value: value, onChanged: onChanged),
+      ],
+    ),
+  );
 }
 
 class _RestaurantForm extends ConsumerStatefulWidget {
@@ -229,16 +233,25 @@ class _RestaurantFormState extends ConsumerState<_RestaurantForm> {
     final hasOrders = await repo.restaurantHasOrders(r!.id);
     if (!mounted) return;
     if (hasOrders) {
-      final hide = await AppDialog.confirm(context,
-          title: S.deleteRestaurant, body: S.hasOrdersCantDelete, confirmLabel: S.hideFromApp);
+      final hide = await AppDialog.confirm(
+        context,
+        title: S.deleteRestaurant,
+        body: S.hasOrdersCantDelete,
+        confirmLabel: S.hideFromApp,
+      );
       if (hide && mounted) {
         final ok = await runSave(context, () => repo.saveRestaurant(r!.id, {'is_active': false}));
         if (ok && mounted) Navigator.of(context).pop(true);
       }
       return;
     }
-    final yes = await AppDialog.confirm(context,
-        title: S.deleteRestaurant, body: S.deleteRestaurantBody(r!.name), confirmLabel: S.delete, destructive: true);
+    final yes = await AppDialog.confirm(
+      context,
+      title: S.deleteRestaurant,
+      body: S.deleteRestaurantBody(r!.name),
+      confirmLabel: S.delete,
+      destructive: true,
+    );
     if (!yes || !mounted) return;
     final ok = await runSave(context, () async {
       await repo.deleteRestaurant(r!.id);
@@ -252,8 +265,13 @@ class _RestaurantFormState extends ConsumerState<_RestaurantForm> {
     return Spaced(
       gap: Space.fieldToField,
       children: [
-        AppTextField(label: S.name, controller: _name, error: _nameErr, maxLength: 80,
-            textCapitalization: TextCapitalization.words),
+        AppTextField(
+          label: S.name,
+          controller: _name,
+          error: _nameErr,
+          maxLength: 80,
+          textCapitalization: TextCapitalization.words,
+        ),
         AppTextField(
           label: S.restaurantPhone,
           controller: _phone,
@@ -271,25 +289,54 @@ class _RestaurantFormState extends ConsumerState<_RestaurantForm> {
             _image = u;
           }),
         ),
-        Row(children: [
-          Expanded(child: TimeField(label: S.opensAt, value: _opens, onChanged: (v) => setState(() => _opens = v))),
-          const SizedBox(width: Space.l),
-          Expanded(child: TimeField(label: S.closesAt, value: _closes, onChanged: (v) => setState(() => _closes = v))),
-        ]),
+        Row(
+          children: [
+            Expanded(
+              child: TimeField(label: S.opensAt, value: _opens, onChanged: (v) => setState(() => _opens = v)),
+            ),
+            const SizedBox(width: Space.l),
+            Expanded(
+              child: TimeField(label: S.closesAt, value: _closes, onChanged: (v) => setState(() => _closes = v)),
+            ),
+          ],
+        ),
         const Text(S.sameTime24h, style: AppText.bodySmall),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: AppTextField(label: S.deliveryMinutes, controller: _eta, error: _etaErr,
-                keyboardType: TextInputType.number, inputFormatters: digitsOnly),
-          ),
-          const SizedBox(width: Space.l),
-          Expanded(
-            child: AppTextField(label: S.orderInList, controller: _sort, helper: S.orderInListHelp,
-                keyboardType: TextInputType.number, inputFormatters: digitsOnly),
-          ),
-        ]),
-        SwitchRow(label: S.openToday, helper: S.openTodayHelp, value: _isOpen, onChanged: (v) => setState(() => _isOpen = v)),
-        SwitchRow(label: S.showInApp, helper: S.showInAppHelp, value: _isActive, onChanged: (v) => setState(() => _isActive = v)),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: AppTextField(
+                label: S.deliveryMinutes,
+                controller: _eta,
+                error: _etaErr,
+                keyboardType: TextInputType.number,
+                inputFormatters: digitsOnly,
+              ),
+            ),
+            const SizedBox(width: Space.l),
+            Expanded(
+              child: AppTextField(
+                label: S.orderInList,
+                controller: _sort,
+                helper: S.orderInListHelp,
+                keyboardType: TextInputType.number,
+                inputFormatters: digitsOnly,
+              ),
+            ),
+          ],
+        ),
+        SwitchRow(
+          label: S.openToday,
+          helper: S.openTodayHelp,
+          value: _isOpen,
+          onChanged: (v) => setState(() => _isOpen = v),
+        ),
+        SwitchRow(
+          label: S.showInApp,
+          helper: S.showInAppHelp,
+          value: _isActive,
+          onChanged: (v) => setState(() => _isActive = v),
+        ),
         const SizedBox(height: Space.s),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -297,10 +344,13 @@ class _RestaurantFormState extends ConsumerState<_RestaurantForm> {
           runSpacing: Space.s,
           children: [
             if (r != null) AppButton.text(label: S.deleteRestaurant, icon: AppIcons.delete, onPressed: _delete),
-            Wrap(spacing: Space.s, children: [
-              AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop(false)),
-              AppButton(label: S.save, loading: _busy, onPressed: _save),
-            ]),
+            Wrap(
+              spacing: Space.s,
+              children: [
+                AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop(false)),
+                AppButton(label: S.save, loading: _busy, onPressed: _save),
+              ],
+            ),
           ],
         ),
       ],

@@ -150,8 +150,7 @@ class AdminShell extends ConsumerWidget {
         ),
         onDestinationSelected: (i) => context.go(_all[i].path),
         destinations: [
-          for (var i = 0; i < _all.length; i++)
-            NavigationRailDestination(icon: icon(i), label: Text(_all[i].label)),
+          for (var i = 0; i < _all.length; i++) NavigationRailDestination(icon: icon(i), label: Text(_all[i].label)),
         ],
       );
     }

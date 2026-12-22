@@ -36,14 +36,14 @@ class AdminPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PageScaffold(
-        title: title,
-        subtitle: subtitle,
-        actions: actions,
-        maxWidth: Sizes.adminMaxWidth,
-        slivers: slivers,
-        onRefresh: onRefresh,
-        children: children,
-      );
+    title: title,
+    subtitle: subtitle,
+    actions: actions,
+    maxWidth: Sizes.adminMaxWidth,
+    slivers: slivers,
+    onRefresh: onRefresh,
+    children: children,
+  );
 }
 
 /// Skeleton list for admin pages.
@@ -53,18 +53,20 @@ class AdminListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Spaced(
-        gap: Space.m,
-        children: [
-          for (var i = 0; i < rows; i++)
-            const AppCard(
-              child: Row(children: [
-                Skeleton.box(width: Sizes.touch, height: Sizes.touch),
-                SizedBox(width: Space.l),
-                Expanded(child: SkeletonLines(lines: 2)),
-              ]),
-            ),
-        ],
-      );
+    gap: Space.m,
+    children: [
+      for (var i = 0; i < rows; i++)
+        const AppCard(
+          child: Row(
+            children: [
+              Skeleton.box(width: Sizes.touch, height: Sizes.touch),
+              SizedBox(width: Space.l),
+              Expanded(child: SkeletonLines(lines: 2)),
+            ],
+          ),
+        ),
+    ],
+  );
 }
 
 /// Time field that opens the time picker. Value is `HH:mm`.
@@ -78,7 +80,10 @@ class TimeField extends StatelessWidget {
   Widget build(BuildContext context) {
     Future<void> pick() async {
       final p = parseTime(value);
-      final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: p.h, minute: p.m));
+      final t = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(hour: p.h, minute: p.m),
+      );
       if (t != null) {
         onChanged('${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
       }
@@ -135,7 +140,9 @@ class _PhotoFieldState extends ConsumerState<PhotoField> {
     setState(() => _progress = 0);
     try {
       final prepared = await prepareImage(file);
-      final url = await ref.read(adminRepoProvider).uploadImage(
+      final url = await ref
+          .read(adminRepoProvider)
+          .uploadImage(
             prepared.bytes,
             prepared.contentType,
             prepared.ext,
@@ -217,10 +224,10 @@ class ReorderButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIconButton(icon: AppIcons.arrowUp, label: S.moveUp, onPressed: onUp),
-          AppIconButton(icon: AppIcons.arrowDown, label: S.moveDown, onPressed: onDown),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      AppIconButton(icon: AppIcons.arrowUp, label: S.moveUp, onPressed: onUp),
+      AppIconButton(icon: AppIcons.arrowDown, label: S.moveDown, onPressed: onDown),
+    ],
+  );
 }

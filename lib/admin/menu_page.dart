@@ -49,7 +49,13 @@ class MenuAdminPage extends ConsumerWidget {
                   child: AppDropdown<String>(
                     label: S.chooseRestaurant,
                     value: selected,
-                    items: [for (final r in list) DropdownMenuItem(value: r.id, child: Text(r.name, overflow: TextOverflow.ellipsis))],
+                    items: [
+                      for (final r in list)
+                        DropdownMenuItem(
+                          value: r.id,
+                          child: Text(r.name, overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
                     onChanged: (v) => context.go('/admin/menu?r=$v'),
                   ),
                 ),
@@ -203,10 +209,14 @@ class _CategoryBlock extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(items[i].name, style: AppText.itemTitle),
-                          Wrap(spacing: Space.s, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                            Text(formatPrice(items[i].price), style: AppText.tabular(AppText.bodySmall)),
-                            if (!items[i].isAvailable) const AppBadge(label: S.unavailable),
-                          ]),
+                          Wrap(
+                            spacing: Space.s,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(formatPrice(items[i].price), style: AppText.tabular(AppText.bodySmall)),
+                              if (!items[i].isAvailable) const AppBadge(label: S.unavailable),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -248,7 +258,11 @@ class _CategoryBlock extends ConsumerWidget {
             padding: const EdgeInsets.all(Space.s),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: AppButton.text(label: S.addItemTitle, icon: AppIcons.add, onPressed: () => _editItem(context, ref, null)),
+              child: AppButton.text(
+                label: S.addItemTitle,
+                icon: AppIcons.add,
+                onPressed: () => _editItem(context, ref, null),
+              ),
             ),
           ),
         ],
@@ -260,12 +274,7 @@ class _CategoryBlock extends ConsumerWidget {
     final saved = await AppDialog.show<bool>(
       context,
       title: item == null ? S.addItemTitle : S.editItem,
-      builder: (_) => _ItemForm(
-        item: item,
-        categoryId: category.id,
-        categories: allCategories,
-        nextSort: items.length,
-      ),
+      builder: (_) => _ItemForm(item: item, categoryId: category.id, categories: allCategories, nextSort: items.length),
     );
     if (saved == true) onChanged();
   }
@@ -312,11 +321,13 @@ class _CategoryFormState extends ConsumerState<_CategoryForm> {
     final c = widget.category!;
     final menu = await ref.read(adminMenuProvider(widget.restaurantId).future);
     if (!mounted) return;
-    final yes = await AppDialog.confirm(context,
-        title: S.deleteCategory,
-        body: S.deleteCategoryBody(c.name, menu.itemsIn(c.id).length),
-        confirmLabel: S.delete,
-        destructive: true);
+    final yes = await AppDialog.confirm(
+      context,
+      title: S.deleteCategory,
+      body: S.deleteCategoryBody(c.name, menu.itemsIn(c.id).length),
+      confirmLabel: S.delete,
+      destructive: true,
+    );
     if (!yes || !mounted) return;
     final repo = ref.read(adminRepoProvider);
     final ok = await runSave(context, () async {
@@ -330,25 +341,35 @@ class _CategoryFormState extends ConsumerState<_CategoryForm> {
 
   @override
   Widget build(BuildContext context) => Spaced(
-        gap: Space.fieldToField,
+    gap: Space.fieldToField,
+    children: [
+      AppTextField(
+        label: S.categoryName,
+        controller: _name,
+        error: _err,
+        maxLength: 60,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        onSubmitted: (_) => _save(),
+      ),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: Space.s,
+        runSpacing: Space.s,
         children: [
-          AppTextField(label: S.categoryName, controller: _name, error: _err, maxLength: 60, autofocus: true,
-              textCapitalization: TextCapitalization.words, onSubmitted: (_) => _save()),
+          if (widget.category != null)
+            AppButton.text(label: S.deleteCategory, icon: AppIcons.delete, onPressed: _delete),
           Wrap(
-            alignment: WrapAlignment.spaceBetween,
             spacing: Space.s,
-            runSpacing: Space.s,
             children: [
-              if (widget.category != null)
-                AppButton.text(label: S.deleteCategory, icon: AppIcons.delete, onPressed: _delete),
-              Wrap(spacing: Space.s, children: [
-                AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop(false)),
-                AppButton(label: S.save, loading: _busy, onPressed: _save),
-              ]),
+              AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop(false)),
+              AppButton(label: S.save, loading: _busy, onPressed: _save),
             ],
           ),
         ],
-      );
+      ),
+    ],
+  );
 }
 
 class _ItemForm extends ConsumerStatefulWidget {
@@ -434,8 +455,13 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
 
   Future<void> _delete() async {
     final item = widget.item!;
-    final yes = await AppDialog.confirm(context,
-        title: S.deleteItem, body: S.deleteItemBody(item.name), confirmLabel: S.delete, destructive: true);
+    final yes = await AppDialog.confirm(
+      context,
+      title: S.deleteItem,
+      body: S.deleteItemBody(item.name),
+      confirmLabel: S.delete,
+      destructive: true,
+    );
     if (!yes || !mounted) return;
     final repo = ref.read(adminRepoProvider);
     final ok = await runSave(context, () async {
@@ -449,44 +475,65 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
   Widget build(BuildContext context) {
     final isNew = widget.item == null;
     return Spaced(
-        gap: Space.fieldToField,
-        children: [
-          AppTextField(label: S.itemName, controller: _name, focusNode: _nameFocus, error: _nameErr,
-              maxLength: 80, autofocus: isNew, textCapitalization: TextCapitalization.sentences),
-          AppTextField(label: S.price, controller: _price, error: _priceErr, prefixText: 'Rs ',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: decimalOnly),
-          AppTextField(label: S.description, controller: _desc, optional: true, maxLines: 3, minLines: 2, maxLength: 200),
-          if (widget.categories.length > 1)
-            AppDropdown<String>(
-              label: S.section,
-              value: _categoryId,
-              items: [for (final c in widget.categories) DropdownMenuItem(value: c.id, child: Text(c.name))],
-              onChanged: (v) => setState(() => _categoryId = v ?? _categoryId),
-            ),
-          PhotoField(
-            url: _image,
-            label: _name.text,
-            onChanged: (u) => setState(() {
-              if (u != null) _uploaded.add(u);
-              _image = u;
-            }),
+      gap: Space.fieldToField,
+      children: [
+        AppTextField(
+          label: S.itemName,
+          controller: _name,
+          focusNode: _nameFocus,
+          error: _nameErr,
+          maxLength: 80,
+          autofocus: isNew,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        AppTextField(
+          label: S.price,
+          controller: _price,
+          error: _priceErr,
+          prefixText: 'Rs ',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: decimalOnly,
+        ),
+        AppTextField(label: S.description, controller: _desc, optional: true, maxLines: 3, minLines: 2, maxLength: 200),
+        if (widget.categories.length > 1)
+          AppDropdown<String>(
+            label: S.section,
+            value: _categoryId,
+            items: [for (final c in widget.categories) DropdownMenuItem(value: c.id, child: Text(c.name))],
+            onChanged: (v) => setState(() => _categoryId = v ?? _categoryId),
           ),
-          SwitchRow(label: S.available, value: _available, onChanged: (v) => setState(() => _available = v)),
-          if (_added > 0) Text(S.itemsSaved(_added), style: AppText.bodySmall),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: Space.s,
-            runSpacing: Space.s,
-            children: [
-              if (!isNew) AppButton.text(label: S.deleteItem, icon: AppIcons.delete, onPressed: _delete),
-              Wrap(spacing: Space.s, runSpacing: Space.s, children: [
-                AppButton.text(label: _added > 0 ? S.done : S.cancel, onPressed: () => Navigator.of(context).pop(_added > 0)),
-                if (isNew) AppButton.outlined(label: S.saveAndAddAnother, onPressed: _busy ? null : () => _save(another: true)),
+        PhotoField(
+          url: _image,
+          label: _name.text,
+          onChanged: (u) => setState(() {
+            if (u != null) _uploaded.add(u);
+            _image = u;
+          }),
+        ),
+        SwitchRow(label: S.available, value: _available, onChanged: (v) => setState(() => _available = v)),
+        if (_added > 0) Text(S.itemsSaved(_added), style: AppText.bodySmall),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: Space.s,
+          runSpacing: Space.s,
+          children: [
+            if (!isNew) AppButton.text(label: S.deleteItem, icon: AppIcons.delete, onPressed: _delete),
+            Wrap(
+              spacing: Space.s,
+              runSpacing: Space.s,
+              children: [
+                AppButton.text(
+                  label: _added > 0 ? S.done : S.cancel,
+                  onPressed: () => Navigator.of(context).pop(_added > 0),
+                ),
+                if (isNew)
+                  AppButton.outlined(label: S.saveAndAddAnother, onPressed: _busy ? null : () => _save(another: true)),
                 AppButton(label: S.save, loading: _busy, onPressed: _save),
-              ]),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
