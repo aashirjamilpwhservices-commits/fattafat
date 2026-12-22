@@ -40,7 +40,7 @@ class ConfirmedPage extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(S.orderNumber, style: AppText.bodySmall),
-                        Semantics(header: true, child: Text(o.orderNumber, style: AppText.display)),
+                        Semantics(header: true, container: true, child: Text(o.orderNumber, style: AppText.display)),
                         const SizedBox(height: Space.l),
                         KeyValueRow(label: S.total, value: formatPrice(o.total), strong: true),
                         const SizedBox(height: Space.s),

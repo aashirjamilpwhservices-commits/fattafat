@@ -83,8 +83,12 @@ class FoodImage extends StatelessWidget {
       );
     }
 
+    // Its own node: without `container` the image role and label would merge
+    // into the card around it, and the whole card would be read as one image.
     final clipped = Semantics(
+      container: true,
       image: true,
+      excludeSemantics: true,
       label: semanticLabel,
       child: ClipRRect(borderRadius: BorderRadius.circular(radius), child: img),
     );

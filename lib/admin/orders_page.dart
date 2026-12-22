@@ -24,6 +24,7 @@ import 'admin_widgets.dart';
 import '../core/map_config.dart';
 import '../widgets/osm_map.dart' show MapPreview;
 import 'order_watch.dart';
+import '../data/live.dart';
 
 enum DateFilter {
   all(S.allDates),
@@ -56,7 +57,7 @@ bool needsCosts(Order o) =>
 /// Orders for a filter. Placed orders first (oldest waiting at the top),
 /// then everything else newest first.
 final adminOrdersProvider = FutureProvider.family<List<Order>, OrderFilter>((ref, f) async {
-  ref.watch(orderWatchProvider.select((s) => s.version));
+  ref.watch(liveOrdersProvider);
   final (from, to) = f.date.range;
   var list = await ref
       .read(adminRepoProvider)
@@ -73,7 +74,8 @@ final adminOrdersProvider = FutureProvider.family<List<Order>, OrderFilter>((ref
 });
 
 final adminOrderProvider = FutureProvider.family<Order?, String>((ref, id) {
-  ref.watch(orderWatchProvider.select((s) => s.version));
+  ref.watch(liveOrdersProvider);
+  ref.watch(liveReviewsProvider);
   return ref.read(adminRepoProvider).order(id);
 });
 
@@ -350,7 +352,10 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       () => ref.read(adminRepoProvider).setStatus(o.id, s, cancelReason: reason),
       done: S.statusUpdated,
     );
-    if (ok) await ref.read(orderWatchProvider.notifier).refresh();
+    if (ok) {
+      ref.invalidate(adminOrderProvider(o.id));
+      ref.read(liveProvider.notifier).catchUp();
+    }
     if (mounted) setState(() => _busy = false);
   }
 

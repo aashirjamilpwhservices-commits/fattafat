@@ -15,6 +15,8 @@ import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import 'image_tools.dart';
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 /// Admin page body: same rhythm as the customer side, max 1400 wide.
 class AdminPage extends StatelessWidget {
   const AdminPage({
@@ -209,6 +211,19 @@ class _PhotoFieldState extends ConsumerState<PhotoField> {
 }
 
 /// Wraps an admin write: shows a snackbar on success or a short error.
+/// Spec section 4: if another admin changed this record while it was open
+/// here, say so before saving over it. [before] and [now] are the fields this
+/// form edits, as they were when it opened and as they are now.
+Future<bool> okToSaveOver(BuildContext context, List<Object?> before, List<Object?>? now) async {
+  if (now == null || listEquals(before, now)) return true;
+  return AppDialog.confirm(
+    context,
+    title: S.changedElsewhereTitle,
+    body: S.changedElsewhereBody,
+    confirmLabel: S.saveMine,
+  );
+}
+
 Future<bool> runSave(BuildContext context, Future<void> Function() action, {String done = S.saved}) async {
   try {
     await action();

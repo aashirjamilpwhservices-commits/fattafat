@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/supa.dart';
 import 'models.dart';
+import 'live.dart';
 
 /// Error codes raised by place_order.
 const placeOrderCodes = {
@@ -134,6 +135,25 @@ class OrderRepo {
     return rows.map(Order.fromJson).toList();
   }
 
+  /// Number and status of this browser's orders from the last two days, for alerts.
+  Future<List<({String id, String number, String status})>> myRecentStatuses() async {
+    final uid = supa.auth.currentUser?.id;
+    if (uid == null) return const [];
+    final since = DateTime.now().toUtc().subtract(const Duration(days: 2)).toIso8601String();
+    final rows = await supa
+        .from('orders')
+        .select('id, order_number, status')
+        .eq('user_id', uid)
+        .gte('created_at', since)
+        .limit(20);
+    return [
+      for (final r in rows) (id: r['id'] as String, number: r['order_number'] as String, status: r['status'] as String),
+    ];
+  }
+
+  /// The signed-in user id, or null.
+  String? get userId => supa.auth.currentUser?.id;
+
   Future<Order?> order(String id) async {
     final uid = supa.auth.currentUser?.id;
     if (uid == null) return null;
@@ -146,29 +166,19 @@ class OrderRepo {
     if (res == null) return null;
     return TrackedOrder.fromJson(Map<String, dynamic>.from(res as Map));
   }
-
-  /// Calls [onChange] whenever this order's row changes.
-  RealtimeChannel watchOrder(String id, void Function() onChange) {
-    return supa
-        .channel('order-$id')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.update,
-          schema: 'public',
-          table: 'orders',
-          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: id),
-          callback: (_) => onChange(),
-        )
-        .subscribe();
-  }
-
-  Future<void> unwatch(RealtimeChannel c) => supa.removeChannel(c);
 }
 
 final orderRepoProvider = Provider((ref) => const OrderRepo());
 
-final myOrdersProvider = FutureProvider<List<Order>>((ref) => ref.watch(orderRepoProvider).myOrders());
+final myOrdersProvider = FutureProvider<List<Order>>((ref) {
+  ref.watch(liveOrdersProvider);
+  return ref.watch(orderRepoProvider).myOrders();
+});
 
-final ownOrderProvider = FutureProvider.family<Order?, String>((ref, id) => ref.watch(orderRepoProvider).order(id));
+final ownOrderProvider = FutureProvider.family<Order?, String>((ref, id) {
+  ref.watch(liveOrdersProvider);
+  return ref.watch(orderRepoProvider).order(id);
+});
 
 final trackedOrderProvider = FutureProvider.family<TrackedOrder?, String>(
   (ref, token) => ref.watch(orderRepoProvider).track(token),

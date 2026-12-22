@@ -22,6 +22,7 @@ import '../widgets/states.dart';
 import 'cart_page.dart';
 import 'location_bar.dart';
 import 'location_text.dart';
+import 'order_alerts.dart';
 
 /// Field limits match place_order.
 const _maxName = 80, _maxAddress = 300, _maxLandmark = 150, _maxNote = 300;
@@ -140,6 +141,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   ).save();
 
   Future<void> _place() async {
+    // Browsers allow sound only from a tap: unlock it now for order alerts.
+    ref.read(orderAlertsProvider.notifier).unlock();
     // Validate everything and jump to the first error.
     _touched.addAll(_F.values);
     for (final f in _F.values) {
@@ -196,6 +199,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             items: [for (final l in cart.lines) (menuItemId: l.menuItemId, quantity: l.quantity)],
             expectedTotal: cart.subtotal + (quote.fee ?? 0),
           );
+      ref.read(orderAlertsProvider.notifier).track(placed.id, placed.orderNumber);
       ref.read(cartProvider.notifier).clear();
       ref.invalidate(myOrdersProvider);
       _clientRef = const Uuid().v4();

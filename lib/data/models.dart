@@ -37,6 +37,18 @@ class StoreStatus {
   final String closedMessage;
   final bool openNow;
 
+  /// Fields the Settings screen edits.
+  List<Object?> get settingsFields => [
+    opensAt.substring(0, 5),
+    closesAt.substring(0, 5),
+    minOrder,
+    contactNumber,
+    closedMessage,
+  ];
+
+  /// Fields the Delivery area screen edits.
+  List<Object?> get areaFields => [radiusKm, hubLat, hubLng, riderOffMessage];
+
   factory StoreStatus.fromJson(Map<String, dynamic> j) => StoreStatus(
     isOpen: j['is_open'] as bool,
     opensAt: j['opens_at'] as String,
@@ -163,6 +175,20 @@ class Restaurant {
   final bool isActive;
   final int sortOrder;
 
+  /// Fields the shop form edits.
+  List<Object?> get editFields => [
+    name,
+    storeTypeId,
+    phone,
+    imageUrl,
+    opensAt,
+    closesAt,
+    etaMinutes,
+    isOpen,
+    isActive,
+    sortOrder,
+  ];
+
   factory Restaurant.fromJson(Map<String, dynamic> j) => Restaurant(
     id: j['id'] as String,
     name: j['name'] as String,
@@ -216,6 +242,9 @@ class MenuItem {
   final String? imageUrl;
   final bool isAvailable;
   final int sortOrder;
+
+  /// Fields the item form edits.
+  List<Object?> get editFields => [name, price, description, imageUrl, isAvailable, unitLabel, isFeatured, categoryId];
 
   factory MenuItem.fromJson(Map<String, dynamic> j) => MenuItem(
     id: j['id'] as String,
@@ -596,6 +625,9 @@ class DeliveryBand {
   final num upToKm;
   final num fee;
 
+  /// Fields the fee form edits.
+  List<Object?> get editFields => [upToKm, fee];
+
   factory DeliveryBand.fromJson(Map<String, dynamic> j) =>
       DeliveryBand(id: j['id'] as String?, upToKm: _n(j['up_to_km']), fee: _n(j['fee']));
 }
@@ -648,6 +680,9 @@ class StoreType {
   final String icon;
   final bool isActive;
   final int sortOrder;
+
+  /// Fields the shop type form edits.
+  List<Object?> get editFields => [name, icon, isActive];
 
   factory StoreType.fromJson(Map<String, dynamic> j) => StoreType(
     id: j['id'] as String,

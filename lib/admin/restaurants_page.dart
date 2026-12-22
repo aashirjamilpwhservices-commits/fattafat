@@ -208,6 +208,15 @@ class _RestaurantFormState extends ConsumerState<_RestaurantForm> {
     if (_nameErr != null || _etaErr != null || _phoneErr != null || _typeErr != null) return;
     setState(() => _busy = true);
     final repo = ref.read(adminRepoProvider);
+    if (r != null) {
+      final now = await repo.current('restaurants', r!.id, Restaurant.fromJson).catchError((_) => null);
+      if (!mounted) return;
+      if (!await okToSaveOver(context, r!.editFields, now?.editFields)) {
+        setState(() => _busy = false);
+        return;
+      }
+      if (!mounted) return;
+    }
     final ok = await runSave(context, () async {
       await repo.saveRestaurant(r?.id, {
         'name': _name.text.trim(),

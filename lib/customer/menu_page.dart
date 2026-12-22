@@ -311,7 +311,7 @@ class _Header extends StatelessWidget {
           greyed: !r.openNow,
         ),
         const SizedBox(height: Space.l),
-        Semantics(header: true, child: Text(r.name, style: AppText.headline)),
+        Semantics(header: true, container: true, child: Text(r.name, style: AppText.headline)),
         const SizedBox(height: Space.s),
         Wrap(
           spacing: Space.m,

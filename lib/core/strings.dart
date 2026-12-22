@@ -146,6 +146,19 @@ abstract final class S {
   static const statusConfirmed = 'Confirmed';
   static const statusOut = 'Out for delivery';
   static const statusDelivered = 'Delivered';
+
+  // Live order alerts
+  static String alertConfirmed(String n) => 'Your order $n is confirmed. We are preparing it.';
+  static String alertOut(String n) => 'Your order $n is out for delivery.';
+  static String alertDelivered(String n) => 'Your order $n was delivered. Enjoy!';
+  static String alertCancelled(String n) => 'Your order $n was cancelled.';
+  static String alertPlaced(String n) => 'Your order $n is placed again.';
+  static const viewOrder = 'View';
+  static const dismiss = 'Dismiss';
+  static const tapForSounds = 'Tap anywhere to turn on order sounds';
+  static const orderSounds = 'Order sounds';
+  static const orderSoundsOn = 'You will hear a tone when your order changes.';
+  static const orderSoundsOff = 'Sound is off. You will still see the change here.';
   static const statusCancelled = 'Cancelled';
   static const orderCancelled = 'This order was cancelled';
   static String cancelReason(String r) => 'Reason: $r';
@@ -303,6 +316,11 @@ abstract final class S {
   static const mute = 'Mute alarm';
   static const unmute = 'Turn alarm on';
   static const connectionLost = 'Connection lost. Trying to reconnect.';
+  static const reconnecting = 'Reconnecting…';
+  static const changedElsewhereTitle = 'Changed on another device';
+  static const changedElsewhereBody =
+      'Someone changed this while you were editing. Save your version over theirs, or cancel to see their change.';
+  static const saveMine = 'Save mine';
   static String newOrdersTitle(int n) => '($n) New orders';
   static const allStatuses = 'All';
   static const noOrdersAdmin = 'No orders here yet';

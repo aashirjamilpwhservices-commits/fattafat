@@ -17,6 +17,7 @@ import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import 'admin_logic.dart';
 import 'admin_widgets.dart';
+import '../data/live.dart';
 
 enum RangePreset {
   today(S.todayOnly, 0),
@@ -33,6 +34,7 @@ enum RangePreset {
 typedef DayRange = ({String? from, String? to});
 
 final reportProvider = FutureProvider.family<ReportData, DayRange>((ref, r) async {
+  ref.watch(liveOrdersProvider);
   final repo = ref.watch(adminRepoProvider);
   final results = await Future.wait([
     repo.testSummary(),

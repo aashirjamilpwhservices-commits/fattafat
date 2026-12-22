@@ -15,8 +15,12 @@ import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_logic.dart';
 import 'admin_widgets.dart';
+import '../data/live.dart';
 
-final customersProvider = FutureProvider<List<CustomerStat>>((ref) => ref.watch(adminRepoProvider).customers());
+final customersProvider = FutureProvider<List<CustomerStat>>((ref) {
+  ref.watch(liveOrdersProvider);
+  return ref.watch(adminRepoProvider).customers();
+});
 
 class CustomersPage extends ConsumerStatefulWidget {
   const CustomersPage({super.key});

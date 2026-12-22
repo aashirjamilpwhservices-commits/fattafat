@@ -2,18 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:web/web.dart' as web;
 
 import '../core/icons.dart';
+import '../core/page_events.dart';
+import '../core/tone.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/admin_repo.dart';
 import '../data/cart.dart' show prefs;
+import '../data/live.dart';
 import '../widgets/app_button.dart';
 import '../widgets/feedback.dart';
 import '../widgets/layout.dart';
@@ -22,15 +23,12 @@ class OrderWatchState {
   const OrderWatchState({
     this.shiftStarted = false,
     this.muted = false,
-    this.connected = true,
     this.placedIds = const {},
     this.acked = const {},
-    this.version = 0,
   });
 
   final bool shiftStarted;
   final bool muted;
-  final bool connected;
 
   /// Orders currently in `placed`.
   final Set<String> placedIds;
@@ -38,41 +36,35 @@ class OrderWatchState {
   /// Placed orders the admin has opened.
   final Set<String> acked;
 
-  /// Increases on every change, so lists know to refetch.
-  final int version;
-
   Set<String> get newIds => placedIds.difference(acked);
   int get newCount => newIds.length;
   bool get ringing => shiftStarted && !muted && newCount > 0;
 
-  OrderWatchState copyWith({
-    bool? shiftStarted,
-    bool? muted,
-    bool? connected,
-    Set<String>? placedIds,
-    Set<String>? acked,
-    int? version,
-  }) => OrderWatchState(
-    shiftStarted: shiftStarted ?? this.shiftStarted,
-    muted: muted ?? this.muted,
-    connected: connected ?? this.connected,
-    placedIds: placedIds ?? this.placedIds,
-    acked: acked ?? this.acked,
-    version: version ?? this.version,
-  );
+  OrderWatchState copyWith({bool? shiftStarted, bool? muted, Set<String>? placedIds, Set<String>? acked}) =>
+      OrderWatchState(
+        shiftStarted: shiftStarted ?? this.shiftStarted,
+        muted: muted ?? this.muted,
+        placedIds: placedIds ?? this.placedIds,
+        acked: acked ?? this.acked,
+      );
 }
 
-/// Never miss an order: Realtime, plus a refetch every 20 seconds and
-/// whenever the connection or tab returns. Rings until opened or muted.
+/// Never miss an order. Follows the shared live service (Realtime plus the
+/// 20 second backup), rings until a new order is opened or muted, and plays
+/// the tone once when a customer confirms delivery or leaves a review.
 class OrderWatch extends Notifier<OrderWatchState> {
   static const _ackKey = 'ff_acked_orders';
-  RealtimeChannel? _channel;
   late final AdminRepo _repo = ref.read(adminRepoProvider);
-  Timer? _poll;
-  web.AudioContext? _audio;
-  web.AudioBufferSourceNode? _loop;
+  final _tone = Tone.instance;
   JSObject? _wakeLock;
-  final _listeners = <(String, JSFunction, web.EventTarget)>[];
+  StreamSubscription<LiveChange>? _changes;
+  void Function()? _unlisten;
+
+  /// Customer confirmations and reviews already announced.
+  final _announced = <String>{};
+
+  /// Only events after the admin panel opened make a sound.
+  final DateTime _since = DateTime.now().toUtc();
 
   @override
   OrderWatchState build() {
@@ -81,35 +73,46 @@ class OrderWatch extends Notifier<OrderWatchState> {
       acked.addAll((jsonDecode(prefs.getString(_ackKey) ?? '[]') as List).cast<String>());
     } catch (_) {}
     ref.onDispose(_dispose);
+    ref.listen(liveOrdersProvider, (_, _) => refresh());
+    ref.listen(liveReviewsProvider, (_, _) => _checkCustomerEvents());
     Future.microtask(_start);
     return OrderWatchState(acked: acked);
   }
 
   void _start() {
-    _channel = _repo.watchOrders((_) => refresh(), (status, _) {
-      final ok = status == RealtimeSubscribeStatus.subscribed;
-      if (ok != state.connected) state = state.copyWith(connected: ok);
-      if (ok) refresh();
-    });
-    _poll = Timer.periodic(const Duration(seconds: 20), (_) => refresh());
-    _on('visibilitychange', web.document, () {
-      if (web.document.visibilityState == 'visible') {
-        refresh();
+    _changes = ref.read(liveProvider.notifier).changes.listen(_onChange);
+    _unlisten = listenPageEvents(
+      onVisible: () {
         if (state.shiftStarted) _requestWakeLock();
-      }
-    });
-    _on('online', web.window, () {
-      state = state.copyWith(connected: true);
-      refresh();
-    });
-    _on('offline', web.window, () => state = state.copyWith(connected: false));
+      },
+    );
     refresh();
   }
 
-  void _on(String type, web.EventTarget target, void Function() f) {
-    final js = ((web.Event _) => f()).toJS;
-    target.addEventListener(type, js);
-    _listeners.add((type, js, target));
+  void _onChange(LiveChange c) {
+    final r = c.record;
+    if (c.table == 'orders' && r['customer_received_at'] != null) {
+      _announce('received:${r['id']}', r['customer_received_at']);
+    } else if (c.table == 'order_reviews' && r['created_at'] != null) {
+      _announce('review:${r['order_id']}', r['created_at']);
+    }
+  }
+
+  /// Plays the tone once for a customer action that happened after the panel opened.
+  void _announce(String key, Object? at) {
+    final when = DateTime.tryParse('$at');
+    if (when == null || when.isBefore(_since) || !_announced.add(key)) return;
+    if (state.shiftStarted && !state.muted) _tone.playOnce();
+  }
+
+  /// Backup for missed Realtime messages.
+  Future<void> _checkCustomerEvents() async {
+    try {
+      final events = await _repo.customerEventsSince(_since);
+      for (final (key, at) in events) {
+        _announce(key, at);
+      }
+    } catch (_) {}
   }
 
   bool _refreshing = false;
@@ -122,19 +125,14 @@ class OrderWatch extends Notifier<OrderWatchState> {
       final ids = placed.map((o) => o.id).toSet();
       // Keep acks only for orders still waiting.
       final acked = state.acked.intersection(ids);
-      state = state.copyWith(
-        placedIds: ids,
-        acked: acked,
-        version: state.version + 1,
-        connected: web.window.navigator.onLine ? state.connected : false,
-      );
+      state = state.copyWith(placedIds: ids, acked: acked);
       _saveAcks();
       _sync();
     } catch (_) {
-      if (!web.window.navigator.onLine) state = state.copyWith(connected: false);
     } finally {
       _refreshing = false;
     }
+    _checkCustomerEvents();
   }
 
   void ack(String orderId) {
@@ -149,10 +147,10 @@ class OrderWatch extends Notifier<OrderWatchState> {
   /// Must be called from a tap: unlocks audio, plays a test sound and
   /// keeps the screen awake where supported.
   Future<void> startShift() async {
-    _audio ??= web.AudioContext();
-    await _audio!.resume().toDart;
-    _beepOnce();
+    await _tone.unlock();
+    _tone.test();
     state = state.copyWith(shiftStarted: true, muted: false);
+    ref.read(liveProvider.notifier).keepOpen('admin-shift', true);
     _requestWakeLock();
     _sync();
   }
@@ -167,55 +165,10 @@ class OrderWatch extends Notifier<OrderWatchState> {
     final n = state.newCount;
     web.document.title = n > 0 ? S.newOrdersTitle(n) : '${S.appName} admin';
     if (state.ringing) {
-      _startLoop();
+      _tone.startLoop();
     } else {
-      _stopLoop();
+      _tone.stopLoop();
     }
-  }
-
-  web.AudioBuffer _pattern(double seconds, List<double> beepStarts) {
-    final ctx = _audio!;
-    final rate = ctx.sampleRate;
-    final buf = ctx.createBuffer(1, (rate * seconds).round(), rate);
-    final data = buf.getChannelData(0).toDart;
-    for (final start in beepStarts) {
-      final s0 = (start * rate).round();
-      final len = (0.18 * rate).round();
-      for (var i = 0; i < len && s0 + i < data.length; i++) {
-        final t = i / rate;
-        final env = math.min(1.0, math.min(i, len - i) / (0.01 * rate));
-        data[s0 + i] = 0.6 * env * math.sin(2 * math.pi * (i < len / 2 ? 880 : 1175) * t);
-      }
-    }
-    return buf;
-  }
-
-  void _beepOnce() {
-    final ctx = _audio;
-    if (ctx == null) return;
-    final src = ctx.createBufferSource()..buffer = _pattern(0.5, [0]);
-    src.connect(ctx.destination);
-    src.start();
-  }
-
-  /// A looping buffer keeps ringing even when the tab is in the background,
-  /// because it doesn't depend on timers.
-  void _startLoop() {
-    final ctx = _audio;
-    if (ctx == null || _loop != null) return;
-    final src = ctx.createBufferSource()
-      ..buffer = _pattern(3, [0, 0.3, 0.6])
-      ..loop = true;
-    src.connect(ctx.destination);
-    src.start();
-    _loop = src;
-  }
-
-  void _stopLoop() {
-    try {
-      _loop?.stop();
-    } catch (_) {}
-    _loop = null;
   }
 
   Future<void> _requestWakeLock() async {
@@ -229,12 +182,9 @@ class OrderWatch extends Notifier<OrderWatchState> {
   }
 
   void _dispose() {
-    _poll?.cancel();
-    _stopLoop();
-    if (_channel != null) _repo.unwatch(_channel!);
-    for (final (type, f, target) in _listeners) {
-      target.removeEventListener(type, f);
-    }
+    _tone.stopLoop();
+    _changes?.cancel();
+    _unlisten?.call();
     try {
       _wakeLock?.callMethod<JSAny?>('release'.toJS);
     } catch (_) {}
@@ -251,6 +201,7 @@ class OrderWatchBars extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(orderWatchProvider);
+    final connected = ref.watch(liveProvider.select((l) => l.connected));
     final n = ref.read(orderWatchProvider.notifier);
     final width = MediaQuery.sizeOf(context).width;
     final pad = EdgeInsets.fromLTRB(Space.pageMargin(width), Space.s, Space.pageMargin(width), 0);
@@ -258,10 +209,10 @@ class OrderWatchBars extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!s.connected)
+        if (!connected)
           Padding(
             padding: pad,
-            child: const InfoBanner.error(text: S.connectionLost, icon: AppIcons.wifiOff),
+            child: const InfoBanner.warning(text: S.reconnecting, icon: AppIcons.wifiOff),
           ),
         if (!s.shiftStarted)
           Padding(

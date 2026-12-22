@@ -11,6 +11,9 @@ import '../data/catalog_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/logo.dart';
+import 'cart_page.dart' show refreshCart;
+import 'order_alerts.dart';
+import '../data/live.dart';
 
 /// App bar with wordmark, Call and WhatsApp; bottom navigation on phones,
 /// top bar links on wider screens.
@@ -105,7 +108,18 @@ class CustomerShell extends ConsumerWidget {
           ),
         ),
       ),
-      body: child,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, c) {
+              final insets = pageInsets(c.maxWidth, Sizes.customerMaxWidth, top: 0, bottom: 0);
+              return CustomerLiveBars(padding: EdgeInsets.fromLTRB(insets.left, Space.s, insets.right, 0));
+            },
+          ),
+          Expanded(child: _CartWatcher(child: child)),
+        ],
+      ),
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
@@ -172,4 +186,19 @@ class _TopLink extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Keeps the cart's prices and availability current on every page: when the
+/// admin changes a price or marks an item sold out, the cart updates at once.
+class _CartWatcher extends ConsumerWidget {
+  const _CartWatcher({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(liveCatalogProvider, (_, _) {
+      if (!ref.read(cartProvider).isEmpty) refreshCart(ref, withCatalog: false);
+    });
+    return child;
+  }
 }

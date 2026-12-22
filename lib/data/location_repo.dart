@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import '../core/map_config.dart';
 import '../core/supa.dart';
 import 'cart.dart';
-import 'catalog_repo.dart';
+import 'live.dart';
 import 'models.dart';
 
 /// A place found by the address lookup.
@@ -159,8 +159,7 @@ final deliveryLocationProvider = NotifierProvider<DeliveryLocationNotifier, Deli
 );
 
 final deliveryBandsProvider = FutureProvider<List<DeliveryBand>>((ref) {
-  // Settings reloads also reload the bands.
-  ref.watch(storeStatusProvider);
+  ref.watch(liveCatalogProvider);
   return ref.watch(locationRepoProvider).bands();
 });
 
@@ -175,8 +174,7 @@ final minDeliveryFeeProvider = Provider<num?>((ref) {
 /// location is set. Refetched whenever settings or bands change.
 final deliveryQuoteProvider = FutureProvider<DeliveryQuote?>((ref) async {
   final loc = ref.watch(deliveryLocationProvider);
-  ref.watch(storeStatusProvider);
-  ref.watch(deliveryBandsProvider);
+  ref.watch(liveCatalogProvider);
   if (loc == null) return null;
   return ref.watch(locationRepoProvider).quote(loc.lat, loc.lng);
 });

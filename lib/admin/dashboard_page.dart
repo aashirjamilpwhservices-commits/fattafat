@@ -16,10 +16,11 @@ import 'admin_widgets.dart';
 import 'delivery_page.dart' show RiderSwitch;
 import 'order_watch.dart';
 import 'orders_page.dart';
+import '../data/live.dart';
 
 /// Today's figures (Pakistan day) and orders missing costs across all days.
 final _dashboardProvider = FutureProvider<({DailyReport? today, int missing})>((ref) async {
-  ref.watch(orderWatchProvider.select((s) => s.version));
+  ref.watch(liveOrdersProvider);
   final rows = await ref.read(adminRepoProvider).daily();
   final day = isoDay(pkNow());
   final today = rows.where((r) => isoDay(r.day) == day).firstOrNull;
@@ -99,6 +100,7 @@ class DashboardPage extends ConsumerWidget {
       subtitle: '${S.today}, ${formatDay(pkNow())}',
       onRefresh: () async {
         ref.invalidate(adminSettingsProvider);
+        ref.invalidate(_dashboardProvider);
         await ref.read(orderWatchProvider.notifier).refresh();
       },
       children: [

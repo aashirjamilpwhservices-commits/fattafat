@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/supa.dart';
 import 'models.dart';
+import 'live.dart';
 
 /// Customer-side reads. The only customer code that talks to Supabase
 /// besides [OrderRepo].
@@ -72,18 +73,23 @@ class RestaurantMenu {
 
 final catalogRepoProvider = Provider((ref) => const CatalogRepo());
 
-final storeStatusProvider = FutureProvider<StoreStatus>((ref) => ref.watch(catalogRepoProvider).storeStatus());
+final storeStatusProvider = FutureProvider<StoreStatus>((ref) {
+  ref.watch(liveCatalogProvider);
+  return ref.watch(catalogRepoProvider).storeStatus();
+});
 
 /// Contact number from settings, with the default until settings load.
 final contactNumberProvider = Provider<String>(
   (ref) => ref.watch(storeStatusProvider).value?.contactNumber ?? StoreStatus.fallback.contactNumber,
 );
 
-final restaurantsProvider = FutureProvider<List<RestaurantSummary>>(
-  (ref) => ref.watch(catalogRepoProvider).restaurants(),
-);
+final restaurantsProvider = FutureProvider<List<RestaurantSummary>>((ref) {
+  ref.watch(liveCatalogProvider);
+  return ref.watch(catalogRepoProvider).restaurants();
+});
 
 final restaurantMenuProvider = FutureProvider.family<RestaurantMenu?, String>((ref, id) async {
+  ref.watch(liveCatalogProvider);
   final repo = ref.watch(catalogRepoProvider);
   final r = await repo.restaurant(id);
   if (r == null) return null;

@@ -44,7 +44,7 @@ class _SettingsForm extends ConsumerStatefulWidget {
 }
 
 class _SettingsFormState extends ConsumerState<_SettingsForm> {
-  late final s = widget.settings;
+  late StoreStatus s = widget.settings;
   late final _min = TextEditingController(text: _plain(s.minOrder));
   late final _contact = TextEditingController(text: s.contactNumber);
   late final _closed = TextEditingController(text: s.closedMessage);
@@ -78,6 +78,14 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
     });
     if (_minErr != null || _contactErr != null || _closedErr != null) return;
     setState(() => _busy = true);
+    final repo = ref.read(adminRepoProvider);
+    final now = await repo.settings().then<StoreStatus?>((v) => v, onError: (_) => null);
+    if (!mounted) return;
+    if (!await okToSaveOver(context, s.settingsFields, now?.settingsFields)) {
+      setState(() => _busy = false);
+      return;
+    }
+    if (!mounted) return;
     final ok = await runSave(
       context,
       () => ref.read(adminRepoProvider).updateSettings({
@@ -91,6 +99,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
+      s = await repo.settings().catchError((_) => s);
       ref.invalidate(adminSettingsProvider);
       ref.invalidate(storeStatusProvider);
     }

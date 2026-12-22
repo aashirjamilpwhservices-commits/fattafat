@@ -149,6 +149,19 @@ class _TypeFormState extends ConsumerState<_TypeForm> {
     setState(() => _nameErr = name.isEmpty ? S.required : null);
     if (_nameErr != null) return;
     setState(() => _busy = true);
+    final t = widget.type;
+    if (t != null) {
+      final now = await ref
+          .read(adminRepoProvider)
+          .current('store_types', t.id, StoreType.fromJson)
+          .catchError((_) => null);
+      if (!mounted) return;
+      if (!await okToSaveOver(context, t.editFields, now?.editFields)) {
+        setState(() => _busy = false);
+        return;
+      }
+      if (!mounted) return;
+    }
     try {
       await ref.read(adminRepoProvider).saveStoreType(widget.type?.id, {
         'name': name,

@@ -3,18 +3,24 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web/web.dart' as web;
 
 import '../core/supa.dart';
 import '../widgets/status_chip.dart';
 import 'models.dart';
+import 'live.dart';
 
 const _orderSelect = '*, order_items(*), order_admin(*)';
 
 /// Admin reads and writes. Database rules decide what is allowed.
 class AdminRepo {
+  /// One row as it is now, to check whether someone else changed it.
+  Future<T?> current<T>(String table, String id, T Function(Map<String, dynamic>) fromJson) async {
+    final row = await supa.from(table).select().eq('id', id).maybeSingle();
+    return row == null ? null : fromJson(row);
+  }
+
   const AdminRepo();
 
   // ---------- Auth ----------
@@ -224,17 +230,16 @@ class AdminRepo {
     });
   }
 
-  RealtimeChannel watchOrders(
-    void Function(PostgresChangePayload p) onChange,
-    void Function(RealtimeSubscribeStatus s, Object? e) onStatus,
-  ) {
-    return supa
-        .channel('admin-orders')
-        .onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'orders', callback: onChange)
-        .subscribe(onStatus);
+  /// Customer confirmations and reviews after [since], as (key, time) pairs.
+  Future<List<(String, String)>> customerEventsSince(DateTime since) async {
+    final at = since.toIso8601String();
+    final received = await supa.from('orders').select('id, customer_received_at').gt('customer_received_at', at);
+    final reviews = await supa.from('order_reviews').select('order_id, created_at').gt('created_at', at);
+    return [
+      for (final r in received) ('received:${r['id']}', r['customer_received_at'] as String),
+      for (final r in reviews) ('review:${r['order_id']}', r['created_at'] as String),
+    ];
   }
-
-  Future<void> unwatch(RealtimeChannel c) => supa.removeChannel(c);
 
   // ---------- Reports ----------
   Future<List<DailyReport>> daily({String? from, String? to}) async {
@@ -271,10 +276,22 @@ class AdminRepo {
 
 final adminRepoProvider = Provider((ref) => const AdminRepo());
 
-final adminSettingsProvider = FutureProvider<StoreStatus>((ref) => ref.watch(adminRepoProvider).settings());
-final adminBandsProvider = FutureProvider<List<DeliveryBand>>((ref) => ref.watch(adminRepoProvider).bands());
-final adminStoreTypesProvider = FutureProvider<List<StoreType>>((ref) => ref.watch(adminRepoProvider).storeTypes());
-final adminRestaurantsProvider = FutureProvider<List<Restaurant>>((ref) => ref.watch(adminRepoProvider).restaurants());
+final adminSettingsProvider = FutureProvider<StoreStatus>((ref) {
+  ref.watch(liveCatalogProvider);
+  return ref.watch(adminRepoProvider).settings();
+});
+final adminBandsProvider = FutureProvider<List<DeliveryBand>>((ref) {
+  ref.watch(liveCatalogProvider);
+  return ref.watch(adminRepoProvider).bands();
+});
+final adminStoreTypesProvider = FutureProvider<List<StoreType>>((ref) {
+  ref.watch(liveCatalogProvider);
+  return ref.watch(adminRepoProvider).storeTypes();
+});
+final adminRestaurantsProvider = FutureProvider<List<Restaurant>>((ref) {
+  ref.watch(liveCatalogProvider);
+  return ref.watch(adminRepoProvider).restaurants();
+});
 
 class AdminMenu {
   const AdminMenu(this.categories, this.items);
@@ -284,6 +301,7 @@ class AdminMenu {
 }
 
 final adminMenuProvider = FutureProvider.family<AdminMenu, String>((ref, restaurantId) async {
+  ref.watch(liveCatalogProvider);
   final repo = ref.watch(adminRepoProvider);
   final cats = await repo.categories(restaurantId);
   final items = await repo.items(cats.map((c) => c.id).toList());

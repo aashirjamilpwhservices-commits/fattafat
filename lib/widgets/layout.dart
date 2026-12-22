@@ -60,7 +60,7 @@ class SectionHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(header: true, child: Text(title, style: AppText.title)),
+              Semantics(header: true, container: true, child: Text(title, style: AppText.title)),
               if (subtitle != null) Text(subtitle!, style: AppText.bodySmall),
             ],
           ),
@@ -91,7 +91,7 @@ class PageTitle extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Semantics(header: true, child: Text(title, style: AppText.headline)),
+            Semantics(header: true, container: true, child: Text(title, style: AppText.headline)),
             if (subtitle != null) Text(subtitle!, style: AppText.bodySmall),
           ],
         ),

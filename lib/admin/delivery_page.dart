@@ -91,7 +91,7 @@ class _AreaForm extends ConsumerStatefulWidget {
 }
 
 class _AreaFormState extends ConsumerState<_AreaForm> {
-  late final s = widget.settings;
+  late StoreStatus s = widget.settings;
   late final _radius = TextEditingController(text: _plain(s.radiusKm));
   late final _message = TextEditingController(text: s.riderOffMessage);
   late LatLng _hub = LatLng(s.hubLat, s.hubLng);
@@ -122,6 +122,14 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
     });
     if (_radiusErr != null || _messageErr != null) return;
     setState(() => _busy = true);
+    final repo = ref.read(adminRepoProvider);
+    final now = await repo.settings().then<StoreStatus?>((v) => v, onError: (_) => null);
+    if (!mounted) return;
+    if (!await okToSaveOver(context, s.areaFields, now?.areaFields)) {
+      setState(() => _busy = false);
+      return;
+    }
+    if (!mounted) return;
     final ok = await runSave(
       context,
       () => ref.read(adminRepoProvider).updateSettings({
@@ -134,6 +142,7 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
+      s = await repo.settings().catchError((_) => s);
       ref.invalidate(adminSettingsProvider);
       ref.invalidate(storeStatusProvider);
     }
@@ -361,6 +370,19 @@ class _BandFormState extends ConsumerState<_BandForm> {
     });
     if (_kmErr != null || _feeErr != null) return;
     setState(() => _busy = true);
+    final b = widget.band;
+    if (b?.id != null) {
+      final now = await ref
+          .read(adminRepoProvider)
+          .current('delivery_bands', b!.id!, DeliveryBand.fromJson)
+          .catchError((_) => null);
+      if (!mounted) return;
+      if (!await okToSaveOver(context, b.editFields, now?.editFields)) {
+        setState(() => _busy = false);
+        return;
+      }
+      if (!mounted) return;
+    }
     final ok = await runSave(context, () => ref.read(adminRepoProvider).saveBand(widget.band?.id, km!, fee!));
     if (!mounted) return;
     setState(() => _busy = false);

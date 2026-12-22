@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import '../core/formatters.dart';
 import '../core/icons.dart';
@@ -20,11 +19,15 @@ import '../widgets/money.dart';
 import '../widgets/order_timeline.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
+import 'order_alerts.dart';
 
 /// Same design for the own-order page and the public link.
 class OrderView extends ConsumerWidget {
-  const OrderView({super.key, required this.order, this.cancelReason, this.onRefresh});
+  const OrderView({super.key, required this.order, this.cancelReason, this.onRefresh, this.own = false});
   final TrackedOrder order;
+
+  /// The customer's own order page: shows the sound switch while the order is on its way.
+  final bool own;
 
   /// Shown only on the customer's own order page.
   final String? cancelReason;
@@ -71,6 +74,8 @@ class OrderView extends ConsumerWidget {
               ],
             ),
     );
+
+    final sound = own && !o.status.isFinished ? const AppCard(child: OrderSoundSwitch()) : null;
 
     final items = AppCard(
       child: Column(
@@ -123,14 +128,14 @@ class OrderView extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Spaced(gap: Space.l, children: [status, help]),
+                child: Spaced(gap: Space.l, children: [status, ?sound, help]),
               ),
               const SizedBox(width: Space.xl),
               Expanded(child: items),
             ],
           )
         else
-          Spaced(gap: Space.betweenCards(width), children: [status, items, help]),
+          Spaced(gap: Space.betweenCards(width), children: [status, ?sound, items, help]),
       ],
     );
   }
@@ -178,7 +183,7 @@ class _NotFound extends ConsumerWidget {
   }
 }
 
-/// `/order/:orderId`: the customer's own order, live through Realtime.
+/// `/order/:orderId`: the customer's own order, kept live by the shared live service.
 class OwnOrderPage extends ConsumerStatefulWidget {
   const OwnOrderPage({super.key, required this.orderId});
   final String orderId;
@@ -188,26 +193,8 @@ class OwnOrderPage extends ConsumerStatefulWidget {
 }
 
 class _OwnOrderPageState extends ConsumerState<OwnOrderPage> {
-  RealtimeChannel? _channel;
-  void Function()? _unlisten;
-  late final OrderRepo _repo = ref.read(orderRepoProvider);
-
   void _refetch() {
     if (mounted) ref.invalidate(ownOrderProvider(widget.orderId));
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _channel = _repo.watchOrder(widget.orderId, _refetch);
-    _unlisten = listenPageEvents(onVisible: _refetch, onOnline: _refetch);
-  }
-
-  @override
-  void dispose() {
-    if (_channel != null) _repo.unwatch(_channel!);
-    _unlisten?.call();
-    super.dispose();
   }
 
   @override
@@ -219,6 +206,7 @@ class _OwnOrderPageState extends ConsumerState<OwnOrderPage> {
       return OrderView(
         order: TrackedOrder.fromOrder(o),
         cancelReason: o.cancelReason,
+        own: true,
         onRefresh: () => ref.refresh(ownOrderProvider(widget.orderId).future),
       );
     }
@@ -228,7 +216,10 @@ class _OwnOrderPageState extends ConsumerState<OwnOrderPage> {
 }
 
 /// `/track/:token`: works on any phone without a session. Refreshes every
-/// 15 seconds while visible, and stops when the order is finished.
+/// 5 seconds while visible, and stops when the order is finished.
+/// How often the public tracking link refetches while visible.
+const publicRefresh = Duration(seconds: 5);
+
 class PublicTrackingPage extends ConsumerStatefulWidget {
   const PublicTrackingPage({super.key, required this.token});
   final String token;
@@ -250,7 +241,7 @@ class _PublicTrackingPageState extends ConsumerState<PublicTrackingPage> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) {
+    _timer = Timer.periodic(publicRefresh, (_) {
       if (pageVisible) _refetch();
     });
     _unlisten = listenPageEvents(onVisible: _refetch, onOnline: _refetch);

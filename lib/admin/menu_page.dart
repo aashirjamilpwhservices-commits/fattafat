@@ -178,7 +178,7 @@ class _CategoryBlock extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Semantics(header: true, child: Text(category.name, style: AppText.title)),
+                      Semantics(header: true, container: true, child: Text(category.name, style: AppText.title)),
                       Text(S.itemsCount(items.length), style: AppText.caption),
                     ],
                   ),
@@ -417,6 +417,16 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     if (_nameErr != null || _priceErr != null) return;
     setState(() => _busy = true);
     final repo = ref.read(adminRepoProvider);
+    final item = widget.item;
+    if (item != null) {
+      final now = await repo.current('menu_items', item.id, MenuItem.fromJson).catchError((_) => null);
+      if (!mounted) return;
+      if (!await okToSaveOver(context, item.editFields, now?.editFields)) {
+        setState(() => _busy = false);
+        return;
+      }
+      if (!mounted) return;
+    }
     final old = widget.item?.imageUrl;
     final ok = await runSave(context, () async {
       await repo.saveItem(widget.item?.id, {

@@ -14,12 +14,16 @@ import '../widgets/states.dart';
 import 'cart_view.dart';
 
 /// Reloads prices and availability for the saved cart.
-Future<void> refreshCart(WidgetRef ref) async {
+/// Checks the cart's items against the menu. [withCatalog] also reloads
+/// settings and shops; a live update has already done that.
+Future<void> refreshCart(WidgetRef ref, {bool withCatalog = true}) async {
   final cart = ref.read(cartProvider);
   if (cart.isEmpty) return;
-  ref.invalidate(storeStatusProvider);
-  ref.invalidate(restaurantsProvider);
-  ref.invalidate(deliveryBandsProvider);
+  if (withCatalog) {
+    ref.invalidate(storeStatusProvider);
+    ref.invalidate(restaurantsProvider);
+    ref.invalidate(deliveryBandsProvider);
+  }
   final fresh = await ref.read(catalogRepoProvider).itemsById(cart.lines.map((l) => l.menuItemId).toList());
   ref.read(cartProvider.notifier).applyFresh(fresh);
 }
