@@ -137,21 +137,27 @@ class MapPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = LatLng(lat, lng);
     return Semantics(
+      container: true,
       label: S.mapLabel,
       child: ClipRRect(
         borderRadius: Radii.cardAll,
         child: SizedBox(
           height: height,
-          child: FlutterMap(
-            options: MapOptions(
-              initialCenter: p,
-              initialZoom: MapConfig.zoomPreview,
-              backgroundColor: AppColors.surfaceDim,
-              interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
-            ),
+          child: Stack(
             children: [
-              const OsmTiles(),
-              MarkerLayer(markers: [pinMarker(p)]),
+              FlutterMap(
+                options: MapOptions(
+                  initialCenter: p,
+                  initialZoom: MapConfig.zoomPreview,
+                  backgroundColor: AppColors.surfaceDim,
+                  interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+                ),
+                children: [
+                  const OsmTiles(),
+                  MarkerLayer(markers: [pinMarker(p)]),
+                ],
+              ),
+              // Outside the map widget, which hides its children from screen readers.
               const OsmCredit(),
             ],
           ),

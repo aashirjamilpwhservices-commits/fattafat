@@ -218,6 +218,7 @@ class _TypeFormState extends ConsumerState<_TypeForm> {
                   button: true,
                   label: e.key.replaceAll('_', ' '),
                   excludeSemantics: true,
+                  onTap: () => setState(() => _icon = e.key),
                   child: IconButton.outlined(
                     isSelected: _icon == e.key,
                     icon: Icon(e.value),

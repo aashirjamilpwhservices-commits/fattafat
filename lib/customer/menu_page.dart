@@ -368,7 +368,7 @@ class _ItemRow extends ConsumerWidget {
                   runSpacing: Space.s,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    PriceText(item.price, color: muted ? AppColors.textMuted : AppColors.text),
+                    PriceText(item.price, color: muted ? AppColors.textMuted : AppColors.text, unit: item.unitLabel),
                     if (!available) const AppBadge(label: S.unavailable),
                   ],
                 ),

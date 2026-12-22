@@ -160,7 +160,9 @@ abstract final class S {
   static String placedAt(String t) => 'Placed at $t';
   static String etaLine(int m) => 'Delivery in about $m min after we confirm';
   static String etaBy(String t) => 'Expected by about $t';
-  static String qtyName(int q, String name) => '$q × $name';
+  static String qtyName(int q, String name, [String? unit]) =>
+      (unit ?? '').trim().isEmpty ? '$q × $name' : '$q × $name ($unit)';
+  static String perUnit(String unit) => ' · $unit';
 
   // My orders
   static const myOrdersTitle = 'My orders';
@@ -172,6 +174,7 @@ abstract final class S {
   static String deliverToPlace(String p) => 'Deliver to: $p';
   static const setYourLocation = 'Set your location';
   static const change = 'Change';
+  static const setLocationShort = 'Set';
   static const pinnedLocation = 'Pinned location';
   static const locationTitle = 'Set your location';
   static const moveMapHint = 'Move the map so the pin is on your home';

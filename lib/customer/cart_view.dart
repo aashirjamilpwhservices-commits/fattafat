@@ -80,7 +80,7 @@ class CartLineTile extends ConsumerWidget {
                 spacing: Space.s,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  PriceText(line.price, style: AppText.bodySmall, color: AppColors.textMuted),
+                  PriceText(line.price, style: AppText.bodySmall, color: AppColors.textMuted, unit: line.unitLabel),
                   if (line.oldPrice != null) ...[
                     Text(
                       formatPrice(line.oldPrice!),

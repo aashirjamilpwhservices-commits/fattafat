@@ -367,7 +367,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     final text = S.riderText(
       number: o.orderNumber,
       restaurant: o.restaurantName,
-      items: o.items.map((i) => '${i.quantity} × ${i.name}').join('\n'),
+      items: o.items.map((i) => S.qtyName(i.quantity, i.name, i.unitLabel)).join('\n'),
       area: o.areaName,
       address: o.address,
       landmark: (o.landmark ?? '').trim().isEmpty ? null : o.landmark,
@@ -531,7 +531,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
           for (final i in o.items) ...[
             Row(
               children: [
-                Expanded(child: Text(S.qtyName(i.quantity, i.name), style: AppText.body)),
+                Expanded(child: Text(S.qtyName(i.quantity, i.name, i.unitLabel), style: AppText.body)),
                 PriceText(i.price * i.quantity, style: AppText.body),
               ],
             ),

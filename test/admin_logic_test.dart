@@ -55,14 +55,14 @@ void main() {
 
   test('report totals add up across days', () {
     DailyReport day(int orders, int delivered, num sales, num profit, int missing) => DailyReport(
-          day: DateTime.utc(2026, 12, 22),
-          orders: orders,
-          delivered: delivered,
-          cancelled: orders - delivered,
-          sales: sales,
-          profit: profit,
-          missingCosts: missing,
-        );
+      day: DateTime.utc(2026, 12, 22),
+      orders: orders,
+      delivered: delivered,
+      cancelled: orders - delivered,
+      sales: sales,
+      profit: profit,
+      missingCosts: missing,
+    );
     final d = ReportData(
       summary: const TestSummary(deliveredOrders: 3, customers: 2, repeatCustomers: 1, repeatRate: 50),
       days: [day(3, 2, 2120, 210, 1), day(1, 1, 500, 100, 0)],
@@ -79,10 +79,13 @@ void main() {
   });
 
   test('cart totals', () {
-    const cart = Cart(restaurantId: 'r', lines: [
-      CartLine(menuItemId: 'a', name: 'Karahi', price: 900, quantity: 2),
-      CartLine(menuItemId: 'b', name: 'Naan', price: 60, quantity: 3),
-    ]);
+    const cart = Cart(
+      restaurantId: 'r',
+      lines: [
+        CartLine(menuItemId: 'a', name: 'Karahi', price: 900, quantity: 2),
+        CartLine(menuItemId: 'b', name: 'Naan', price: 60, quantity: 3),
+      ],
+    );
     expect(cart.count, 5);
     expect(cart.subtotal, 1980);
     expect(cart.quantityOf('b'), 3);

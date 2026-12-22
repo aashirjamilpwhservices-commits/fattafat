@@ -265,10 +265,11 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
               },
             ),
             DeliveryCircle(center: hub, radiusKm: s.radiusKm),
-            const OsmCredit(),
           ],
         ),
         const CenterPin(),
+        // Outside the map widget, which hides its children from screen readers.
+        const OsmCredit(),
         Positioned(
           left: Space.m,
           right: Space.m,
@@ -378,13 +379,28 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
       ),
     );
 
-    final body = Column(
-      children: [
-        Padding(padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.m), child: searchRow),
-        Expanded(child: map),
-        const Divider(height: Sizes.border),
-        panel,
-      ],
+    final search = Padding(padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.m), child: searchRow);
+    // On short screens the map keeps a usable height and the sheet scrolls instead.
+    final body = LayoutBuilder(
+      builder: (context, c) => c.maxHeight >= Sizes.pickerMinHeight
+          ? Column(
+              children: [
+                search,
+                Expanded(child: map),
+                const Divider(height: Sizes.border),
+                panel,
+              ],
+            )
+          : SingleChildScrollView(
+              child: Column(
+                children: [
+                  search,
+                  SizedBox(height: Sizes.pickerMapMin, child: map),
+                  const Divider(height: Sizes.border),
+                  panel,
+                ],
+              ),
+            ),
     );
 
     if (widget.asPage) {

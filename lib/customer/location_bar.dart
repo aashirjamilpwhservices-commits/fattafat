@@ -65,7 +65,7 @@ class LocationBar extends ConsumerWidget {
                 Text(
                   loc == null ? S.setYourLocation : S.deliverToPlace(placeName(loc)),
                   style: AppText.itemTitle,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (line != null)
@@ -75,7 +75,7 @@ class LocationBar extends ConsumerWidget {
           ),
           const SizedBox(width: Space.m),
           AppButton.text(
-            label: loc == null ? S.setYourLocation : S.change,
+            label: loc == null ? S.setLocationShort : S.change,
             onPressed: () => openLocationPicker(context, ref),
           ),
         ],

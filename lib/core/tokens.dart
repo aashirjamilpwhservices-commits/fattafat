@@ -82,6 +82,10 @@ abstract final class Sizes {
   static const double touch = 48;
   static const double mainButton = 52;
   static const double icon = 24;
+
+  /// Below this height the location picker scrolls, and its map keeps [pickerMapMin].
+  static const double pickerMinHeight = 600;
+  static const double pickerMapMin = 300;
   static const double iconInButton = 20;
   static const double iconLarge = 48;
   static const double menuItemImage = 96;

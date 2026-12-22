@@ -6,15 +6,35 @@ import '../core/strings.dart';
 import '../core/tokens.dart';
 import 'layout.dart';
 
-/// `Rs 1,250` with tabular figures.
+/// `Rs 1,250` with tabular figures, and the unit label after it when there is one.
 class PriceText extends StatelessWidget {
-  const PriceText(this.value, {super.key, this.style = AppText.itemTitle, this.color});
+  const PriceText(this.value, {super.key, this.style = AppText.itemTitle, this.color, this.unit});
   final num value;
   final TextStyle style;
   final Color? color;
 
+  /// Such as "1 kg". Shown in smaller muted text after the price.
+  final String? unit;
+
   @override
-  Widget build(BuildContext context) => Text(formatPrice(value), style: AppText.tabular(style).copyWith(color: color));
+  Widget build(BuildContext context) {
+    final u = unit?.trim() ?? '';
+    if (u.isEmpty) return Text(formatPrice(value), style: AppText.tabular(style).copyWith(color: color));
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: formatPrice(value),
+            style: AppText.tabular(style).copyWith(color: color),
+          ),
+          TextSpan(
+            text: S.perUnit(u),
+            style: AppText.caption.copyWith(color: AppColors.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Subtotal, Delivery fee, Total. Same block everywhere.

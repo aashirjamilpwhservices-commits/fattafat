@@ -81,7 +81,7 @@ class OrderView extends ConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: Text(S.qtyName(i.quantity, i.name), style: AppText.body)),
+                Expanded(child: Text(S.qtyName(i.quantity, i.name, i.unitLabel), style: AppText.body)),
                 const SizedBox(width: Space.l),
                 PriceText(i.price * i.quantity, style: AppText.body),
               ],

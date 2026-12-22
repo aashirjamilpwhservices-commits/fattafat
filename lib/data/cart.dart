@@ -15,6 +15,7 @@ class CartLine {
     required this.price,
     required this.quantity,
     this.imageUrl,
+    this.unitLabel,
     this.oldPrice,
     this.unavailable = false,
   });
@@ -24,6 +25,9 @@ class CartLine {
   final num price;
   final int quantity;
   final String? imageUrl;
+
+  /// Such as "1 kg" or "Set of 6".
+  final String? unitLabel;
 
   /// Set when the price changed since the item was added.
   final num? oldPrice;
@@ -41,17 +45,26 @@ class CartLine {
     bool? unavailable,
     String? name,
     String? imageUrl,
+    String? unitLabel,
   }) => CartLine(
     menuItemId: menuItemId,
     name: name ?? this.name,
     price: price ?? this.price,
     quantity: quantity ?? this.quantity,
     imageUrl: imageUrl ?? this.imageUrl,
+    unitLabel: unitLabel ?? this.unitLabel,
     oldPrice: clearOld ? null : (oldPrice ?? this.oldPrice),
     unavailable: unavailable ?? this.unavailable,
   );
 
-  Map<String, dynamic> toJson() => {'id': menuItemId, 'name': name, 'price': price, 'qty': quantity, 'img': imageUrl};
+  Map<String, dynamic> toJson() => {
+    'id': menuItemId,
+    'name': name,
+    'price': price,
+    'qty': quantity,
+    'img': imageUrl,
+    'unit': unitLabel,
+  };
 
   factory CartLine.fromJson(Map<String, dynamic> j) => CartLine(
     menuItemId: j['id'] as String,
@@ -59,6 +72,7 @@ class CartLine {
     price: j['price'] as num,
     quantity: j['qty'] as int,
     imageUrl: j['img'] as String?,
+    unitLabel: j['unit'] as String?,
   );
 }
 
@@ -130,7 +144,14 @@ class CartNotifier extends Notifier<Cart> {
       lines[i] = lines[i].copyWith(quantity: lines[i].quantity + 1);
     } else {
       lines.add(
-        CartLine(menuItemId: item.id, name: item.name, price: item.price, quantity: 1, imageUrl: item.imageUrl),
+        CartLine(
+          menuItemId: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: 1,
+          imageUrl: item.imageUrl,
+          unitLabel: item.unitLabel,
+        ),
       );
     }
     _set(Cart(restaurantId: restaurantId, restaurantName: restaurantName, lines: lines));
@@ -186,10 +207,17 @@ class CartNotifier extends Notifier<Cart> {
       } else if (m.price != l.price) {
         changed = true;
         lines.add(
-          l.copyWith(price: m.price, oldPrice: l.price, unavailable: false, name: m.name, imageUrl: m.imageUrl),
+          l.copyWith(
+            price: m.price,
+            oldPrice: l.price,
+            unavailable: false,
+            name: m.name,
+            imageUrl: m.imageUrl,
+            unitLabel: m.unitLabel,
+          ),
         );
       } else {
-        lines.add(l.copyWith(unavailable: false, name: m.name, imageUrl: m.imageUrl));
+        lines.add(l.copyWith(unavailable: false, name: m.name, imageUrl: m.imageUrl, unitLabel: m.unitLabel));
       }
     }
     _set(

@@ -187,36 +187,40 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
             borderRadius: Radii.cardAll,
             child: SizedBox(
               height: 360,
-              child: FlutterMap(
-                options: MapOptions(
-                  initialCenter: _hub,
-                  initialZoom: MapConfig.zoomArea,
-                  minZoom: MapConfig.minZoom,
-                  maxZoom: MapConfig.maxZoom,
-                  backgroundColor: AppColors.surfaceDim,
-                  interactionOptions: mapGestures,
-                  onTap: (_, p) => setState(() => _hub = p),
-                ),
+              child: Stack(
                 children: [
-                  const OsmTiles(),
-                  DeliveryCircle(center: _hub, radiusKm: _radiusValue),
-                  MarkerLayer(
-                    markers: [
-                      pinMarker(
-                        _hub,
-                        child: Builder(
-                          builder: (ctx) => GestureDetector(
-                            onPanUpdate: (d) {
-                              final cam = MapCamera.of(ctx);
-                              final p = cam.latLngToScreenOffset(_hub) + d.delta;
-                              setState(() => _hub = cam.screenOffsetToLatLng(p));
-                            },
-                            child: const MouseRegion(
-                              cursor: SystemMouseCursors.grab,
-                              child: MapPin(label: S.hubPin),
+                  FlutterMap(
+                    options: MapOptions(
+                      initialCenter: _hub,
+                      initialZoom: MapConfig.zoomArea,
+                      minZoom: MapConfig.minZoom,
+                      maxZoom: MapConfig.maxZoom,
+                      backgroundColor: AppColors.surfaceDim,
+                      interactionOptions: mapGestures,
+                      onTap: (_, p) => setState(() => _hub = p),
+                    ),
+                    children: [
+                      const OsmTiles(),
+                      DeliveryCircle(center: _hub, radiusKm: _radiusValue),
+                      MarkerLayer(
+                        markers: [
+                          pinMarker(
+                            _hub,
+                            child: Builder(
+                              builder: (ctx) => GestureDetector(
+                                onPanUpdate: (d) {
+                                  final cam = MapCamera.of(ctx);
+                                  final p = cam.latLngToScreenOffset(_hub) + d.delta;
+                                  setState(() => _hub = cam.screenOffsetToLatLng(p));
+                                },
+                                child: const MouseRegion(
+                                  cursor: SystemMouseCursors.grab,
+                                  child: MapPin(label: S.hubPin),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
