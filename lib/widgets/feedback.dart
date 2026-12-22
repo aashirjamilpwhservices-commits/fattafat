@@ -1,0 +1,77 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/strings.dart';
+import '../core/tokens.dart';
+
+abstract final class AppSnackbar {
+  static void show(BuildContext context, String message, {String? actionLabel, VoidCallback? onAction}) {
+    final m = ScaffoldMessenger.maybeOf(context);
+    if (m == null) return;
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(
+      content: Text(message),
+      duration: const Duration(seconds: 4),
+      persist: false,
+      action: actionLabel == null
+          ? null
+          : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
+    ));
+  }
+}
+
+abstract final class AppDialog {
+  /// Confirmation dialog. Returns true when confirmed.
+  static Future<bool> confirm(
+    BuildContext context, {
+    required String title,
+    required String body,
+    required String confirmLabel,
+    String cancelLabel = S.cancel,
+    bool destructive = false,
+  }) async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Sizes.formMaxWidth),
+          child: Text(body, style: AppText.body),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(cancelLabel)),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(confirmLabel)),
+        ],
+      ),
+    );
+    return r ?? false;
+  }
+
+  /// Dialog with custom content.
+  static Future<T?> show<T>(
+    BuildContext context, {
+    required String title,
+    required Widget Function(BuildContext) builder,
+  }) =>
+      showDialog<T>(
+        context: context,
+        builder: (context) => Dialog(
+          insetPadding: const EdgeInsets.all(Space.l),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: Sizes.formMaxWidth),
+            child: Padding(
+              padding: const EdgeInsets.all(Space.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(title, style: AppText.title),
+                  const SizedBox(height: Space.l),
+                  Flexible(child: SingleChildScrollView(child: builder(context))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FattaFat">
+  <rect width="512" height="512" rx="116" fill="#C62F1B"/>
+  <g transform="translate(66 0) skewX(-12)">
+    <path fill="#FFFFFF" d="M196 116h214a10 10 0 0 1 10 10v48a10 10 0 0 1-10 10H264v50h112a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H264v88a10 10 0 0 1-10 10h-58a10 10 0 0 1-10-10V126a10 10 0 0 1 10-10z"/>
+    <rect x="96" y="234" width="66" height="28" rx="14" fill="#FFB81C"/>
+    <rect x="60" y="290" width="102" height="28" rx="14" fill="#FFB81C"/>
+    <rect x="112" y="346" width="50" height="28" rx="14" fill="#FFB81C"/>
+  </g>
+</svg>

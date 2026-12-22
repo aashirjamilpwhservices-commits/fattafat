@@ -1,0 +1,66 @@
+import 'package:intl/intl.dart';
+
+final _money = NumberFormat('#,##0', 'en_US');
+final _money2 = NumberFormat('#,##0.00', 'en_US');
+
+/// `Rs 1,250`. No decimals unless the price has them.
+String formatPrice(num value) {
+  final hasFraction = value != value.roundToDouble();
+  return 'Rs ${hasFraction ? _money2.format(value) : _money.format(value)}';
+}
+
+/// Same rules as the database: keep digits, turn 92 / 0092 into 0.
+String normalizePhone(String input) {
+  final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
+  return digits.replaceFirst(RegExp(r'^(0092|92)'), '0');
+}
+
+bool isValidPhone(String input) => RegExp(r'^03[0-9]{9}$').hasMatch(normalizePhone(input));
+
+/// `03085162578` → `0308 5162578`.
+String displayPhone(String phone) {
+  final p = normalizePhone(phone);
+  if (p.length != 11) return phone;
+  return '${p.substring(0, 4)} ${p.substring(4)}';
+}
+
+/// `03085162578` → `+923085162578`.
+String internationalPhone(String phone) => '+92${normalizePhone(phone).substring(1)}';
+
+/// `03085162578` → `923085162578` for wa.me links.
+String waPhone(String phone) => '92${normalizePhone(phone).substring(1)}';
+
+/// Parses a database `time` value such as `18:00:00`.
+({int h, int m}) parseTime(String t) {
+  final parts = t.split(':');
+  return (h: int.parse(parts[0]), m: int.parse(parts[1]));
+}
+
+/// `18:00:00` → `6:00 PM`.
+String formatTimeOfDay(String t) {
+  final p = parseTime(t);
+  final h12 = p.h % 12 == 0 ? 12 : p.h % 12;
+  final suffix = p.h < 12 ? 'AM' : 'PM';
+  return '$h12:${p.m.toString().padLeft(2, '0')} $suffix';
+}
+
+/// Pakistan time (UTC+5, no daylight saving).
+DateTime toPk(DateTime t) => t.toUtc().add(const Duration(hours: 5));
+
+DateTime pkNow() => toPk(DateTime.now());
+
+String formatClock(DateTime t) => DateFormat('h:mm a').format(toPk(t));
+
+String formatDate(DateTime t) => DateFormat('d MMM yyyy').format(toPk(t));
+
+String formatDateTime(DateTime t) => DateFormat('d MMM, h:mm a').format(toPk(t));
+
+String formatDay(DateTime d) => DateFormat('EEE d MMM').format(d);
+
+String isoDay(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+
+/// `3m 05s` or `1h 4m`.
+String formatWait(Duration d) {
+  if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
+  return '${d.inMinutes}m ${(d.inSeconds % 60).toString().padLeft(2, '0')}s';
+}

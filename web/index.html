@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Order food from Talagang restaurants. Cash on delivery.">
+  <meta name="theme-color" content="#C62F1B">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FattaFat">
+  <meta property="og:title" content="FattaFat">
+  <meta property="og:description" content="Food delivery in Talagang">
+  <meta property="og:url" content="%SITE_URL%/">
+  <meta property="og:image" content="%SITE_URL%/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="%SITE_URL%/og.png">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="FattaFat">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>FattaFat</title>
+  <style>
+    html, body { margin: 0; background: #FFFFFF; }
+    #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 24px; background: #FFFFFF; z-index: 10;
+      font-family: Roboto, Arial, sans-serif; color: #1F1B1A; }
+    #splash .name { font-size: 22px; font-weight: 700; }
+    #splash .bar { width: 160px; height: 4px; border-radius: 2px; background: #F6F3F2; overflow: hidden; }
+    #splash .bar i { display: block; width: 40%; height: 100%; background: #C62F1B; border-radius: 2px;
+      animation: ff-load 1.2s ease-in-out infinite; }
+    @keyframes ff-load { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+    @media (prefers-reduced-motion: reduce) { #splash .bar i { animation: none; width: 100%; } }
+  </style>
+</head>
+<body>
+  <div id="splash" role="status" aria-label="Loading FattaFat">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="64" height="64" aria-hidden="true"> <rect width="512" height="512" rx="116" fill="#C62F1B"/> <g transform="translate(66 0) skewX(-12)"> <path fill="#FFFFFF" d="M196 116h214a10 10 0 0 1 10 10v48a10 10 0 0 1-10 10H264v50h112a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H264v88a10 10 0 0 1-10 10h-58a10 10 0 0 1-10-10V126a10 10 0 0 1 10-10z"/> <rect x="96" y="234" width="66" height="28" rx="14" fill="#FFB81C"/> <rect x="60" y="290" width="102" height="28" rx="14" fill="#FFB81C"/> <rect x="112" y="346" width="50" height="28" rx="14" fill="#FFB81C"/> </g></svg>
+    <div class="name">FattaFat</div>
+    <div class="bar"><i></i></div>
+  </div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

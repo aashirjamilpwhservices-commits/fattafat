@@ -1,0 +1,188 @@
+// Every design value lives here. Screens use these tokens, never raw numbers
+// or hex codes. See FATTAFAT_BUILD.md section 3.
+
+import 'package:material_ui/material_ui.dart';
+
+/// Brand and neutral colors.
+abstract final class AppColors {
+  static const primary = Color(0xFFC62F1B);
+  static const onPrimary = Color(0xFFFFFFFF);
+  static const primaryPressed = Color(0xFFA3200F);
+  static const primaryContainer = Color(0xFFFDE7E3);
+  static const onPrimaryContainer = Color(0xFF7A1A0D);
+  static const accent = Color(0xFFFFB81C);
+  static const onAccent = Color(0xFF2A1F00);
+  static const surface = Color(0xFFFFFFFF);
+  static const surfaceDim = Color(0xFFF6F3F2);
+  static const text = Color(0xFF1F1B1A);
+  static const textMuted = Color(0xFF5E5653);
+  static const outline = Color(0xFF857B78);
+  static const divider = Color(0xFFE7E1DF);
+
+  /// Used only for the soft shadow on sticky bars, menus, sheets and dialogs.
+  static const shadow = Color(0x1F1F1B1A);
+
+  /// Modal barrier behind dialogs and sheets.
+  static const scrim = Color(0x661F1B1A);
+
+  // Status pairs: background / text.
+  static const placedBg = Color(0xFFFFF1CF);
+  static const placedFg = Color(0xFF6B4A00);
+  static const confirmedBg = Color(0xFFE4EEF9);
+  static const confirmedFg = Color(0xFF1D4E89);
+  static const outBg = Color(0xFFFDE7E3);
+  static const outFg = Color(0xFF7A1A0D);
+  static const deliveredBg = Color(0xFFE3F4E8);
+  static const deliveredFg = Color(0xFF1B6B3A);
+  static const cancelledBg = Color(0xFFF6F3F2);
+  static const cancelledFg = Color(0xFF5E5653);
+}
+
+/// The spacing scale: 4, 8, 12, 16, 24, 32, 48. No other values.
+abstract final class Space {
+  static const double xs = 4;
+  static const double s = 8;
+  static const double m = 12;
+  static const double l = 16;
+  static const double xl = 24;
+  static const double xxl = 32;
+  static const double xxxl = 48;
+
+  // The page rhythm, named so every page uses the same values.
+  static const double titleToContent = l;
+  static const double betweenSections = xxl;
+  static const double sectionTitleToContent = m;
+  static const double cardPadding = l;
+  static const double iconToText = s;
+  static const double fieldToField = l;
+
+  /// Gap between cards: 12 on phones, 16 on larger screens.
+  static double betweenCards(double width) => width < Breakpoints.medium ? m : l;
+
+  /// Side margin: 16 on phones, 24 above.
+  static double pageMargin(double width) => width < Breakpoints.medium ? l : xl;
+}
+
+/// Corner radii.
+abstract final class Radii {
+  static const double input = 12;
+  static const double smallImage = 12;
+  static const double card = 16;
+  static const double dialog = 24;
+  static const double pill = 999;
+
+  static const inputAll = BorderRadius.all(Radius.circular(input));
+  static const cardAll = BorderRadius.all(Radius.circular(card));
+  static const dialogAll = BorderRadius.all(Radius.circular(dialog));
+  static const pillAll = BorderRadius.all(Radius.circular(pill));
+}
+
+/// Fixed sizes.
+abstract final class Sizes {
+  static const double touch = 48;
+  static const double mainButton = 52;
+  static const double icon = 24;
+  static const double iconInButton = 20;
+  static const double iconLarge = 48;
+  static const double menuItemImage = 96;
+  static const double logoInWordmark = 32;
+  static const double wordmarkText = 22;
+  static const double border = 1;
+  static const double focusRing = 2;
+  static const double chipHeight = 32;
+  static const double spinner = 20;
+  static const double spinnerStroke = 2;
+  static const double formMaxWidth = 560;
+  static const double readingMaxWidth = 680;
+  static const double customerMaxWidth = 1200;
+  static const double adminMaxWidth = 1400;
+  static const double cartPanelWidth = 360;
+  static const double adminListWidth = 420;
+  static const double railWidth = 80;
+  static const double sideNavWidth = 256;
+  static const double timelineDot = 24;
+  static const double timelineLine = 2;
+  static const double skeletonLine = 12;
+  static const double bannerImageAspect = 16 / 9;
+  static const double headerImageAspect = 21 / 9;
+}
+
+/// Layout widths. Design at 360 first.
+abstract final class Breakpoints {
+  static const double medium = 600;
+  static const double expanded = 840;
+  static const double large = 1200;
+}
+
+/// Motion: 150 to 250 ms with standard Material easing.
+abstract final class Motion {
+  static const fast = Duration(milliseconds: 150);
+  static const normal = Duration(milliseconds: 200);
+  static const slow = Duration(milliseconds: 250);
+  static const curve = Curves.easeInOutCubicEmphasized;
+  static const standard = Curves.easeInOut;
+
+  static Duration of(BuildContext context, Duration d) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
+}
+
+/// Soft shadow for sticky bars, menus, sheets and dialogs only.
+abstract final class Shadows {
+  static const soft = [
+    BoxShadow(color: AppColors.shadow, blurRadius: 16, offset: Offset(0, 4)),
+  ];
+  static const softUp = [
+    BoxShadow(color: AppColors.shadow, blurRadius: 16, offset: Offset(0, -4)),
+  ];
+  static const double elevation = 3;
+}
+
+/// The eight allowed text styles.
+abstract final class AppText {
+  static const fontFamily = 'GoogleSansFlex';
+  static const fallback = ['Roboto', 'Arial', 'sans-serif'];
+  static const _tabular = [FontFeature.tabularFigures()];
+
+  static const display = TextStyle(
+    fontFamily: fontFamily, fontFamilyFallback: fallback,
+    fontSize: 32, height: 40 / 32, fontWeight: FontWeight.w700, color: AppColors.text,
+    fontFeatures: _tabular,
+  );
+  static const headline = TextStyle(
+    fontFamily: fontFamily, fontFamilyFallback: fallback,
+    fontSize: 24, height: 32 / 24, fontWeight: FontWeight.w700, color: AppColors.text,
+  );
+  static const title = TextStyle(
+    fontFamily: fontFamily, fontFamilyFallback: fallback,
+    fontSize: 18, height: 24 / 18, fontWeight: FontWeight.w700, color: AppColors.text,
+  );
+  static const itemTitle = TextStyle(
+    fontFamily: fontFamily, fontFamilyFallback: fallback,
+    fontSize: 16, height: 24 / 16, fontWeight: FontWeight.w500, color: AppColors.text,
+  );
+  static const body = TextStyle(
+    fontFamily: fontFamily, fontFamilyFallback: fallback,
+    fontSize: 16, height: 24 / 16, fontWeight: FontWeight.w400, color: AppColors.text,
+  );
+  static const bodySmall = TextStyle(
+    fontFamily: fontFamily, fontFamilyFallback: fallback,
+    fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w400, color: AppColors.textMuted,
+  );
+  static const label = TextStyle(
+    fontFamily: fontFamily, fontFamilyFallback: fallback,
+    fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w500, color: AppColors.text,
+  );
+  static const caption = TextStyle(
+    fontFamily: fontFamily, fontFamilyFallback: fallback,
+    fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w500, color: AppColors.textMuted,
+  );
+
+  /// Wordmark only: "FattaFat" at 22 / 700.
+  static const wordmark = TextStyle(
+    fontFamily: fontFamily, fontFamilyFallback: fallback,
+    fontSize: Sizes.wordmarkText, height: 1.2, fontWeight: FontWeight.w700, color: AppColors.text,
+  );
+
+  /// Adds tabular figures for prices and tables.
+  static TextStyle tabular(TextStyle s) => s.copyWith(fontFeatures: _tabular);
+}

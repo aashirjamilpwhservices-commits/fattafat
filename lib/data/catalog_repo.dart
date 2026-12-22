@@ -1,0 +1,95 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/supa.dart';
+import 'models.dart';
+
+/// Customer-side reads. The only customer code that talks to Supabase
+/// besides [OrderRepo].
+class CatalogRepo {
+  const CatalogRepo();
+
+  Future<StoreStatus> storeStatus() async {
+    final row = await supa.from('store_status').select().single();
+    return StoreStatus.fromJson(row);
+  }
+
+  Future<List<RestaurantSummary>> restaurants() async {
+    final rows = await supa.from('restaurant_list').select().order('sort_order').order('name');
+    final list = rows.map(RestaurantSummary.fromJson).toList();
+    // Open ones first, then sort_order.
+    list.sort((a, b) {
+      if (a.openNow != b.openNow) return a.openNow ? -1 : 1;
+      return a.sortOrder.compareTo(b.sortOrder);
+    });
+    return list;
+  }
+
+  Future<RestaurantSummary?> restaurant(String id) async {
+    final row = await supa.from('restaurant_list').select().eq('id', id).maybeSingle();
+    return row == null ? null : RestaurantSummary.fromJson(row);
+  }
+
+  Future<List<Category>> categories(String restaurantId) async {
+    final rows = await supa
+        .from('categories')
+        .select()
+        .eq('restaurant_id', restaurantId)
+        .order('sort_order')
+        .order('name');
+    return rows.map(Category.fromJson).toList();
+  }
+
+  Future<List<MenuItem>> items(List<String> categoryIds) async {
+    if (categoryIds.isEmpty) return const [];
+    final rows = await supa
+        .from('menu_items')
+        .select()
+        .inFilter('category_id', categoryIds)
+        .order('sort_order')
+        .order('name');
+    return rows.map(MenuItem.fromJson).toList();
+  }
+
+  Future<List<MenuItem>> itemsById(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await supa.from('menu_items').select().inFilter('id', ids);
+    return rows.map(MenuItem.fromJson).toList();
+  }
+
+  /// Always filtered by is_active on the customer side.
+  Future<List<Area>> activeAreas() async {
+    final rows = await supa.from('areas').select().eq('is_active', true).order('sort_order').order('name');
+    return rows.map(Area.fromJson).toList();
+  }
+}
+
+class RestaurantMenu {
+  const RestaurantMenu({required this.restaurant, required this.categories, required this.items});
+  final RestaurantSummary restaurant;
+  final List<Category> categories;
+  final List<MenuItem> items;
+
+  List<MenuItem> itemsIn(String categoryId) => items.where((i) => i.categoryId == categoryId).toList();
+}
+
+final catalogRepoProvider = Provider((ref) => const CatalogRepo());
+
+final storeStatusProvider = FutureProvider<StoreStatus>((ref) => ref.watch(catalogRepoProvider).storeStatus());
+
+/// Contact number from settings, with the default until settings load.
+final contactNumberProvider = Provider<String>((ref) =>
+    ref.watch(storeStatusProvider).value?.contactNumber ?? StoreStatus.fallback.contactNumber);
+
+final restaurantsProvider =
+    FutureProvider<List<RestaurantSummary>>((ref) => ref.watch(catalogRepoProvider).restaurants());
+
+final activeAreasProvider = FutureProvider<List<Area>>((ref) => ref.watch(catalogRepoProvider).activeAreas());
+
+final restaurantMenuProvider = FutureProvider.family<RestaurantMenu?, String>((ref, id) async {
+  final repo = ref.watch(catalogRepoProvider);
+  final r = await repo.restaurant(id);
+  if (r == null) return null;
+  final cats = await repo.categories(id);
+  final items = await repo.items(cats.map((c) => c.id).toList());
+  return RestaurantMenu(restaurant: r, categories: cats, items: items);
+});

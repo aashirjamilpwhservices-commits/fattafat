@@ -1,0 +1,156 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/supa.dart';
+import 'models.dart';
+
+/// Error codes raised by place_order.
+const placeOrderCodes = {
+  'STORE_CLOSED', 'RESTAURANT_CLOSED', 'ITEM_UNAVAILABLE', 'PRICE_CHANGED', 'BELOW_MIN_ORDER',
+  'AREA_NOT_SERVED', 'BAD_PHONE', 'MISSING_DETAILS', 'TEXT_TOO_LONG', 'BAD_QUANTITY',
+  'EMPTY_CART', 'TOO_MANY_OPEN_ORDERS', 'NOT_SIGNED_IN',
+};
+
+class PlaceOrderException implements Exception {
+  const PlaceOrderException(this.code, {this.network = false});
+
+  /// One of [placeOrderCodes], or `UNKNOWN`.
+  final String code;
+
+  /// True when the request may not have reached the server.
+  final bool network;
+
+  @override
+  String toString() => 'PlaceOrderException($code)';
+}
+
+const _orderSelect = '*, order_items(*)';
+
+class OrderRepo {
+  const OrderRepo();
+
+  Future<void> _ensureSession({bool fresh = false}) async {
+    if (fresh || supa.auth.currentSession == null) {
+      await supa.auth.signInAnonymously();
+    }
+  }
+
+  Future<PlacedOrder> placeOrder({
+    required String clientRef,
+    required String restaurantId,
+    required String areaId,
+    required String name,
+    required String phone,
+    required String address,
+    String? landmark,
+    double? lat,
+    double? lng,
+    String? note,
+    required List<({String menuItemId, int quantity})> items,
+    required num expectedTotal,
+  }) async {
+    Future<PlacedOrder> call() async {
+      final res = await supa.rpc('place_order', params: {
+        'p_client_ref': clientRef,
+        'p_restaurant_id': restaurantId,
+        'p_area_id': areaId,
+        'p_name': name,
+        'p_phone': phone,
+        'p_address': address,
+        'p_landmark': landmark,
+        'p_lat': lat,
+        'p_lng': lng,
+        'p_note': note,
+        'p_items': [for (final i in items) {'menu_item_id': i.menuItemId, 'quantity': i.quantity}],
+        'p_expected_total': expectedTotal,
+      });
+      return PlacedOrder.fromJson(Map<String, dynamic>.from(res as Map));
+    }
+
+    try {
+      await _ensureSession();
+      try {
+        return await call();
+      } on PlaceOrderException {
+        rethrow;
+      } catch (e) {
+        final code = _code(e);
+        if (code == 'NOT_SIGNED_IN' || (e is PostgrestException && (e.code == 'PGRST301' || e.code == '401'))) {
+          // Sign in again and retry once.
+          await _ensureSession(fresh: true);
+          return await call();
+        }
+        rethrow;
+      }
+    } catch (e) {
+      final code = _code(e);
+      if (code != null) throw PlaceOrderException(code);
+      if (e is PostgrestException || e is AuthApiException) throw const PlaceOrderException('UNKNOWN');
+      throw const PlaceOrderException('UNKNOWN', network: true);
+    }
+  }
+
+  String? _code(Object e) {
+    final msg = switch (e) {
+      PostgrestException(:final message) => message,
+      _ => '$e',
+    };
+    for (final c in placeOrderCodes) {
+      if (msg.contains(c)) return c;
+    }
+    return null;
+  }
+
+  /// This browser's orders. Always filtered by the current user id,
+  /// because an admin session can read everyone's orders.
+  Future<List<Order>> myOrders() async {
+    final uid = supa.auth.currentUser?.id;
+    if (uid == null) return const [];
+    final rows = await supa
+        .from('orders')
+        .select(_orderSelect)
+        .eq('user_id', uid)
+        .order('created_at', ascending: false)
+        .limit(100);
+    return rows.map(Order.fromJson).toList();
+  }
+
+  Future<Order?> order(String id) async {
+    final uid = supa.auth.currentUser?.id;
+    if (uid == null) return null;
+    final row = await supa.from('orders').select(_orderSelect).eq('id', id).eq('user_id', uid).maybeSingle();
+    return row == null ? null : Order.fromJson(row);
+  }
+
+  Future<TrackedOrder?> track(String token) async {
+    final res = await supa.rpc('track_order', params: {'p_token': token});
+    if (res == null) return null;
+    return TrackedOrder.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  /// Calls [onChange] whenever this order's row changes.
+  RealtimeChannel watchOrder(String id, void Function() onChange) {
+    return supa
+        .channel('order-$id')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'orders',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: id),
+          callback: (_) => onChange(),
+        )
+        .subscribe();
+  }
+}
+
+final orderRepoProvider = Provider((ref) => const OrderRepo());
+
+final myOrdersProvider = FutureProvider<List<Order>>((ref) => ref.watch(orderRepoProvider).myOrders());
+
+final ownOrderProvider =
+    FutureProvider.family<Order?, String>((ref, id) => ref.watch(orderRepoProvider).order(id));
+
+final trackedOrderProvider =
+    FutureProvider.family<TrackedOrder?, String>((ref, token) => ref.watch(orderRepoProvider).track(token));

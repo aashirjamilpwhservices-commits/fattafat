@@ -1,0 +1,142 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/tokens.dart';
+
+enum AppButtonKind { filled, tonal, outlined, text }
+
+/// One button for the whole app. While [loading] it shows a spinner,
+/// keeps its width and ignores taps.
+class AppButton extends StatelessWidget {
+  const AppButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.kind = AppButtonKind.filled,
+    this.loading = false,
+    this.expand = false,
+    this.large = false,
+    this.semanticLabel,
+  });
+
+  const AppButton.tonal({
+    super.key, required this.label, required this.onPressed, this.icon,
+    this.loading = false, this.expand = false, this.large = false, this.semanticLabel,
+  }) : kind = AppButtonKind.tonal;
+
+  const AppButton.outlined({
+    super.key, required this.label, required this.onPressed, this.icon,
+    this.loading = false, this.expand = false, this.large = false, this.semanticLabel,
+  }) : kind = AppButtonKind.outlined;
+
+  const AppButton.text({
+    super.key, required this.label, required this.onPressed, this.icon,
+    this.loading = false, this.expand = false, this.large = false, this.semanticLabel,
+  }) : kind = AppButtonKind.text;
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final AppButtonKind kind;
+  final bool loading;
+  final bool expand;
+
+  /// Main buttons are 52 high.
+  final bool large;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = switch (kind) {
+      AppButtonKind.filled => AppColors.onPrimary,
+      AppButtonKind.tonal => AppColors.onPrimaryContainer,
+      _ => AppColors.primary,
+    };
+    final content = Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(
+          opacity: loading ? 0 : 1,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: Sizes.iconInButton),
+                const SizedBox(width: Space.s),
+              ],
+              Flexible(child: Text(label, overflow: TextOverflow.ellipsis, maxLines: 1)),
+            ],
+          ),
+        ),
+        if (loading)
+          SizedBox.square(
+            dimension: Sizes.spinner,
+            child: CircularProgressIndicator(strokeWidth: Sizes.spinnerStroke, color: fg),
+          ),
+      ],
+    );
+
+    final height = large ? Sizes.mainButton : Sizes.touch;
+    final style = ButtonStyle(
+      minimumSize: WidgetStateProperty.all(Size(expand ? double.infinity : Sizes.touch, height)),
+    );
+    final tap = loading ? () {} : onPressed;
+
+    final Widget button = switch (kind) {
+      AppButtonKind.filled => FilledButton(onPressed: tap, style: style, child: content),
+      AppButtonKind.tonal => FilledButton(
+          onPressed: tap,
+          style: style.copyWith(
+            backgroundColor: WidgetStateProperty.resolveWith((s) {
+              if (s.contains(WidgetState.disabled)) return AppColors.surfaceDim;
+              if (s.contains(WidgetState.pressed) || s.contains(WidgetState.hovered)) {
+                return AppColors.divider;
+              }
+              return AppColors.primaryContainer;
+            }),
+            foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled)
+                ? AppColors.textMuted
+                : AppColors.onPrimaryContainer),
+          ),
+          child: content,
+        ),
+      AppButtonKind.outlined => OutlinedButton(onPressed: tap, style: style, child: content),
+      AppButtonKind.text => TextButton(onPressed: tap, style: style, child: content),
+    };
+
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: semanticLabel != null,
+      child: button,
+    );
+  }
+}
+
+/// Icon button with a required semantic label and 48 × 48 target.
+class AppIconButton extends StatelessWidget {
+  const AppIconButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.color,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final Color? color;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        icon: Icon(icon, color: color),
+        tooltip: label,
+        onPressed: onPressed,
+        style: filled
+            ? IconButton.styleFrom(backgroundColor: AppColors.primaryContainer)
+            : null,
+      );
+}

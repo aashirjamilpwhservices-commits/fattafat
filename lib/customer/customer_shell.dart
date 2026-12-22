@@ -1,0 +1,141 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/icons.dart';
+import '../core/links.dart';
+import '../core/strings.dart';
+import '../core/tokens.dart';
+import '../data/cart.dart';
+import '../data/catalog_repo.dart';
+import '../widgets/app_button.dart';
+import '../widgets/logo.dart';
+
+/// App bar with wordmark, Call and WhatsApp; bottom navigation on phones,
+/// top bar links on wider screens.
+class CustomerShell extends ConsumerWidget {
+  const CustomerShell({super.key, required this.location, required this.child});
+  final String location;
+  final Widget child;
+
+  int get _index {
+    if (location == '/cart' || location == '/checkout') return 1;
+    if (location == '/orders' || location.startsWith('/order/')) return 2;
+    return 0;
+  }
+
+  static const _paths = ['/', '/cart', '/orders'];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phone = ref.watch(contactNumberProvider);
+    final count = ref.watch(cartProvider.select((c) => c.count));
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
+    final idx = location.startsWith('/track/') ? -1 : _index;
+
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: Sizes.touch + Space.l,
+        titleSpacing: Space.pageMargin(MediaQuery.sizeOf(context).width),
+        title: Semantics(
+          link: true,
+          label: S.navHome,
+          child: InkWell(
+            borderRadius: Radii.inputAll,
+            onTap: () => context.go('/'),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: Space.s),
+              child: Wordmark(),
+            ),
+          ),
+        ),
+        actions: [
+          if (wide) ...[
+            _TopLink(label: S.navHome, icon: AppIcons.home, selected: idx == 0, onTap: () => context.go('/')),
+            _TopLink(
+              label: S.navCart,
+              icon: AppIcons.cart,
+              selected: idx == 1,
+              badge: count,
+              onTap: () => context.go('/cart'),
+            ),
+            _TopLink(label: S.navOrders, icon: AppIcons.orders, selected: idx == 2, onTap: () => context.go('/orders')),
+            const SizedBox(width: Space.s),
+          ],
+          AppIconButton(icon: AppIcons.call, label: S.callUs, onPressed: () => callNumber(phone)),
+          AppIconButton(icon: AppIcons.whatsapp, label: S.whatsappUs, onPressed: () => whatsappNumber(phone)),
+          SizedBox(width: Space.pageMargin(MediaQuery.sizeOf(context).width) - Space.s),
+        ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(Sizes.border),
+          child: Divider(),
+        ),
+      ),
+      body: child,
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: idx < 0 ? 0 : idx,
+              indicatorColor: idx < 0 ? AppColors.surface : null,
+              height: Sizes.touch + Space.xl,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              onDestinationSelected: (i) => context.go(_paths[i]),
+              destinations: [
+                const NavigationDestination(icon: Icon(AppIcons.home), label: S.navHome),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: count > 0,
+                    label: Text('$count'),
+                    backgroundColor: AppColors.primary,
+                    textColor: AppColors.onPrimary,
+                    child: const Icon(AppIcons.cart),
+                  ),
+                  label: S.navCart,
+                  tooltip: S.cartWithCount(count),
+                ),
+                const NavigationDestination(icon: Icon(AppIcons.orders), label: S.navOrders),
+              ],
+            ),
+    );
+  }
+}
+
+class _TopLink extends StatelessWidget {
+  const _TopLink({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+        child: Semantics(
+          selected: selected,
+          label: label == S.navCart ? S.cartWithCount(badge) : null,
+          child: TextButton.icon(
+            onPressed: onTap,
+            style: TextButton.styleFrom(
+              backgroundColor: selected ? AppColors.primaryContainer : null,
+              foregroundColor: selected ? AppColors.onPrimaryContainer : AppColors.text,
+            ),
+            icon: Badge(
+              isLabelVisible: badge > 0,
+              label: Text('$badge'),
+              backgroundColor: AppColors.primary,
+              textColor: AppColors.onPrimary,
+              child: Icon(icon, size: Sizes.iconInButton),
+            ),
+            label: Text(label),
+          ),
+        ),
+      );
+}
