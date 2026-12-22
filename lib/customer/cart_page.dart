@@ -1,10 +1,76 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/icons.dart';
+import '../core/strings.dart';
+import '../core/tokens.dart';
+import '../data/cart.dart';
+import '../data/catalog_repo.dart';
+import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
+import '../widgets/states.dart';
+import 'cart_view.dart';
 
-class CartPage extends StatelessWidget {
+/// Reloads prices and availability for the saved cart.
+Future<void> refreshCart(WidgetRef ref) async {
+  final cart = ref.read(cartProvider);
+  if (cart.isEmpty) return;
+  ref.invalidate(storeStatusProvider);
+  ref.invalidate(restaurantsProvider);
+  ref.invalidate(activeAreasProvider);
+  final fresh = await ref.read(catalogRepoProvider).itemsById(cart.lines.map((l) => l.menuItemId).toList());
+  ref.read(cartProvider.notifier).applyFresh(fresh);
+}
+
+class CartPage extends ConsumerStatefulWidget {
   const CartPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const PageScaffold(title: 'Cart');
+  ConsumerState<CartPage> createState() => _CartPageState();
+}
+
+class _CartPageState extends ConsumerState<CartPage> {
+  late Future<void> _refresh = refreshCart(ref);
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = ref.watch(cartProvider);
+    if (cart.isEmpty) {
+      return PageScaffold(
+        title: S.cartTitle,
+        children: [
+          EmptyState(
+            icon: AppIcons.cart,
+            message: S.cartEmpty,
+            actionLabel: S.cartEmptyAction,
+            actionIcon: AppIcons.restaurant,
+            onAction: () => context.go('/'),
+          ),
+        ],
+      );
+    }
+    return FutureBuilder(
+      future: _refresh,
+      builder: (context, snap) => PageScaffold(
+        title: S.cartTitle,
+        maxWidth: Sizes.readingMaxWidth + Space.xxxl,
+        onRefresh: () => _refresh = refreshCart(ref),
+        children: [
+          if (snap.hasError) ...[
+            InfoBanner.error(
+              text: S.loadError,
+              icon: AppIcons.wifiOff,
+              action: AppButton.tonal(
+                label: S.tryAgain,
+                onPressed: () => setState(() => _refresh = refreshCart(ref)),
+              ),
+            ),
+            const SizedBox(height: Space.l),
+          ],
+          const AppCard(child: CartContents()),
+        ],
+      ),
+    );
+  }
 }

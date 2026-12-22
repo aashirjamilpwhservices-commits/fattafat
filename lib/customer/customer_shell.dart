@@ -9,6 +9,7 @@ import '../core/tokens.dart';
 import '../data/cart.dart';
 import '../data/catalog_repo.dart';
 import '../widgets/app_button.dart';
+import '../widgets/layout.dart';
 import '../widgets/logo.dart';
 
 /// App bar with wordmark, Call and WhatsApp; bottom navigation on phones,
@@ -34,41 +35,63 @@ class CustomerShell extends ConsumerWidget {
     final idx = location.startsWith('/track/') ? -1 : _index;
 
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: Sizes.touch + Space.l,
-        titleSpacing: Space.pageMargin(MediaQuery.sizeOf(context).width),
-        title: Semantics(
-          link: true,
-          label: S.navHome,
-          child: InkWell(
-            borderRadius: Radii.inputAll,
-            onTap: () => context.go('/'),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: Space.s),
-              child: Wordmark(),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(Sizes.touch + Space.l + Sizes.border),
+        child: Material(
+          color: AppColors.surface,
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                LayoutBuilder(builder: (context, c) {
+                  final insets = pageInsets(c.maxWidth, Sizes.customerMaxWidth, top: 0, bottom: 0);
+                  return SizedBox(
+                    height: Sizes.touch + Space.l,
+                    child: Padding(
+                      padding: EdgeInsets.only(left: insets.left, right: insets.right - Space.s),
+                      child: Row(
+                        children: [
+                          Semantics(
+                            link: true,
+                            label: S.navHome,
+                            child: InkWell(
+                              borderRadius: Radii.inputAll,
+                              onTap: () => context.go('/'),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(vertical: Space.s),
+                                child: Wordmark(),
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          if (wide) ...[
+                            _TopLink(label: S.navHome, icon: AppIcons.home, selected: idx == 0, onTap: () => context.go('/')),
+                            _TopLink(
+                              label: S.navCart,
+                              icon: AppIcons.cart,
+                              selected: idx == 1,
+                              badge: count,
+                              onTap: () => context.go('/cart'),
+                            ),
+                            _TopLink(
+                              label: S.navOrders,
+                              icon: AppIcons.orders,
+                              selected: idx == 2,
+                              onTap: () => context.go('/orders'),
+                            ),
+                            const SizedBox(width: Space.s),
+                          ],
+                          AppIconButton(icon: AppIcons.call, label: S.callUs, onPressed: () => callNumber(phone)),
+                          AppIconButton(icon: AppIcons.whatsapp, label: S.whatsappUs, onPressed: () => whatsappNumber(phone)),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                const Divider(),
+              ],
             ),
           ),
-        ),
-        actions: [
-          if (wide) ...[
-            _TopLink(label: S.navHome, icon: AppIcons.home, selected: idx == 0, onTap: () => context.go('/')),
-            _TopLink(
-              label: S.navCart,
-              icon: AppIcons.cart,
-              selected: idx == 1,
-              badge: count,
-              onTap: () => context.go('/cart'),
-            ),
-            _TopLink(label: S.navOrders, icon: AppIcons.orders, selected: idx == 2, onTap: () => context.go('/orders')),
-            const SizedBox(width: Space.s),
-          ],
-          AppIconButton(icon: AppIcons.call, label: S.callUs, onPressed: () => callNumber(phone)),
-          AppIconButton(icon: AppIcons.whatsapp, label: S.whatsappUs, onPressed: () => whatsappNumber(phone)),
-          SizedBox(width: Space.pageMargin(MediaQuery.sizeOf(context).width) - Space.s),
-        ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(Sizes.border),
-          child: Divider(),
         ),
       ),
       body: child,

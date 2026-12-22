@@ -46,10 +46,12 @@ abstract final class S {
   static const cashOnDelivery = 'Cash on delivery';
   static const cashOnDeliveryHelp = 'Pay the rider in cash when your food arrives.';
   static String feeFrom(String fee) => 'From $fee, depends on your area';
+  static String fromPrice(String p) => 'From $p';
   static const chooseAreaForFee = 'Choose your area at checkout';
 
   // Home
   static String openUntil(String closes) => 'Open now, order until $closes';
+  static const openNow = 'Open now';
   static String todaysHours(String opens, String closes) => 'Today: $opens to $closes';
   static String aboutMinutes(int m) => 'About $m min';
   static const restaurants = 'Restaurants';
@@ -327,6 +329,8 @@ abstract final class S {
   static const moveUp = 'Move up';
   static const moveDown = 'Move down';
   static const section = 'Section';
+  static String itemsCount(int n) => n == 1 ? '1 item' : '$n items';
+  static String itemsSaved(int n) => n == 1 ? '1 item saved' : '$n items saved';
 
   // Admin: areas
   static const areasTitle = 'Areas & fees';

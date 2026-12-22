@@ -14,7 +14,7 @@ class CatalogRepo {
   }
 
   Future<List<RestaurantSummary>> restaurants() async {
-    final rows = await supa.from('restaurant_list').select().order('sort_order').order('name');
+    final rows = await supa.from('restaurant_list').select().order('sort_order', ascending: true).order('name', ascending: true);
     final list = rows.map(RestaurantSummary.fromJson).toList();
     // Open ones first, then sort_order.
     list.sort((a, b) {
@@ -34,8 +34,8 @@ class CatalogRepo {
         .from('categories')
         .select()
         .eq('restaurant_id', restaurantId)
-        .order('sort_order')
-        .order('name');
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
     return rows.map(Category.fromJson).toList();
   }
 
@@ -45,8 +45,8 @@ class CatalogRepo {
         .from('menu_items')
         .select()
         .inFilter('category_id', categoryIds)
-        .order('sort_order')
-        .order('name');
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
     return rows.map(MenuItem.fromJson).toList();
   }
 
@@ -58,7 +58,7 @@ class CatalogRepo {
 
   /// Always filtered by is_active on the customer side.
   Future<List<Area>> activeAreas() async {
-    final rows = await supa.from('areas').select().eq('is_active', true).order('sort_order').order('name');
+    final rows = await supa.from('areas').select().eq('is_active', true).order('sort_order', ascending: true).order('name', ascending: true);
     return rows.map(Area.fromJson).toList();
   }
 }

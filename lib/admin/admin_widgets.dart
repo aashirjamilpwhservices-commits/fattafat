@@ -1,0 +1,226 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/formatters.dart';
+import '../core/icons.dart';
+import '../core/strings.dart';
+import '../core/tokens.dart';
+import '../data/admin_repo.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_text_field.dart';
+import '../widgets/feedback.dart';
+import '../widgets/food_image.dart';
+import '../widgets/layout.dart';
+import '../widgets/states.dart';
+import 'image_tools.dart';
+
+/// Admin page body: same rhythm as the customer side, max 1400 wide.
+class AdminPage extends StatelessWidget {
+  const AdminPage({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+    this.children = const [],
+    this.slivers,
+    this.onRefresh,
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+  final List<Widget> children;
+  final List<Widget>? slivers;
+  final Future<void> Function()? onRefresh;
+
+  @override
+  Widget build(BuildContext context) => PageScaffold(
+        title: title,
+        subtitle: subtitle,
+        actions: actions,
+        maxWidth: Sizes.adminMaxWidth,
+        slivers: slivers,
+        onRefresh: onRefresh,
+        children: children,
+      );
+}
+
+/// Skeleton list for admin pages.
+class AdminListSkeleton extends StatelessWidget {
+  const AdminListSkeleton({super.key, this.rows = 4});
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) => Spaced(
+        gap: Space.m,
+        children: [
+          for (var i = 0; i < rows; i++)
+            const AppCard(
+              child: Row(children: [
+                Skeleton.box(width: Sizes.touch, height: Sizes.touch),
+                SizedBox(width: Space.l),
+                Expanded(child: SkeletonLines(lines: 2)),
+              ]),
+            ),
+        ],
+      );
+}
+
+/// Time field that opens the time picker. Value is `HH:mm`.
+class TimeField extends StatelessWidget {
+  const TimeField({super.key, required this.label, required this.value, required this.onChanged});
+  final String label;
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Future<void> pick() async {
+      final p = parseTime(value);
+      final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: p.h, minute: p.m));
+      if (t != null) {
+        onChanged('${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FieldLabel(label: label),
+        const SizedBox(height: Space.s),
+        Semantics(
+          button: true,
+          label: '$label, ${formatTimeOfDay(value)}',
+          onTap: pick,
+          excludeSemantics: true,
+          child: InkWell(
+            borderRadius: Radii.inputAll,
+            onTap: pick,
+            child: InputDecorator(
+              decoration: const InputDecoration(suffixIcon: Icon(AppIcons.schedule)),
+              child: Text(formatTimeOfDay(value), style: AppText.body),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Numbers only.
+final digitsOnly = [FilteringTextInputFormatter.digitsOnly];
+final decimalOnly = [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))];
+
+/// Photo picker with preview, upload progress and remove.
+/// Calls [onChanged] with the new public URL (or null when removed).
+/// The old file is deleted by the caller after the record is saved.
+class PhotoField extends ConsumerStatefulWidget {
+  const PhotoField({super.key, required this.url, required this.onChanged, required this.label});
+  final String? url;
+  final ValueChanged<String?> onChanged;
+  final String label;
+
+  @override
+  ConsumerState<PhotoField> createState() => _PhotoFieldState();
+}
+
+class _PhotoFieldState extends ConsumerState<PhotoField> {
+  double? _progress;
+
+  Future<void> _pick() async {
+    final file = await pickImageFile();
+    if (file == null || !mounted) return;
+    setState(() => _progress = 0);
+    try {
+      final prepared = await prepareImage(file);
+      final url = await ref.read(adminRepoProvider).uploadImage(
+            prepared.bytes,
+            prepared.contentType,
+            prepared.ext,
+            onProgress: (p) => mounted ? setState(() => _progress = p) : null,
+          );
+      widget.onChanged(url);
+    } on StateError catch (e) {
+      if (mounted) AppSnackbar.show(context, e.message == 'too big' ? S.photoTooBig : S.photoFailed);
+    } catch (_) {
+      if (mounted) AppSnackbar.show(context, S.photoFailed);
+    } finally {
+      if (mounted) setState(() => _progress = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = _progress != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FieldLabel(label: S.photo, optional: true),
+        const SizedBox(height: Space.s),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            FoodImage.square(url: widget.url, semanticLabel: widget.label),
+            const SizedBox(width: Space.l),
+            Expanded(
+              child: busy
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(S.uploading(((_progress ?? 0) * 100).round()), style: AppText.bodySmall),
+                        const SizedBox(height: Space.s),
+                        LinearProgressIndicator(value: _progress == 0 ? null : _progress),
+                      ],
+                    )
+                  : Wrap(
+                      spacing: Space.s,
+                      runSpacing: Space.s,
+                      children: [
+                        AppButton.outlined(
+                          label: widget.url == null ? S.choosePhoto : S.changePhoto,
+                          icon: AppIcons.upload,
+                          onPressed: _pick,
+                        ),
+                        if (widget.url != null)
+                          AppButton.text(label: S.removePhoto, onPressed: () => widget.onChanged(null)),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Wraps an admin write: shows a snackbar on success or a short error.
+Future<bool> runSave(BuildContext context, Future<void> Function() action, {String done = S.saved}) async {
+  try {
+    await action();
+    if (context.mounted) AppSnackbar.show(context, done);
+    return true;
+  } catch (e) {
+    if (context.mounted) AppSnackbar.show(context, S.somethingWrong);
+    return false;
+  }
+}
+
+/// Order row up/down buttons.
+class ReorderButtons extends StatelessWidget {
+  const ReorderButtons({super.key, required this.onUp, required this.onDown});
+  final VoidCallback? onUp;
+  final VoidCallback? onDown;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIconButton(icon: AppIcons.arrowUp, label: S.moveUp, onPressed: onUp),
+          AppIconButton(icon: AppIcons.arrowDown, label: S.moveDown, onPressed: onDown),
+        ],
+      );
+}

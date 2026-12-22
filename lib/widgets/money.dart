@@ -25,6 +25,7 @@ class BillSummary extends StatelessWidget {
     required this.subtotal,
     required this.deliveryFee,
     this.deliveryFeeText,
+    this.minDeliveryFee,
     this.showCash = false,
   });
 
@@ -33,6 +34,9 @@ class BillSummary extends StatelessWidget {
   /// Null when the fee isn't known yet; then [deliveryFeeText] is shown.
   final num? deliveryFee;
   final String? deliveryFeeText;
+
+  /// When the fee isn't known, the total shows "From" with this fee added.
+  final num? minDeliveryFee;
   final bool showCash;
 
   @override
@@ -58,7 +62,13 @@ class BillSummary extends StatelessWidget {
             ],
           ),
         const Divider(),
-        KeyValueRow(label: S.total, value: formatPrice(total), strong: true),
+        KeyValueRow(
+          label: S.total,
+          value: deliveryFee == null && minDeliveryFee != null
+              ? S.fromPrice(formatPrice(subtotal + minDeliveryFee!))
+              : formatPrice(total),
+          strong: true,
+        ),
         if (showCash)
           const IconText(icon: AppIcons.cash, text: S.cashOnDelivery),
       ],
