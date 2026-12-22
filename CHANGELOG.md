@@ -14,7 +14,7 @@ A bigger, livelier FattaFat with delivery by map and simple email accounts.
 
 **For the owner**
 
-- The database is already updated for this version. The old site can't place orders any more, so upload this zip straight away.
+- The database already has everything this version needs. The old way of placing orders is removed separately (`20261223000009_v1_1_retire_old_order.sql`), right after this zip is live.
 - Customers get their 6-digit code by email only after you add your own SMTP sender in Supabase (Authentication → Emails → SMTP Settings), then set the code template from `supabase/templates/code_email.html`. Until then, Guest orders and orders with an email work normally, but signing in on another phone doesn't.
 - Check which shop type each restaurant got in Admin → Restaurants.
 
