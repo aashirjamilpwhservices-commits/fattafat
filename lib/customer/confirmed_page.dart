@@ -7,11 +7,13 @@ import '../core/icons.dart';
 import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
+import '../data/account_repo.dart';
 import '../data/catalog_repo.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
+import 'account_page.dart';
 
 class ConfirmedPage extends ConsumerWidget {
   const ConfirmedPage({super.key, required this.orderId});
@@ -65,6 +67,10 @@ class ConfirmedPage extends ConsumerWidget {
                     expand: true,
                     onPressed: () => whatsappShare(S.whatsappSaveText(o.orderNumber, link)),
                   ),
+                  if (!ref.watch(accountProvider.select((a) => a.signedIn))) ...[
+                    const SizedBox(height: Space.betweenSections),
+                    const AddEmailCard(),
+                  ],
                   const SizedBox(height: Space.betweenSections),
                   const SectionHeader(title: S.needHelp),
                   Wrap(

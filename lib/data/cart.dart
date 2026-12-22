@@ -238,10 +238,10 @@ class SavedDetails {
   final String address;
   final String landmark;
 
-  static const _key = 'ff_details';
+  static const key = 'ff_details';
 
   static SavedDetails load() {
-    final raw = prefs.getString(_key);
+    final raw = prefs.getString(key);
     if (raw == null) return const SavedDetails();
     try {
       final j = jsonDecode(raw) as Map<String, dynamic>;
@@ -258,7 +258,7 @@ class SavedDetails {
   }
 
   Future<void> save() => prefs.setString(
-    _key,
+    key,
     jsonEncode({'name': name, 'phone': phone, 'areaId': areaId, 'address': address, 'landmark': landmark}),
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../core/icons.dart';
 import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
+import '../data/account_repo.dart';
 import '../data/cart.dart';
 import '../data/catalog_repo.dart';
 import '../data/location_repo.dart';
@@ -23,11 +26,12 @@ import 'cart_page.dart';
 import 'location_bar.dart';
 import 'location_text.dart';
 import 'order_alerts.dart';
+import 'sign_in_dialog.dart';
 
 /// Field limits match place_order.
 const _maxName = 80, _maxAddress = 300, _maxLandmark = 150, _maxNote = 300;
 
-enum _F { name, phone, location, address, landmark, note }
+enum _F { name, phone, location, address, landmark, note, email }
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({super.key});
@@ -44,7 +48,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     _F.address: TextEditingController(text: _saved.address),
     _F.landmark: TextEditingController(text: _saved.landmark),
     _F.note: TextEditingController(),
+    _F.email: TextEditingController(text: ref.read(accountProvider).email ?? ''),
   };
+  late bool _withEmail = ref.read(accountProvider).withEmail;
   final _focus = {for (final f in _F.values) f: FocusNode()};
   final _touched = <_F>{};
   final _errors = <_F, String?>{};
@@ -98,6 +104,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       _F.address => v.isEmpty ? S.enterAddress : (v.length > _maxAddress ? S.tooLong(_maxAddress) : null),
       _F.landmark => v.length > _maxLandmark ? S.tooLong(_maxLandmark) : null,
       _F.note => v.length > _maxNote ? S.tooLong(_maxNote) : null,
+      _F.email => !_withEmail || ref.read(accountProvider).signedIn || isValidEmail(v) ? null : S.enterValidEmail,
     };
   }
 
@@ -199,6 +206,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             items: [for (final l in cart.lines) (menuItemId: l.menuItemId, quantity: l.quantity)],
             expectedTotal: cart.subtotal + (quote.fee ?? 0),
           );
+      // The order stands whatever happens to the email: save it in the
+      // background, and Order confirmed offers "Add your email" if it fails.
+      final account = ref.read(accountProvider);
+      final email = account.signedIn ? account.email : (_withEmail ? _c[_F.email]!.text.trim() : null);
+      await ref.read(accountProvider.notifier).rememberChoice(withEmail: _withEmail, email: email);
+      unawaited(ref.read(accountProvider.notifier).afterOrder(email: email));
       ref.read(orderAlertsProvider.notifier).track(placed.id, placed.orderNumber);
       ref.read(cartProvider.notifier).clear();
       ref.invalidate(myOrdersProvider);
@@ -296,6 +309,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final quote = quoteAsync.value;
     final status = ref.watch(storeStatusProvider).value ?? StoreStatus.fallback;
     final fee = quote != null && quote.ok ? quote.fee : null;
+    final account = ref.watch(accountProvider);
 
     if (cart.isEmpty) {
       return PageScaffold(
@@ -454,6 +468,20 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 maxLength: _maxNote,
               ),
               const SizedBox(height: Space.betweenSections),
+              _HowToOrder(
+                account: account,
+                withEmail: _withEmail,
+                email: _c[_F.email]!,
+                focusNode: _focus[_F.email]!,
+                error: _err(_F.email),
+                onChanged: (v) => setState(() {
+                  _withEmail = v;
+                  _errors[_F.email] = null;
+                  _touched.remove(_F.email);
+                }),
+                onSignIn: () => showSignInDialog(context, email: _c[_F.email]!.text.trim()),
+              ),
+              const SizedBox(height: Space.betweenSections),
               const SectionHeader(title: S.payment),
               AppCard(
                 child: Spaced(
@@ -493,6 +521,83 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               ],
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// "How do you want to order?": Guest (chosen first) or With email. Hidden
+/// behind "Ordering as …" when signed in.
+class _HowToOrder extends StatelessWidget {
+  const _HowToOrder({
+    required this.account,
+    required this.withEmail,
+    required this.email,
+    required this.focusNode,
+    required this.error,
+    required this.onChanged,
+    required this.onSignIn,
+  });
+  final Account account;
+  final bool withEmail;
+  final TextEditingController email;
+  final FocusNode focusNode;
+  final String? error;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    if (account.signedIn) {
+      return InfoBanner.success(text: S.orderingAs(account.email!), icon: AppIcons.account);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(title: S.howToOrder),
+        Wrap(
+          spacing: Space.s,
+          runSpacing: Space.s,
+          children: [
+            // As in the design: a tick in place of the icon when chosen.
+            ChoiceChip(
+              avatar: Icon(withEmail ? AppIcons.person : AppIcons.check, size: Sizes.iconSmall),
+              label: const Text(S.orderAsGuest),
+              selected: !withEmail,
+              showCheckmark: false,
+              onSelected: (_) => onChanged(false),
+            ),
+            ChoiceChip(
+              avatar: Icon(withEmail ? AppIcons.check : AppIcons.mail, size: Sizes.iconSmall),
+              label: const Text(S.orderWithEmail),
+              selected: withEmail,
+              showCheckmark: false,
+              onSelected: (_) => onChanged(true),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.m),
+        if (withEmail) ...[
+          const InfoBanner.success(text: S.emailLine, icon: AppIcons.devices),
+          const SizedBox(height: Space.fieldToField),
+          AppTextField(
+            label: S.email,
+            controller: email,
+            focusNode: focusNode,
+            error: error,
+            hint: S.emailHint,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            textInputAction: TextInputAction.done,
+            maxLength: 254,
+          ),
+        ] else
+          const InfoBanner(text: S.guestLine, icon: AppIcons.info),
+        const SizedBox(height: Space.s),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AppButton.text(label: S.alreadyOrderedSignIn, onPressed: onSignIn),
         ),
       ],
     );

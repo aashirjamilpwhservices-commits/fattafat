@@ -71,6 +71,8 @@ abstract final class AppIcons {
   static const IconData account = Symbols.account_circle_rounded;
   static const IconData person = Symbols.person_rounded;
   static const IconData mail = Symbols.mail_rounded;
+  static const IconData devices = Symbols.devices_rounded;
+  static const IconData admin = Symbols.admin_panel_settings_rounded;
   static const IconData rider = Symbols.two_wheeler_rounded;
   static const IconData radius = Symbols.radar_rounded;
   static const IconData category = Symbols.category_rounded;

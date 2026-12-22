@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/supa.dart';
-import 'models.dart';
+import 'account_repo.dart';
 import 'live.dart';
+import 'models.dart';
 
 /// Error codes raised by place_order.
 const placeOrderCodes = {
@@ -126,15 +127,24 @@ class OrderRepo {
     return null;
   }
 
-  /// This browser's orders. Always filtered by the current user id,
-  /// because an admin session can read everyone's orders.
-  Future<List<Order>> myOrders() async {
+  /// Filter for the customer's own orders: placed on this browser, or with
+  /// the email they signed in with. Always applied, because an admin session
+  /// can read everyone's orders.
+  static String? _mine() {
     final uid = supa.auth.currentUser?.id;
-    if (uid == null) return const [];
+    if (uid == null) return null;
+    final email = AccountNotifier.signedInEmail();
+    return email == null ? 'user_id.eq.$uid' : 'user_id.eq.$uid,account_email.eq."$email"';
+  }
+
+  /// The customer's orders, newest first.
+  Future<List<Order>> myOrders() async {
+    final mine = _mine();
+    if (mine == null) return const [];
     final rows = await supa
         .from('orders')
         .select(_orderSelect)
-        .eq('user_id', uid)
+        .or(mine)
         .order('created_at', ascending: false)
         .limit(100);
     return rows.map(Order.fromJson).toList();
@@ -142,13 +152,13 @@ class OrderRepo {
 
   /// Number and status of this browser's orders from the last two days, for alerts.
   Future<List<({String id, String number, String status})>> myRecentStatuses() async {
-    final uid = supa.auth.currentUser?.id;
-    if (uid == null) return const [];
+    final mine = _mine();
+    if (mine == null) return const [];
     final since = DateTime.now().toUtc().subtract(const Duration(days: 2)).toIso8601String();
     final rows = await supa
         .from('orders')
         .select('id, order_number, status')
-        .eq('user_id', uid)
+        .or(mine)
         .gte('created_at', since)
         .limit(20);
     return [
@@ -185,9 +195,9 @@ class OrderRepo {
   String? get userId => supa.auth.currentUser?.id;
 
   Future<Order?> order(String id) async {
-    final uid = supa.auth.currentUser?.id;
-    if (uid == null) return null;
-    final row = await supa.from('orders').select(_orderSelect).eq('id', id).eq('user_id', uid).maybeSingle();
+    final mine = _mine();
+    if (mine == null) return null;
+    final row = await supa.from('orders').select(_orderSelect).eq('id', id).or(mine).maybeSingle();
     return row == null ? null : Order.fromJson(row);
   }
 

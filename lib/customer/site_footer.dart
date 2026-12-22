@@ -7,10 +7,12 @@ import '../core/icons.dart';
 import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
+import '../data/account_repo.dart';
 import '../data/catalog_repo.dart';
 import '../data/models.dart';
 import '../widgets/layout.dart';
 import '../widgets/logo.dart';
+import 'sign_in_dialog.dart';
 
 /// Dark footer on every customer page except checkout. Number and hours come
 /// from settings.
@@ -22,6 +24,7 @@ class SiteFooter extends ConsumerWidget {
     final s = ref.watch(storeStatusProvider).value ?? StoreStatus.fallback;
     final phone = s.contactNumber;
     final allDay = s.opensAt == s.closesAt;
+    final showAccount = ref.watch(accountProvider.select((a) => a.showAccount));
     final hours = allDay ? S.openNow : S.dailyHours(formatTimeOfDay(s.opensAt), formatTimeOfDay(s.closesAt));
 
     return LayoutBuilder(
@@ -50,7 +53,16 @@ class SiteFooter extends ConsumerWidget {
         );
         final help = _Column(
           title: S.footerHelp,
-          links: [_Link(S.howItWorks, () => context.go('/?s=how')), _Link(S.privacyLink, () => context.go('/privacy'))],
+          links: [
+            _Link(S.howItWorks, () => context.go('/?s=how')),
+            _Link(S.privacyLink, () => context.go('/privacy')),
+            if (showAccount)
+              _Link(S.myAccount, () => context.go('/account'))
+            else
+              _Link(S.signIn, () async {
+                if (await showSignInDialog(context) && context.mounted) context.go('/account');
+              }),
+          ],
         );
         final contact = _Column(
           title: S.footerContact,
