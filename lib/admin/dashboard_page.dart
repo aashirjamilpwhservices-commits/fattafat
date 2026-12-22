@@ -124,7 +124,10 @@ class DashboardPage extends ConsumerWidget {
                   ],
                 )
         else if (newest.hasError)
-          ErrorState(onRetry: () => ref.invalidate(adminOrdersProvider((status: null, date: DateFilter.all, missingCosts: false))))
+          ErrorState(
+            onRetry: () =>
+                ref.invalidate(adminOrdersProvider((status: null, date: DateFilter.all, missingCosts: false))),
+          )
         else
           const AdminListSkeleton(rows: 2),
       ],

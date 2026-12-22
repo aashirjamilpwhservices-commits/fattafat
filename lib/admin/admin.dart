@@ -2,12 +2,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'areas_page.dart';
+import 'customers_page.dart';
+import 'reports_page.dart';
 import 'dashboard_page.dart';
 import 'orders_page.dart';
 import 'menu_page.dart';
 import 'restaurants_page.dart';
 import 'settings_page.dart';
-import 'admin_widgets.dart';
 
 export 'login_page.dart' show AdminLoginPage;
 export 'shell.dart' show AdminShell;
@@ -18,5 +19,5 @@ Widget restaurantsPage() => const RestaurantsPage();
 Widget menuPage(String? restaurantId) => MenuAdminPage(restaurantId: restaurantId);
 Widget areasPage() => const AreasPage();
 Widget settingsPage() => const SettingsPage();
-Widget customersPage() => const AdminPage(title: 'Customers');
-Widget reportsPage() => const AdminPage(title: 'Reports');
+Widget customersPage() => const CustomersPage();
+Widget reportsPage() => const ReportsPage();

@@ -400,6 +400,12 @@ abstract final class S {
   static const allTime = 'All time';
   static String customersLine(int c) => c == 1 ? '1 customer with a delivered order' : '$c customers with a delivered order';
 
+  static String customersCount(int n) => n == 1 ? '1 customer' : '$n customers';
+  static String deliveredCount(int n) => '$n delivered';
+  static String repeatCustomersLine(int n) => n == 1 ? '1 repeat customer' : '$n repeat customers';
+  static const noDelivered = 'No delivered orders in this date range';
+  static const restaurant = 'Restaurant';
+
   // Dev page
   static const devComponents = 'Components';
 }
