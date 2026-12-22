@@ -46,7 +46,11 @@ class DashboardPage extends ConsumerWidget {
         children: [
           IconText(icon: icon, text: label),
           const SizedBox(height: Space.s),
-          Text(value, style: AppText.tabular(AppText.headline), maxLines: 1, overflow: TextOverflow.ellipsis),
+          FittedBox(
+ fit: BoxFit.scaleDown,
+ alignment: Alignment.centerLeft,
+ child: Text(value, style: AppText.tabular(AppText.headline), maxLines: 1),
+),
         ],
       ),
     );

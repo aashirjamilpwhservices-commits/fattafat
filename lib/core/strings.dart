@@ -159,6 +159,8 @@ abstract final class S {
   static String cancelReason(String r) => 'Reason: $r';
   static const cancelledHelp = 'Call or WhatsApp us if you have a question.';
   static const notFound = "We couldn't find this order";
+  static const pageNotFound = "We couldn't find this page";
+  static const pageNotFoundHelp = 'The link may be old or mistyped.';
   static const notFoundHelp = 'Check the link, or call or WhatsApp us.';
   static const items = 'Items';
   static const bill = 'Bill';
@@ -406,6 +408,4 @@ abstract final class S {
   static const noDelivered = 'No delivered orders in this date range';
   static const restaurant = 'Restaurant';
 
-  // Dev page
-  static const devComponents = 'Components';
 }

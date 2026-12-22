@@ -13,21 +13,10 @@ import '../widgets/app_text_field.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
+import 'admin_logic.dart';
 import 'admin_widgets.dart';
 
 final customersProvider = FutureProvider<List<CustomerStat>>((ref) => ref.watch(adminRepoProvider).customers());
-
-/// Matches a phone typed any way (0300-..., +92 300 ...) or part of a name.
-bool customerMatches(CustomerStat c, String query) {
-  final q = query.trim().toLowerCase();
-  if (q.isEmpty) return true;
-  if (c.name.toLowerCase().contains(q)) return true;
-  var digits = q.replaceAll(RegExp(r'\D'), '');
-  if (digits.isEmpty) return false;
-  if (digits.startsWith('92')) digits = '0${digits.substring(2)}';
-  final phone = c.phone.replaceAll(RegExp(r'\D'), '');
-  return phone.contains(digits) || phone.contains(digits.replaceFirst(RegExp('^0'), ''));
-}
 
 class CustomersPage extends ConsumerStatefulWidget {
   const CustomersPage({super.key});

@@ -10,7 +10,6 @@ import 'customer/cart_page.dart';
 import 'customer/checkout_page.dart';
 import 'customer/confirmed_page.dart';
 import 'customer/customer_shell.dart';
-import 'customer/dev_components.dart';
 import 'customer/home_page.dart';
 import 'customer/menu_page.dart';
 import 'customer/my_orders_page.dart';
@@ -43,6 +42,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: '/',
+    errorPageBuilder: (c, s) => _page(s, CustomerShell(location: s.uri.path, child: const NotFoundPage())),
     refreshListenable: refresh,
     redirect: (context, state) {
       final path = state.uri.path;
@@ -81,7 +81,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/track/:token',
             pageBuilder: (c, s) => _page(s, PublicTrackingPage(token: s.pathParameters['token']!)),
           ),
-          GoRoute(path: '/dev/components', pageBuilder: (c, s) => _page(s, const DevComponentsPage())),
         ],
       ),
       GoRoute(

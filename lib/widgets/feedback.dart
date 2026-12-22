@@ -10,7 +10,7 @@ abstract final class AppSnackbar {
     m.hideCurrentSnackBar();
     m.showSnackBar(SnackBar(
       content: Text(message),
-      duration: const Duration(seconds: 4),
+      duration: Motion.snackbar,
       persist: false,
       action: actionLabel == null
           ? null

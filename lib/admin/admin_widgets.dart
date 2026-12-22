@@ -105,7 +105,11 @@ class TimeField extends StatelessWidget {
             onTap: pick,
             child: InputDecorator(
               decoration: const InputDecoration(suffixIcon: Icon(AppIcons.schedule)),
-              child: Text(formatTimeOfDay(value), style: AppText.body),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(formatTimeOfDay(value), style: AppText.tabular(AppText.body), maxLines: 1),
+              ),
             ),
           ),
         ),
@@ -214,6 +218,37 @@ Future<bool> runSave(BuildContext context, Future<void> Function() action, {Stri
     if (context.mounted) AppSnackbar.show(context, S.somethingWrong);
     return false;
   }
+}
+
+/// A list row with buttons on the right. On narrow rows the buttons move to
+/// a second line so the name keeps its width.
+class AdminListRow extends StatelessWidget {
+  const AdminListRow({super.key, this.leading, required this.content, required this.controls});
+  final Widget? leading;
+  final Widget content;
+  final List<Widget> controls;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final narrow = box.maxWidth < Breakpoints.compactRow;
+      final main = Row(
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: Space.m)],
+          Expanded(child: content),
+          if (!narrow) ...controls,
+        ],
+      );
+      if (!narrow) return main;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          main,
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: controls),
+        ],
+      );
+    },
+  );
 }
 
 /// Order row up/down buttons.

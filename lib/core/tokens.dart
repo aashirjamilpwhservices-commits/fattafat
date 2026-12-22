@@ -112,6 +112,9 @@ abstract final class Breakpoints {
   static const double medium = 600;
   static const double expanded = 840;
   static const double large = 1200;
+
+  /// Below this width a list row puts its buttons on a second line.
+  static const double compactRow = 480;
 }
 
 /// Motion: 150 to 250 ms with standard Material easing.
@@ -119,6 +122,8 @@ abstract final class Motion {
   static const fast = Duration(milliseconds: 150);
   static const normal = Duration(milliseconds: 200);
   static const slow = Duration(milliseconds: 250);
+  static const snackbar = Duration(seconds: 4);
+  static const skeletonPulse = Duration(milliseconds: 900);
   static const curve = Curves.easeInOutCubicEmphasized;
   static const standard = Curves.easeInOut;
 

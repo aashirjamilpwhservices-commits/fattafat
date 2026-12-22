@@ -257,7 +257,7 @@ class OrderRow extends StatelessWidget {
     return AppCard(
       onTap: onTap,
       borderColor: selected ? AppColors.primary : AppColors.divider,
-      color: selected ? AppColors.primaryContainer.withValues(alpha: 0.35) : AppColors.surface,
+      color: selected ? AppColors.primaryContainer : AppColors.surface,
       semanticLabel: '${o.orderNumber}, ${o.status.label}, ${o.customerName}, ${formatPrice(o.total)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

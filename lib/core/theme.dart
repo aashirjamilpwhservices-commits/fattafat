@@ -61,15 +61,18 @@ ThemeData buildTheme() {
   );
 
   OutlineInputBorder border(Color c, [double w = Sizes.border]) => OutlineInputBorder(
-        borderRadius: Radii.inputAll,
-        borderSide: BorderSide(color: c, width: w),
-      );
+    borderRadius: Radii.inputAll,
+    borderSide: BorderSide(color: c, width: w),
+  );
 
   final pill = WidgetStateProperty.all<OutlinedBorder>(const StadiumBorder());
   final buttonSize = WidgetStateProperty.all(const Size(Sizes.touch, Sizes.touch));
+  // Keyboard focus shows a clear ring, not only a color change.
+  WidgetStateProperty<BorderSide> focusRing(BorderSide normal) => WidgetStateProperty.resolveWith(
+    (s) => s.contains(WidgetState.focused) ? const BorderSide(color: AppColors.text, width: Sizes.focusRing) : normal,
+  );
   final buttonText = WidgetStateProperty.all(AppText.label);
-  final buttonPadding =
-      WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: Space.xl));
+  final buttonPadding = WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: Space.xl));
 
   return ThemeData(
     useMaterial3: true,
@@ -107,7 +110,11 @@ ThemeData buildTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
-        shape: pill, minimumSize: buttonSize, textStyle: buttonText, padding: buttonPadding,
+        shape: pill,
+        minimumSize: buttonSize,
+        textStyle: buttonText,
+        padding: buttonPadding,
+        side: focusRing(BorderSide.none),
         backgroundColor: WidgetStateProperty.resolveWith((s) {
           if (s.contains(WidgetState.disabled)) return AppColors.divider;
           if (s.contains(WidgetState.pressed) || s.contains(WidgetState.hovered)) {
@@ -115,33 +122,46 @@ ThemeData buildTheme() {
           }
           return AppColors.primary;
         }),
-        foregroundColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.disabled) ? AppColors.textMuted : AppColors.onPrimary),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.disabled) ? AppColors.textMuted : AppColors.onPrimary,
+        ),
         iconSize: WidgetStateProperty.all(Sizes.iconInButton),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: ButtonStyle(
-        shape: pill, minimumSize: buttonSize, textStyle: buttonText, padding: buttonPadding,
-        foregroundColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.disabled) ? AppColors.textMuted : AppColors.primary),
-        side: WidgetStateProperty.resolveWith((s) => BorderSide(
-            color: s.contains(WidgetState.disabled) ? AppColors.divider : AppColors.outline)),
+        shape: pill,
+        minimumSize: buttonSize,
+        textStyle: buttonText,
+        padding: buttonPadding,
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.disabled) ? AppColors.textMuted : AppColors.primary,
+        ),
+        side: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.focused)
+              ? const BorderSide(color: AppColors.text, width: Sizes.focusRing)
+              : BorderSide(color: s.contains(WidgetState.disabled) ? AppColors.divider : AppColors.outline),
+        ),
         iconSize: WidgetStateProperty.all(Sizes.iconInButton),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
-        shape: pill, minimumSize: buttonSize, textStyle: buttonText,
+        shape: pill,
+        minimumSize: buttonSize,
+        textStyle: buttonText,
         padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: Space.m)),
-        foregroundColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.disabled) ? AppColors.textMuted : AppColors.primary),
+        side: focusRing(BorderSide.none),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.disabled) ? AppColors.textMuted : AppColors.primary,
+        ),
         iconSize: WidgetStateProperty.all(Sizes.iconInButton),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
         minimumSize: buttonSize,
+        side: focusRing(BorderSide.none),
         iconSize: WidgetStateProperty.all(Sizes.icon),
         foregroundColor: WidgetStateProperty.all(AppColors.text),
       ),
@@ -172,12 +192,15 @@ ThemeData buildTheme() {
       padding: EdgeInsets.symmetric(horizontal: Space.s),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? AppColors.onPrimary : AppColors.outline),
-      trackColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? AppColors.primary : AppColors.surfaceDim),
-      trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? AppColors.primary : AppColors.outline),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? AppColors.onPrimary : AppColors.outline,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? AppColors.primary : AppColors.surfaceDim,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? AppColors.primary : AppColors.outline,
+      ),
     ),
     dialogTheme: const DialogThemeData(
       backgroundColor: AppColors.surface,
@@ -191,9 +214,7 @@ ThemeData buildTheme() {
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: AppColors.surface,
       surfaceTintColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.dialog)),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.dialog))),
       showDragHandle: true,
     ),
     snackBarTheme: SnackBarThemeData(
@@ -209,11 +230,15 @@ ThemeData buildTheme() {
       indicatorColor: AppColors.primaryContainer,
       elevation: Shadows.elevation,
       shadowColor: AppColors.shadow,
-      labelTextStyle: WidgetStateProperty.resolveWith((s) => AppText.caption.copyWith(
-          color: s.contains(WidgetState.selected) ? AppColors.text : AppColors.textMuted)),
-      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => AppText.caption.copyWith(color: s.contains(WidgetState.selected) ? AppColors.text : AppColors.textMuted),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (s) => IconThemeData(
           size: Sizes.icon,
-          color: s.contains(WidgetState.selected) ? AppColors.onPrimaryContainer : AppColors.textMuted)),
+          color: s.contains(WidgetState.selected) ? AppColors.onPrimaryContainer : AppColors.textMuted,
+        ),
+      ),
     ),
     navigationRailTheme: const NavigationRailThemeData(
       backgroundColor: AppColors.surface,

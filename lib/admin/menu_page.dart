@@ -200,26 +200,23 @@ class _CategoryBlock extends ConsumerWidget {
               onTap: () => _editItem(context, ref, items[i]),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.s, Space.s),
-                child: Row(
-                  children: [
-                    FoodImage.square(url: items[i].imageUrl, semanticLabel: items[i].name, size: Sizes.touch),
-                    const SizedBox(width: Space.m),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                child: AdminListRow(
+                  leading: FoodImage.square(url: items[i].imageUrl, semanticLabel: items[i].name, size: Sizes.touch),
+                  content: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(items[i].name, style: AppText.itemTitle),
+                      Wrap(
+                        spacing: Space.s,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(items[i].name, style: AppText.itemTitle),
-                          Wrap(
-                            spacing: Space.s,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(formatPrice(items[i].price), style: AppText.tabular(AppText.bodySmall)),
-                              if (!items[i].isAvailable) const AppBadge(label: S.unavailable),
-                            ],
-                          ),
+                          Text(formatPrice(items[i].price), style: AppText.tabular(AppText.bodySmall)),
+                          if (!items[i].isAvailable) const AppBadge(label: S.unavailable),
                         ],
                       ),
-                    ),
+                    ],
+                  ),
+                  controls: [
                     ReorderButtons(
                       onUp: i == 0
                           ? null

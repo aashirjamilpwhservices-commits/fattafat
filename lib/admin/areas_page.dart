@@ -49,20 +49,18 @@ class AreasPage extends ConsumerWidget {
                           onTap: () => _edit(context, ref, list[i], list.length),
                           semanticLabel: list[i].name,
                           padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.s, Space.s),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(list[i].name, style: AppText.itemTitle),
-                                    Text(
-                                      '${S.deliveryFee}: ${formatPrice(list[i].deliveryFee)}',
-                                      style: AppText.tabular(AppText.bodySmall),
-                                    ),
-                                  ],
+                          child: AdminListRow(
+                            content: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(list[i].name, style: AppText.itemTitle),
+                                Text(
+                                  '${S.deliveryFee}: ${formatPrice(list[i].deliveryFee)}',
+                                  style: AppText.tabular(AppText.bodySmall),
                                 ),
-                              ),
+                              ],
+                            ),
+                            controls: [
                               ReorderButtons(
                                 onUp: i == 0
                                     ? null

@@ -133,3 +133,20 @@ class _CardSkeleton extends StatelessWidget {
         ),
       );
 }
+
+/// Shown for any address that isn't a page.
+class NotFoundPage extends StatelessWidget {
+  const NotFoundPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => PageScaffold(children: [
+        EmptyState(
+          icon: AppIcons.search,
+          message: S.pageNotFound,
+          helper: S.pageNotFoundHelp,
+          actionLabel: S.goHome,
+          actionIcon: AppIcons.home,
+          onAction: () => context.go('/'),
+        ),
+      ]);
+}
