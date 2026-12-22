@@ -1,6 +1,6 @@
 # FattaFat
 
-`FATTAFAT_BUILD.md` is the single source of truth for this project. `FATTAFAT_V1.1.md` adds the v1.1.0 changes, with the approved Home and checkout design in `docs/design/FattaFat home design.png`; where the two differ, `FATTAFAT_V1.1.md` wins. Always read both and follow them exactly before changing anything.
+`FATTAFAT_BUILD.md` is the single source of truth for this project. `FATTAFAT_V1.1.md` adds the v1.1.0 changes, with the approved Home and checkout design in `docs/design/FattaFat home design.png`; where the two differ, `FATTAFAT_V1.1.md` wins. `FATTAFAT_ACCOUNT_SIMPLE.md` replaces the accounts parts of `FATTAFAT_V1.1.md` (section 3 and the account items in sections 12 and 13): customers use only an email and a 6-digit code, never a password. Always read all three and follow them exactly before changing anything.
 
 - Never show the name "Garma Garam" anywhere.
 - Never ask for, print or commit a password, the database password, or the `service_role` / secret key. The app uses only the project URL and the anon key, passed with `--dart-define-from-file=env.json` (`env.json` is gitignored).
