@@ -157,3 +157,77 @@ Until the database update in Part H runs, the old limit of 20 still applies on t
 ![The limit message on a phone](test-screenshots/v1.2.0/D2_limit_phone.jpg)
 ![Cart panel at 1600 px, top of the page](test-screenshots/v1.2.0/D3_panel_1600_top.jpg)
 ![Cart panel at 1600 px, end of the page](test-screenshots/v1.2.0/D3_panel_1600_end.jpg)
+
+## Part E: Home and footer
+
+Tests use the test copy of the data, with a signed-in test customer, a new type "Supermarkets" with no shop, and a type that is turned off.
+
+| Check | Result |
+|---|---|
+| 390 and 1280 px, 1 active order: one slim bar, "FF-0020, Out for delivery" with **Track** | PASS |
+| On a phone the bar floats above the bottom navigation; on a computer it sits at the bottom right | PASS |
+| At the very end of the page the bar covers nothing (the footer text ends above it) | PASS |
+| The bar can be closed, and comes back at the next status change | PASS |
+| 4 active orders: still one bar, "4 orders in progress" with **View**, which opens My orders | PASS |
+| My orders in the navigation shows the count (read aloud as "My orders, 1 in progress") | PASS |
+| The hero stays in exactly the same place with 0, 1 and 4 active orders (390 and 1280 px) | PASS |
+| A chip for every type that is turned on, in the admin's order, even with no shop | PASS |
+| A type with no shop shows "Supermarkets are coming soon" with WhatsApp | PASS |
+| Turning a type off hides its chip | PASS |
+| Shop pictures are square: 2 a row at 320 and 390 px, 3 at 700 px, 4 at 1280 and 1920 px | PASS |
+| "See shops" and "Pick what you need"; no "Find food" or "Pick your food" | PASS |
+| HTML first screen (before the app starts): square cards, 2 a row on a phone, 4 on a computer | PASS |
+| HTML first screen: the same wording and the same chips, including the coming-soon message | PASS |
+| Footer: All shops, My orders, Cart, Privacy, then Call, WhatsApp, hours; no How it works or Sign in | PASS |
+| Each footer link opens a real page (Home shop list, Privacy, Cart, My orders) | PASS |
+| Admin photo upload shows a square crop with move and zoom, and asks for at least 800 × 800 px | PASS |
+| Zooming in past 800 px of the photo warns that it may look blurry | PASS |
+| The uploaded photo is square (640 × 640 from a 1200 × 800 photo) | PASS |
+
+The "Tap anywhere to turn on order sounds" line used to sit above the hero on Home and pushed it down. On Home it is now a small line inside the floating bar, so the hero never moves.
+
+![Floating bar on a phone](test-screenshots/v1.2.0/E1_bar_one_390.jpg)
+![Floating bar on a computer](test-screenshots/v1.2.0/E1_bar_one_1280.jpg)
+![End of the page: the bar covers nothing](test-screenshots/v1.2.0/E1_bar_end_390.jpg)
+![A type with no shop yet](test-screenshots/v1.2.0/E2_coming_soon_390.jpg)
+![Square cards on a phone](test-screenshots/v1.2.0/E3_cards_390.jpg)
+![Square cards on a computer](test-screenshots/v1.2.0/E3_cards_1280.jpg)
+![HTML first screen on a phone](test-screenshots/v1.2.0/E4_first_screen_390.jpg)
+![Square photo crop in admin](test-screenshots/v1.2.0/E5_crop_dialog.jpg)
+
+## Part F: Delivered, and what if it didn't arrive
+
+A customer (phone, 390 px) and an admin (computer, 1280 px) were open at the same time on one shared test database, so each saw the other's changes live.
+
+| Check | Result |
+|---|---|
+| Out for delivery: the customer sees **I received my order** | PASS |
+| Admin **Delivered** asks "Has the rider handed over the order and collected Rs 1,240?" | PASS |
+| **Not yet** leaves it Out for delivery; **Yes, delivered** marks it Delivered | PASS |
+| The customer sees "Your order was delivered. Did you get it?" at once, with **Yes, I got it** and **No, I didn't get it** | PASS |
+| No review is asked for until the question is answered | PASS |
+| **No** asks for an optional note; the note is sent with `report_not_received` | PASS |
+| The customer then sees "We're checking with the rider and will call you" with Call and WhatsApp | PASS |
+| The report rings the admin alarm like a new order | PASS |
+| It shows first under Needs attention: "FF-0031: customer says it didn't arrive" | PASS |
+| The order shows the note, Call customer, **Go back to Out for delivery** and **Problem solved** | PASS |
+| Opening the order stops the alarm | PASS |
+| The orders list marks it "Didn't arrive" | PASS |
+| Reports show how many orders were reported ("Said it didn't arrive: 1") | PASS |
+| **Problem solved** closes the report (`resolve_not_received`) | PASS |
+| A report with an empty note works, and the admin sees "The customer left no note" | PASS |
+| **Go back to Out for delivery** closes the report, and the customer sees I received my order again | PASS |
+| **Yes, I got it** confirms the order, then asks for the review | PASS |
+| After 24 hours the question is gone and the review is asked for | PASS |
+| `CANNOT_REPORT` shows "Please call us about this order." with Call and WhatsApp | PASS |
+| My orders asks "Did you get it?" too | PASS |
+
+These tests use the test copy of the database, which follows the same rules as the new database functions. The real functions are added by the database update in Part H, and are checked again there.
+
+Reports count the reports that are still open. **Problem solved** clears the report on the order, as the spec's database update says, so solved reports are not counted.
+
+![Delivered asks first](test-screenshots/v1.2.0/F1_delivered_ask.jpg)
+![Did you get it?](test-screenshots/v1.2.0/F2_did_you_get_it.jpg)
+![After No](test-screenshots/v1.2.0/F3_checking.jpg)
+![Needs attention](test-screenshots/v1.2.0/F4_needs_attention.jpg)
+![The report on the order](test-screenshots/v1.2.0/F5_order_report.jpg)

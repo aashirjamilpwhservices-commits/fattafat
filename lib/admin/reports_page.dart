@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
@@ -17,6 +18,7 @@ import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import 'admin_logic.dart';
 import 'admin_widgets.dart';
+import 'orders_page.dart' show reportedOrdersProvider;
 import '../data/live.dart';
 
 enum RangePreset {
@@ -194,6 +196,8 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             const SizedBox(height: Space.l),
             InfoBanner.warning(text: S.missingCosts(d.missingCosts), icon: AppIcons.warning),
           ],
+          const SizedBox(height: Space.l),
+          _ReportedCount(count: ref.watch(reportedOrdersProvider).value?.length),
           const SizedBox(height: Space.betweenSections),
           const SectionHeader(title: S.ordersPerDay),
           _Table(
@@ -352,6 +356,38 @@ class _MarketTest extends StatelessWidget {
   }
 
   static String _pct(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+}
+
+/// How many orders customers say didn't arrive, still open.
+class _ReportedCount extends StatelessWidget {
+  const _ReportedCount({required this.count});
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = count;
+    return AppCard(
+      semanticLabel: '${S.reportedOrders}: ${n ?? ''}',
+      onTap: n != null && n > 0 ? () => context.go('/admin') : null,
+      child: Row(
+        children: [
+          Icon(AppIcons.warning, color: n != null && n > 0 ? AppColors.primary : AppColors.textMuted, fill: 1),
+          const SizedBox(width: Space.m),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(S.reportedOrders, style: AppText.itemTitle),
+                Text(S.reportedHelp, style: AppText.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(width: Space.m),
+          Text(n == null ? '' : '$n', style: AppText.tabular(AppText.headline)),
+        ],
+      ),
+    );
+  }
 }
 
 class _Figure extends StatelessWidget {

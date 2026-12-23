@@ -72,9 +72,12 @@ class OrderList extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _OrderCard(order: o),
-                if (o.status == OrderStatus.outForDelivery && !o.confirmedByCustomer) ...[
+                if (canConfirmReceived(o)) ...[
                   const SizedBox(height: Space.s),
                   ReceivedCard(order: o),
+                ] else if (showsDeliveredCheck(o)) ...[
+                  const SizedBox(height: Space.s),
+                  DeliveredCheckCard(key: ValueKey('check-${o.id}'), order: o),
                 ],
                 if (wantsReview(o, dismissed))
                   Padding(

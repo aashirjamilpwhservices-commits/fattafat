@@ -30,7 +30,8 @@ class OrderWatchState {
   final bool shiftStarted;
   final bool muted;
 
-  /// Orders currently in `placed`.
+  /// Orders currently in `placed`, and `nr:<id>` for each order the customer
+  /// says didn't arrive. Both ring until the order is opened.
   final Set<String> placedIds;
 
   /// Placed orders the admin has opened.
@@ -122,7 +123,8 @@ class OrderWatch extends Notifier<OrderWatchState> {
     _refreshing = true;
     try {
       final placed = await _repo.placedOrders();
-      final ids = placed.map((o) => o.id).toSet();
+      final reported = await _repo.reportedOrders();
+      final ids = {...placed.map((o) => o.id), ...reported.map((o) => 'nr:${o.id}')};
       // Keep acks only for orders still waiting.
       final acked = state.acked.intersection(ids);
       state = state.copyWith(placedIds: ids, acked: acked);
@@ -135,9 +137,11 @@ class OrderWatch extends Notifier<OrderWatchState> {
     _checkCustomerEvents();
   }
 
+  /// Opening an order stops its alarm, for a new order and for a report.
   void ack(String orderId) {
-    if (state.acked.contains(orderId)) return;
-    state = state.copyWith(acked: {...state.acked, orderId});
+    final keys = {orderId, 'nr:$orderId'}.intersection(state.placedIds).difference(state.acked);
+    if (keys.isEmpty && state.acked.contains(orderId)) return;
+    state = state.copyWith(acked: {...state.acked, orderId, ...keys});
     _saveAcks();
     _sync();
   }

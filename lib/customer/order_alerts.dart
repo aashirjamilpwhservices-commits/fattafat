@@ -171,15 +171,19 @@ final orderAlertsProvider = NotifierProvider<OrderAlerts, OrderAlertState>(Order
 /// Shown under the customer top bar: the latest order change, the tap-for-sound
 /// note and the Reconnecting note.
 class CustomerLiveBars extends ConsumerWidget {
-  const CustomerLiveBars({super.key, required this.padding});
+  const CustomerLiveBars({super.key, required this.padding, this.showAlert = true});
   final EdgeInsets padding;
+
+  /// False on Home, where the floating order bar shows the change and the
+  /// sound hint, so nothing pushes the hero down.
+  final bool showAlert;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final a = ref.watch(orderAlertsProvider);
     final connected = ref.watch(liveProvider.select((s) => s.connected));
     final n = ref.read(orderAlertsProvider.notifier);
-    final alert = a.latest;
+    final alert = showAlert ? a.latest : null;
     final children = [
       if (alert != null)
         InfoBanner(
@@ -199,7 +203,7 @@ class CustomerLiveBars extends ConsumerWidget {
             ],
           ),
         ),
-      if (a.needsTap) const InfoBanner(text: S.tapForSounds, icon: AppIcons.volumeOn),
+      if (a.needsTap && showAlert) const InfoBanner(text: S.tapForSounds, icon: AppIcons.volumeOn),
       if (!connected) const InfoBanner.warning(text: S.reconnecting, icon: AppIcons.wifiOff),
     ];
     if (children.isEmpty) return const SizedBox.shrink();

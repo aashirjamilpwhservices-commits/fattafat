@@ -63,7 +63,7 @@ abstract final class S {
   static String heroClosed(String opens) => 'Closed now. Ordering starts at $opens';
   static String deliverToFee(String place, String fee) => '$place · $fee';
   static const howItWorks = 'How it works';
-  static const step1 = 'Pick your food';
+  static const step1 = 'Pick what you need';
   static const step1Help = 'From shops you know';
   static const step2 = 'We call to confirm';
   static const step2Help = 'In a few minutes';
@@ -83,6 +83,17 @@ abstract final class S {
   static String deliveryShort(String fee) => '$fee delivery';
   static String fromDelivery(String fee) => 'From $fee delivery';
   static const activeOrder = 'Your order';
+  static String orderBarOne(String number, String status) => '$number, $status';
+  static String ordersInProgress(int n) => '$n orders in progress';
+  static const viewOrders = 'View';
+  static String ordersWithCount(int n) => n == 0 ? 'My orders' : 'My orders, $n in progress';
+  static const photoSquareTitle = 'Choose the square part';
+  static const photoSquareHelp = 'Move and zoom so the shop fills the square. Use a photo of at least 800 × 800 px.';
+  static const photoSmall = 'This photo is smaller than 800 px. It may look blurry.';
+  static const zoomIn = 'Zoom in';
+  static const zoomOut = 'Zoom out';
+  static const zoom = 'Zoom';
+  static const usePhoto = 'Use photo';
   static const track = 'Track';
   static String orderAgainFrom(String shop) => 'Order again from $shop';
   static const orderAgain = 'Order again';
@@ -142,7 +153,8 @@ abstract final class S {
       'Your cart, location and sound setting are saved in this browser. Clearing your browser data removes them.';
   static const privacyDeleteTitle = 'Delete your details';
   static const privacyDelete = 'Call or WhatsApp us and we will delete your details.';
-  static const comingSoon = 'Restaurants are coming soon';
+  static const comingSoon = 'Shops are coming soon';
+  static String typeComingSoon(String type) => '$type are coming soon';
   static const comingSoonHelp = 'Message us on WhatsApp to hear when we start.';
   static const closedBrowseOnly = 'Closed now. You can still look at the menu.';
 
@@ -165,7 +177,7 @@ abstract final class S {
   // Cart
   static const cartTitle = 'Your cart';
   static const cartEmpty = 'Your cart is empty';
-  static const cartEmptyAction = 'Find food';
+  static const cartEmptyAction = 'See shops';
   static String addMore(String amount) => 'Add $amount more to order';
   static const checkout = 'Checkout';
   static const priceChangedMark = 'Price changed';
@@ -252,6 +264,31 @@ abstract final class S {
   static const receivedDone = 'Thank you! Your order is marked as received.';
   static const receivedHelp = 'Tap this when the rider has given you the food.';
   static const cannotConfirm = "This order can't be confirmed now.";
+
+  // Delivered, and what if it didn't arrive
+  static const gotItTitle = 'Your order was delivered. Did you get it?';
+  static const yesGotIt = 'Yes, I got it';
+  static const noDidntGet = "No, I didn't get it";
+  static const notReceivedTitle = "Didn't get your order?";
+  static const notReceivedHelp = 'Tell us anything that helps us find it. You can leave this empty.';
+  static const notReceivedNoteLabel = 'Note (optional)';
+  static const sendReport = 'Send';
+  static const checkingWithRider = "We're checking with the rider and will call you";
+  static const callAboutOrder = 'Please call us about this order.';
+  static String deliveredAsk(String total) => 'Has the rider handed over the order and collected $total?';
+  static const deliveredAskTitle = 'Mark as delivered?';
+  static const yesDelivered = 'Yes, delivered';
+  static String notArrivedAttention(String number) => "$number: customer says it didn't arrive";
+  static const notArrivedBadge = "Didn't arrive";
+  static const notArrivedTitle = "Customer says it didn't arrive";
+  static String customerNote(String note) => 'Customer note: $note';
+  static const noCustomerNote = 'The customer left no note.';
+  static const callCustomer = 'Call customer';
+  static const backToOut = 'Go back to Out for delivery';
+  static const problemSolved = 'Problem solved';
+  static const problemSolvedDone = 'Marked as solved';
+  static const reportedOrders = "Said it didn't arrive";
+  static const reportedHelp = 'Orders still open. A report closes when it is solved.';
 
   // Reviews
   static const rateService = 'How was our service?';
@@ -402,7 +439,7 @@ abstract final class S {
   static const hubPin = 'Hub';
   static const openStreetMapCredit = 'Map data from OpenStreetMap contributors. Opens the copyright page.';
   static const setLocationForFee = 'Set your location to see the delivery fee';
-  static const findFood = 'Find food';
+  static const findFood = 'See shops';
   static const setLocationMid = 'Set location';
 
   // Admin: delivery area

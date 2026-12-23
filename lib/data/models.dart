@@ -324,7 +324,14 @@ class Order {
     this.customerReceivedAt,
     this.review,
     this.accountEmail,
+    this.notReceivedAt,
+    this.notReceivedNote,
   });
+
+  /// Set when the customer says a delivered order didn't arrive, until solved.
+  final DateTime? notReceivedAt;
+  final String? notReceivedNote;
+  bool get reportedNotReceived => notReceivedAt != null;
 
   final num? distanceKm;
   final DateTime? customerReceivedAt;
@@ -414,6 +421,8 @@ class Order {
       distanceKm: _nn(j['distance_km']),
       customerReceivedAt: _dt(j['customer_received_at']),
       accountEmail: j['account_email'] as String?,
+      notReceivedAt: _dt(j['not_received_at']),
+      notReceivedNote: j['not_received_note'] as String?,
     );
   }
 }

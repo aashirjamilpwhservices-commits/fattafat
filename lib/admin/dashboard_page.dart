@@ -116,7 +116,8 @@ class DashboardPage extends ConsumerWidget {
     final weekAgo = DateTime.now().subtract(const Duration(days: 7));
     final low = reviews.where((r) => r.rating <= 2 && r.createdAt.isAfter(weekAgo)).length;
     final missing = stats.value?.missing ?? 0;
-    final attention = _AttentionCard(waiting: waiting, missing: missing, lowRatings: low);
+    final reported = ref.watch(reportedOrdersProvider).value ?? const <Order>[];
+    final attention = _AttentionCard(reported: reported, waiting: waiting, missing: missing, lowRatings: low);
 
     // 3. Today's figures compared with yesterday, in words.
     final t = stats.value?.today;
@@ -255,7 +256,13 @@ class _SwitchCard extends StatelessWidget {
 }
 
 class _AttentionCard extends StatelessWidget {
-  const _AttentionCard({required this.waiting, required this.missing, required this.lowRatings});
+  const _AttentionCard({
+    required this.reported,
+    required this.waiting,
+    required this.missing,
+    required this.lowRatings,
+  });
+  final List<Order> reported;
   final List<Order> waiting;
   final int missing;
   final int lowRatings;
@@ -263,6 +270,18 @@ class _AttentionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[
+      // A customer who says the order didn't arrive comes first.
+      for (final o in reported.take(5))
+        _AttentionRow(
+          icon: AppIcons.warning,
+          color: AppColors.primary,
+          text: S.notArrivedAttention(o.orderNumber),
+          action: AppButton(
+            label: S.openOrder,
+            semanticLabel: '${S.openOrder} ${o.orderNumber}',
+            onPressed: () => context.go('/admin/orders/${o.id}'),
+          ),
+        ),
       for (final o in waiting.take(5))
         _AttentionRow(
           icon: AppIcons.timer,

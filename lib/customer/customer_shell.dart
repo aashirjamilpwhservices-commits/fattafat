@@ -8,6 +8,8 @@ import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart';
 import '../data/catalog_repo.dart';
+import '../data/models.dart';
+import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/logo.dart';
@@ -35,6 +37,7 @@ class CustomerShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final phone = ref.watch(contactNumberProvider);
     final count = ref.watch(cartProvider.select((c) => c.count));
+    final active = (ref.watch(myOrdersProvider).value ?? const <Order>[]).where((o) => !o.status.isFinished).length;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
     final idx = location.startsWith('/track/') ? -1 : _index;
 
@@ -87,6 +90,7 @@ class CustomerShell extends ConsumerWidget {
                                 label: S.navOrders,
                                 icon: AppIcons.orders,
                                 selected: idx == 2,
+                                badge: active,
                                 onTap: () => context.go('/orders'),
                               ),
                               const SizedBox(width: Space.s),
@@ -115,7 +119,11 @@ class CustomerShell extends ConsumerWidget {
           LayoutBuilder(
             builder: (context, c) {
               final insets = pageInsets(c.maxWidth, Sizes.customerMaxWidth, top: 0, bottom: 0);
-              return CustomerLiveBars(padding: EdgeInsets.fromLTRB(insets.left, Space.s, insets.right, 0));
+              // On Home, the floating order bar shows status changes instead.
+              return CustomerLiveBars(
+                padding: EdgeInsets.fromLTRB(insets.left, Space.s, insets.right, 0),
+                showAlert: location != '/',
+              );
             },
           ),
           Expanded(
@@ -147,7 +155,17 @@ class CustomerShell extends ConsumerWidget {
                   label: S.navCart,
                   tooltip: S.cartWithCount(count),
                 ),
-                const NavigationDestination(icon: Icon(AppIcons.orders), label: S.navOrders),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: active > 0,
+                    label: Text('$active'),
+                    backgroundColor: AppColors.primary,
+                    textColor: AppColors.onPrimary,
+                    child: const Icon(AppIcons.orders),
+                  ),
+                  label: S.navOrders,
+                  tooltip: S.ordersWithCount(active),
+                ),
               ],
             ),
     );
@@ -174,7 +192,11 @@ class _TopLink extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: Space.xs),
     child: Semantics(
       selected: selected,
-      label: label == S.navCart ? S.cartWithCount(badge) : null,
+      label: label == S.navCart
+          ? S.cartWithCount(badge)
+          : label == S.navOrders
+          ? S.ordersWithCount(badge)
+          : null,
       child: TextButton.icon(
         onPressed: onTap,
         style: TextButton.styleFrom(

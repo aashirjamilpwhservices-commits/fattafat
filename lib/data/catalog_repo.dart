@@ -20,6 +20,20 @@ class CatalogRepo {
     return StoreStatus.fromJson(row);
   }
 
+  /// Shop types that are turned on, in the admin's order.
+  Future<List<StoreType>> storeTypes() async {
+    final boot = await takeBootData('types');
+    final rows = boot is List
+        ? boot.whereType<Map<String, dynamic>>().toList()
+        : await supa
+              .from('store_types')
+              .select('id,name,icon,is_active,sort_order')
+              .eq('is_active', true)
+              .order('sort_order', ascending: true)
+              .order('name', ascending: true);
+    return rows.map(StoreType.fromJson).where((t) => t.isActive).toList();
+  }
+
   Future<List<RestaurantSummary>> restaurants() async {
     final boot = await takeBootData('restaurants');
     final rows = boot is List
@@ -105,6 +119,12 @@ final storeStatusProvider = FutureProvider<StoreStatus>((ref) {
 final contactNumberProvider = Provider<String>(
   (ref) => ref.watch(storeStatusProvider).value?.contactNumber ?? StoreStatus.fallback.contactNumber,
 );
+
+/// Shop types that are turned on, in the admin's order.
+final storeTypesProvider = FutureProvider<List<StoreType>>((ref) {
+  ref.watch(liveCatalogProvider);
+  return ref.watch(catalogRepoProvider).storeTypes();
+});
 
 final restaurantsProvider = FutureProvider<List<RestaurantSummary>>((ref) {
   ref.watch(liveCatalogProvider);

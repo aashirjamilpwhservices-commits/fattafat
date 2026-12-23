@@ -122,6 +122,7 @@ abstract final class Sizes {
   static const double customerMaxWidth = 1200;
   static const double adminMaxWidth = 1400;
   static const double cartPanelWidth = 360;
+  static const double floatingBarWidth = 400;
   static const double adminListWidth = 420;
   static const double railWidth = 80;
   static const double sideNavWidth = 256;

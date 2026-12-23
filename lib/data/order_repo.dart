@@ -176,6 +176,16 @@ class OrderRepo {
     }
   }
 
+  /// "I didn't get it" on a delivered order, within a day. CANNOT_REPORT
+  /// when this browser didn't place it, or it is too late.
+  Future<void> reportNotReceived(String orderId, String note) async {
+    try {
+      await supa.rpc('report_not_received', params: {'p_order_id': orderId, 'p_note': note});
+    } on PostgrestException catch (e) {
+      throw OrderActionException(_actionCode(e.message));
+    }
+  }
+
   /// One review per order, after delivery; it can't be changed.
   Future<void> submitReview(String orderId, int rating, String comment) async {
     try {
@@ -186,7 +196,14 @@ class OrderRepo {
   }
 
   static String _actionCode(String message) {
-    for (final c in const ['CANNOT_CONFIRM', 'CANNOT_REVIEW', 'ALREADY_REVIEWED', 'BAD_RATING', 'TEXT_TOO_LONG']) {
+    for (final c in const [
+      'CANNOT_CONFIRM',
+      'CANNOT_REPORT',
+      'CANNOT_REVIEW',
+      'ALREADY_REVIEWED',
+      'BAD_RATING',
+      'TEXT_TOO_LONG',
+    ]) {
       if (message.contains(c)) return c;
     }
     return 'UNKNOWN';

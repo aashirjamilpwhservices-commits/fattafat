@@ -80,7 +80,13 @@ class OrderView extends ConsumerWidget {
     final mine = own;
     final dismissed = ref.watch(dismissedReviewsProvider);
     final sound = mine != null && !o.status.isFinished ? const AppCard(child: OrderSoundSwitch()) : null;
-    final received = mine != null && canConfirmReceived(mine) ? ReceivedCard(order: mine) : null;
+    final received = mine == null
+        ? null
+        : canConfirmReceived(mine)
+        ? ReceivedCard(order: mine)
+        : showsDeliveredCheck(mine)
+        ? DeliveredCheckCard(key: ValueKey('check-${mine.id}'), order: mine)
+        : null;
     final review = mine != null && (mine.review != null || wantsReview(mine, dismissed))
         ? ReviewCard(key: ValueKey('review-${mine.id}'), order: mine)
         : null;

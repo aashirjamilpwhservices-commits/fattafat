@@ -168,7 +168,16 @@ class PageScaffold extends StatelessWidget {
     this.controller,
     this.header,
     this.onRefresh,
+    this.floating,
   });
+
+  /// A slim bar floating at the bottom (full width on phones, bottom right
+  /// on larger screens). Space is added after the footer so it never covers
+  /// the end of the page.
+  final Widget? floating;
+
+  /// Room the floating bar takes, with its margins.
+  static const floatingSpace = Sizes.touch + Space.s * 2 + Space.l * 2 + Space.l;
 
   final String? title;
   final String? subtitle;
@@ -210,10 +219,32 @@ class PageScaffold extends StatelessWidget {
                 ),
             if (slivers != null) SliverToBoxAdapter(child: SizedBox(height: insets.bottom)),
             if (footer != null) SliverFooter(footer: footer, gap: 0),
+            if (floating != null)
+              SliverToBoxAdapter(
+                child: ColoredBox(
+                  color: footer != null ? AppColors.footer : Colors.transparent,
+                  child: const SizedBox(height: floatingSpace),
+                ),
+              ),
           ],
         );
         if (onRefresh != null) {
           scroll = RefreshIndicator(onRefresh: onRefresh!, child: scroll);
+        }
+        if (floating != null) {
+          final phone = c.maxWidth < Breakpoints.medium;
+          scroll = Stack(
+            children: [
+              Positioned.fill(child: FocusTraversalGroup(child: scroll)),
+              Positioned(
+                left: phone ? insets.left : null,
+                right: insets.right,
+                bottom: phone ? Space.m : Space.l,
+                width: phone ? null : Sizes.floatingBarWidth,
+                child: SafeArea(top: false, child: FocusTraversalGroup(child: floating!)),
+              ),
+            ],
+          );
         }
         if (bottomBar == null) return scroll;
         // Two focus groups: Tab goes through the whole page before the bar.

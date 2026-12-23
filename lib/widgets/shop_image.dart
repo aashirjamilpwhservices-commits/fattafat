@@ -14,7 +14,7 @@ class ShopImage extends StatelessWidget {
     required this.name,
     required this.imageUrl,
     this.typeIcon,
-    required this.height,
+    this.height,
     this.radius = 0,
     this.greyed = false,
     this.small = false,
@@ -26,7 +26,10 @@ class ShopImage extends StatelessWidget {
 
   /// The shop type's icon name, such as `bakery_dining`.
   final String? typeIcon;
-  final double height;
+
+  /// Fixed height; null makes a square (shop cards) that shows the middle
+  /// of the photo without stretching it.
+  final double? height;
   final double radius;
   final bool greyed;
 
@@ -44,6 +47,11 @@ class ShopImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (height != null) return _build(height!);
+    return AspectRatio(aspectRatio: 1, child: LayoutBuilder(builder: (context, c) => _build(c.maxWidth)));
+  }
+
+  Widget _build(double height) {
     final url = imageUrl;
     if (url != null && url.isNotEmpty) {
       return SizedBox(

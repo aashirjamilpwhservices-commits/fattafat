@@ -74,6 +74,12 @@ final adminOrdersProvider = FutureProvider.family<List<Order>, OrderFilter>((ref
   return [...placed, ...list.where((o) => o.status != OrderStatus.placed)];
 });
 
+/// Orders the customer says didn't arrive, oldest report first.
+final reportedOrdersProvider = FutureProvider<List<Order>>((ref) {
+  ref.watch(liveOrdersProvider);
+  return ref.read(adminRepoProvider).reportedOrders();
+});
+
 final adminOrderProvider = FutureProvider.family<Order?, String>((ref, id) {
   ref.watch(liveOrdersProvider);
   ref.watch(liveReviewsProvider);
@@ -271,6 +277,10 @@ class OrderRow extends StatelessWidget {
             children: [
               Text(o.orderNumber, style: AppText.itemTitle),
               if (isNew) ...[const SizedBox(width: Space.s), const AppBadge(label: S.newBadge)],
+              if (o.reportedNotReceived) ...[
+                const SizedBox(width: Space.s),
+                const AppBadge(label: S.notArrivedBadge, icon: AppIcons.warning, accent: true),
+              ],
               if (o.isLarge) ...[
                 const SizedBox(width: Space.s),
                 const AppBadge(label: S.largeOrder, icon: AppIcons.warning, accent: true),
@@ -351,6 +361,17 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
   }
 
   Future<void> _setStatus(Order o, OrderStatus s, {String? reason}) async {
+    // Delivered finishes the order: only after the rider has the cash.
+    if (s == OrderStatus.delivered) {
+      final yes = await AppDialog.confirm(
+        context,
+        title: S.deliveredAskTitle,
+        body: S.deliveredAsk(formatPrice(o.total)),
+        confirmLabel: S.yesDelivered,
+        cancelLabel: S.notYet,
+      );
+      if (!yes || !mounted) return;
+    }
     setState(() => _busy = true);
     final ok = await runSave(
       context,
@@ -359,6 +380,21 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     );
     if (ok) {
       ref.invalidate(adminOrderProvider(o.id));
+      ref.read(liveProvider.notifier).catchUp();
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _solve(Order o) async {
+    setState(() => _busy = true);
+    final ok = await runSave(
+      context,
+      () => ref.read(adminRepoProvider).resolveNotReceived(o.id),
+      done: S.problemSolvedDone,
+    );
+    if (ok) {
+      ref.invalidate(adminOrderProvider(o.id));
+      ref.invalidate(reportedOrdersProvider);
       ref.read(liveProvider.notifier).catchUp();
     }
     if (mounted) setState(() => _busy = false);
@@ -419,6 +455,10 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       );
     }
 
+    // A report that arrives while this order is open stops ringing too.
+    if (o.reportedNotReceived && ref.watch(orderWatchProvider.select((s) => s.newIds.contains('nr:${o.id}')))) {
+      Future.microtask(() => ref.read(orderWatchProvider.notifier).ack(o.id));
+    }
     final next = o.status.next;
     final prev = o.status.previous;
     final menu = PopupMenuButton<String>(
@@ -449,6 +489,15 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               if (prev != null || !o.status.isFinished) menu,
             ],
           ),
+          if (o.reportedNotReceived) ...[
+            const SizedBox(height: Space.s),
+            _NotArrivedCard(
+              order: o,
+              busy: _busy,
+              onBack: () => _setStatus(o, OrderStatus.outForDelivery),
+              onSolved: () => _solve(o),
+            ),
+          ],
           if (o.isLarge) ...[
             const SizedBox(height: Space.s),
             const InfoBanner.warning(text: '${S.largeOrder}. ${S.largeOrderHelp}', icon: AppIcons.warning),
@@ -629,6 +678,48 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       actions: back,
       onRefresh: () => ref.refresh(adminOrderProvider(o.id).future),
       children: cards,
+    );
+  }
+}
+
+/// "Customer says it didn't arrive": the note, Call customer, and the two ways to close it.
+class _NotArrivedCard extends StatelessWidget {
+  const _NotArrivedCard({required this.order, required this.busy, required this.onBack, required this.onSolved});
+  final Order order;
+  final bool busy;
+  final VoidCallback onBack;
+  final VoidCallback onSolved;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = (order.notReceivedNote ?? '').trim();
+    return AppCard(
+      color: AppColors.placedBg,
+      borderColor: AppColors.primary,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconText(icon: AppIcons.warning, text: S.notArrivedTitle, style: AppText.itemTitle),
+          if (order.notReceivedAt != null)
+            Text(formatDateTime(order.notReceivedAt!), style: AppText.tabular(AppText.bodySmall)),
+          const SizedBox(height: Space.s),
+          Text(note.isEmpty ? S.noCustomerNote : S.customerNote(note), style: AppText.body),
+          const SizedBox(height: Space.m),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: [
+              AppButton.tonal(
+                label: S.callCustomer,
+                icon: AppIcons.call,
+                onPressed: () => callNumber(order.customerPhone),
+              ),
+              AppButton.outlined(label: S.backToOut, icon: AppIcons.outForDelivery, onPressed: busy ? null : onBack),
+              AppButton(label: S.problemSolved, icon: AppIcons.delivered, loading: busy, onPressed: onSolved),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/formatters.dart';
 import '../core/icons.dart';
+import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart' show prefs;
+import '../data/catalog_repo.dart' show contactNumberProvider;
 import '../data/models.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
@@ -40,18 +42,33 @@ class DismissedReviews extends Notifier<Set<String>> {
 
 final dismissedReviewsProvider = NotifierProvider<DismissedReviews, Set<String>>(DismissedReviews.new);
 
-/// The review prompt shows on delivered orders without a review until sent or dismissed.
+/// The review prompt shows on delivered orders without a review until sent or
+/// dismissed, once "Did you get it?" is answered or has gone, and never while
+/// the customer says the order didn't arrive.
 bool wantsReview(Order o, Set<String> dismissed) =>
-    o.status == OrderStatus.delivered && o.review == null && !dismissed.contains(o.id);
+    o.status == OrderStatus.delivered &&
+    o.review == null &&
+    !dismissed.contains(o.id) &&
+    !o.reportedNotReceived &&
+    !asksIfReceived(o);
 
-/// The "I received my order" button shows while the order is on its way, and
-/// for a day after the admin marked it delivered if the customer hasn't confirmed.
-bool canConfirmReceived(Order o) {
-  if (o.confirmedByCustomer) return false;
-  if (o.status == OrderStatus.outForDelivery) return true;
+/// "I received my order" is an optional extra while the order is on its way.
+bool canConfirmReceived(Order o) => !o.confirmedByCustomer && o.status == OrderStatus.outForDelivery;
+
+/// After the admin marked it delivered: "Did you get it?" for 24 hours,
+/// until the customer answers.
+bool asksIfReceived(Order o) {
   final at = o.deliveredAt;
-  return o.status == OrderStatus.delivered && at != null && DateTime.now().difference(at).inHours < 24;
+  return o.status == OrderStatus.delivered &&
+      !o.confirmedByCustomer &&
+      !o.reportedNotReceived &&
+      at != null &&
+      DateTime.now().difference(at).inHours < 24;
 }
+
+/// The card shown on a delivered order: the question, or, after "No", that
+/// we are checking.
+bool showsDeliveredCheck(Order o) => asksIfReceived(o) || (o.status == OrderStatus.delivered && o.reportedNotReceived);
 
 void _refresh(WidgetRef ref, String orderId) {
   ref.invalidate(ownOrderProvider(orderId));
@@ -108,6 +125,158 @@ class _ReceivedCardState extends ConsumerState<ReceivedCard> {
         AppButton(label: S.receivedButton, icon: AppIcons.delivered, loading: _busy, expand: true, onPressed: _confirm),
       ],
     ),
+  );
+}
+
+/// "Your order was delivered. Did you get it?" Yes confirms it, and the review
+/// follows. No asks for an optional note and tells the shop. After that, or if
+/// it can't be reported from here, Call and WhatsApp.
+class DeliveredCheckCard extends ConsumerStatefulWidget {
+  const DeliveredCheckCard({super.key, required this.order});
+  final Order order;
+
+  @override
+  ConsumerState<DeliveredCheckCard> createState() => _DeliveredCheckCardState();
+}
+
+class _DeliveredCheckCardState extends ConsumerState<DeliveredCheckCard> {
+  bool _busy = false;
+  bool _cannotReport = false;
+
+  Future<void> _yes() async {
+    final o = widget.order;
+    setState(() => _busy = true);
+    try {
+      await ref.read(orderRepoProvider).confirmReceived(o.id);
+      if (mounted) AppSnackbar.show(context, S.receivedDone);
+    } on OrderActionException {
+      if (mounted) AppSnackbar.show(context, S.cannotConfirm);
+    } catch (_) {
+      if (mounted) AppSnackbar.show(context, S.somethingWrong);
+    } finally {
+      _refresh(ref, o.id);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _no() async {
+    final o = widget.order;
+    final note = await AppDialog.show<String>(context, title: S.notReceivedTitle, builder: (_) => const _NoteForm());
+    if (note == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(orderRepoProvider).reportNotReceived(o.id, note);
+    } on OrderActionException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'CANNOT_REPORT') {
+        setState(() => _cannotReport = true);
+      } else {
+        AppSnackbar.show(context, S.somethingWrong);
+      }
+    } catch (_) {
+      if (mounted) AppSnackbar.show(context, S.somethingWrong);
+    } finally {
+      _refresh(ref, o.id);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = ref.watch(contactNumberProvider);
+    final o = widget.order;
+    final contact = Wrap(
+      spacing: Space.s,
+      runSpacing: Space.s,
+      children: [
+        AppButton(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
+        AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
+      ],
+    );
+    if (o.reportedNotReceived || _cannotReport) {
+      return AppCard(
+        color: AppColors.placedBg,
+        borderColor: AppColors.placedBg,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: IconText(
+                icon: o.reportedNotReceived ? AppIcons.rider : AppIcons.call,
+                text: o.reportedNotReceived ? S.checkingWithRider : S.callAboutOrder,
+              ),
+            ),
+            const SizedBox(height: Space.m),
+            contact,
+          ],
+        ),
+      );
+    }
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(header: true, child: const Text(S.gotItTitle, style: AppText.itemTitle)),
+          const SizedBox(height: Space.m),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: [
+              AppButton(label: S.yesGotIt, icon: AppIcons.delivered, loading: _busy, onPressed: _yes),
+              AppButton.outlined(label: S.noDidntGet, onPressed: _busy ? null : _no),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Optional note for "I didn't get it". Pops with the text, empty allowed.
+class _NoteForm extends StatefulWidget {
+  const _NoteForm();
+
+  @override
+  State<_NoteForm> createState() => _NoteFormState();
+}
+
+class _NoteFormState extends State<_NoteForm> {
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text(S.notReceivedHelp, style: AppText.body),
+      const SizedBox(height: Space.m),
+      AppTextField(
+        label: S.notReceivedNoteLabel,
+        controller: _note,
+        optional: true,
+        maxLines: 4,
+        minLines: 2,
+        maxLength: 300,
+        autofocus: true,
+      ),
+      const SizedBox(height: Space.m),
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: Space.s,
+        runSpacing: Space.s,
+        children: [
+          AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop()),
+          AppButton(label: S.sendReport, onPressed: () => Navigator.of(context).pop(_note.text.trim())),
+        ],
+      ),
+    ],
   );
 }
 

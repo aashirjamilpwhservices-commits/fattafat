@@ -210,6 +210,21 @@ class AdminRepo {
 
   Future<List<Order>> placedOrders() => orders(status: OrderStatus.placed);
 
+  /// Orders the customer says didn't arrive, oldest report first.
+  Future<List<Order>> reportedOrders() async {
+    final rows = await supa
+        .from('orders')
+        .select(_orderSelect)
+        .not('not_received_at', 'is', null)
+        .order('not_received_at')
+        .limit(50);
+    return rows.map(Order.fromJson).toList();
+  }
+
+  Future<void> resolveNotReceived(String orderId) async {
+    await supa.rpc('resolve_not_received', params: {'p_order_id': orderId});
+  }
+
   Future<Order?> order(String id) async {
     final row = await supa.from('orders').select(_orderSelect).eq('id', id).maybeSingle();
     return row == null ? null : Order.fromJson(row);

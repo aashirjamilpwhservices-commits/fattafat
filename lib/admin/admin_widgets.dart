@@ -14,6 +14,7 @@ import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import 'image_tools.dart';
+import 'photo_crop.dart';
 
 import 'package:flutter/foundation.dart' show listEquals;
 
@@ -146,9 +147,21 @@ class _PhotoFieldState extends ConsumerState<PhotoField> {
   Future<void> _pick() async {
     final file = await pickImageFile();
     if (file == null || !mounted) return;
+    // A square crop with move and zoom: shop cards and item photos are square.
+    ({double x, double y, double w, double h})? crop;
+    try {
+      final img = await readImage(file);
+      if (!mounted) return;
+      final r = await chooseSquare(context, img.bytes, img.width, img.height);
+      if (r == null || !mounted) return;
+      crop = (x: r.left, y: r.top, w: r.width, h: r.height);
+    } catch (_) {
+      if (mounted) AppSnackbar.show(context, S.photoFailed);
+      return;
+    }
     setState(() => _progress = 0);
     try {
-      final prepared = await prepareImage(file);
+      final prepared = await prepareImage(file, crop: crop);
       final url = await ref
           .read(adminRepoProvider)
           .uploadImage(

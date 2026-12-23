@@ -34,14 +34,30 @@ Future<web.File?> pickImageFile() {
 const maxSide = 1200;
 const maxBytes = 300 * 1024;
 
-/// Resizes to at most 1200 px on the long side and compresses to WebP
-/// (or JPEG where WebP isn't supported) under 300 KB.
-Future<PreparedImage> prepareImage(web.File file) async {
+/// The file's bytes and its size in pixels, for the square crop.
+Future<({Uint8List bytes, int width, int height})> readImage(web.File file) async {
+  final buf = await file.arrayBuffer().toDart;
   final url = web.URL.createObjectURL(file);
   try {
     final img = web.HTMLImageElement()..src = url;
     await img.decode().toDart;
-    final w = img.naturalWidth, h = img.naturalHeight;
+    return (bytes: buf.toDart.asUint8List(), width: img.naturalWidth, height: img.naturalHeight);
+  } finally {
+    web.URL.revokeObjectURL(url);
+  }
+}
+
+/// Resizes to at most 1200 px on the long side and compresses to WebP
+/// (or JPEG where WebP isn't supported) under 300 KB. With [crop] (in the
+/// photo's pixels) only that part is kept.
+Future<PreparedImage> prepareImage(web.File file, {({double x, double y, double w, double h})? crop}) async {
+  final url = web.URL.createObjectURL(file);
+  try {
+    final img = web.HTMLImageElement()..src = url;
+    await img.decode().toDart;
+    final sx = crop?.x ?? 0.0, sy = crop?.y ?? 0.0;
+    final sw = crop?.w ?? img.naturalWidth.toDouble(), sh = crop?.h ?? img.naturalHeight.toDouble();
+    final w = sw.round(), h = sh.round();
     final scale = (w > h ? w : h) > maxSide ? maxSide / (w > h ? w : h) : 1.0;
     var tw = (w * scale).round(), th = (h * scale).round();
 
@@ -52,7 +68,7 @@ Future<PreparedImage> prepareImage(web.File file) async {
       final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D;
       ctx.fillStyle = '#FFFFFF'.toJS;
       ctx.fillRect(0, 0, tw, th);
-      ctx.drawImage(img, 0, 0, tw, th);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
 
       for (final q in [0.82, 0.72, 0.6, 0.5]) {
         for (final type in ['image/webp', 'image/jpeg']) {

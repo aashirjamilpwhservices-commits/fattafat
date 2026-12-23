@@ -46,11 +46,8 @@ class SiteFooter extends ConsumerWidget {
             _Link(S.allShops, () => context.go('/?s=shops')),
             _Link(S.navOrders, () => context.go('/orders')),
             _Link(S.navCart, () => context.go('/cart')),
+            _Link(S.privacyLink, () => context.go('/privacy')),
           ],
-        );
-        final help = _Column(
-          title: S.footerHelp,
-          links: [_Link(S.howItWorks, () => context.go('/?s=how')), _Link(S.privacyLink, () => context.go('/privacy'))],
         );
         final contact = _Column(
           title: S.footerContact,
@@ -73,7 +70,6 @@ class SiteFooter extends ConsumerWidget {
                   Expanded(flex: 3, child: about),
                   const SizedBox(width: Space.xl),
                   Expanded(flex: 2, child: order),
-                  Expanded(flex: 2, child: help),
                   Expanded(flex: 3, child: contact),
                 ],
               )
@@ -87,11 +83,9 @@ class SiteFooter extends ConsumerWidget {
                     children: [
                       Expanded(child: order),
                       const SizedBox(width: Space.l),
-                      Expanded(child: help),
+                      Expanded(child: contact),
                     ],
                   ),
-                  const SizedBox(height: Space.xl),
-                  contact,
                 ],
               );
 

@@ -23,6 +23,7 @@ import '../widgets/money.dart';
 import '../widgets/shop_image.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
+import 'active_orders_bar.dart';
 import 'add_to_cart.dart';
 import 'location_bar.dart';
 
@@ -121,6 +122,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     ref.invalidate(storeStatusProvider);
     ref.invalidate(restaurantsProvider);
     ref.invalidate(shopItemsProvider);
+    ref.invalidate(storeTypesProvider);
+    ref.invalidate(myOrdersProvider);
     await ref.read(restaurantsProvider.future);
   }
 
@@ -134,9 +137,15 @@ class _HomePageState extends ConsumerState<HomePage> {
     final compact = width < Breakpoints.expanded;
 
     final all = restaurants.value ?? const <RestaurantSummary>[];
+    // Every type that is turned on, in the admin's order, even with no shop
+    // yet; until they load, the types of the shops on screen.
+    final typeList = ref.watch(storeTypesProvider).value;
     final types = <String, ({String name, String? icon})>{
-      for (final r in all)
-        if (r.storeTypeId != null) r.storeTypeId!: (name: r.storeType ?? '', icon: r.storeTypeIcon),
+      if (typeList != null)
+        for (final t in typeList) t.id: (name: t.name, icon: t.icon)
+      else
+        for (final r in all)
+          if (r.storeTypeId != null) r.storeTypeId!: (name: r.storeType ?? '', icon: r.storeTypeIcon),
     };
     final type = types.containsKey(_type) ? _type : null;
     final shops = type == null ? all : all.where((r) => r.storeTypeId == type).toList();
@@ -159,10 +168,8 @@ class _HomePageState extends ConsumerState<HomePage> {
         : orders.where((o) => o.status == OrderStatus.delivered && byId.containsKey(o.restaurantId)).firstOrNull;
 
     final hero = _Hero(status: status, onFindFood: _findFood);
-    final activeCards = <Widget>[
-      for (final o in active) _ActiveOrderCard(order: o),
-      if (lastDelivered != null) _OrderAgainCard(order: lastDelivered),
-    ];
+    // Active orders float in one bar at the bottom, so the hero never moves.
+    final orderAgain = lastDelivered == null ? null : _OrderAgainCard(order: lastDelivered);
     final how = KeyedSubtree(
       key: _howKey,
       child: _HowItWorks(compact: compact),
@@ -185,8 +192,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
 
     final sections = compact
-        ? <Widget>[hero, ...activeCards, ?typeChips, search, ?pickRow, shopList, how]
-        : <Widget>[...activeCards, hero, how, ?typeChips, search, ?pickRow, shopList];
+        ? <Widget>[hero, ?typeChips, search, ?orderAgain, ?pickRow, shopList, how]
+        : <Widget>[hero, how, ?typeChips, search, ?orderAgain, ?pickRow, shopList];
 
     if (_pending != null && restaurants.hasValue) _scrollToPending();
     if (!_handedOver && (restaurants.hasValue || restaurants.hasError)) {
@@ -197,6 +204,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     return PageScaffold(
       controller: _scroll,
       onRefresh: _reload,
+      floating: active.isEmpty || ref.watch(orderBarDismissedProvider) == orderBarKey(active)
+          ? null
+          : ActiveOrdersBar(orders: active),
       children: [
         for (final (i, s) in sections.indexed) ...[
           if (i > 0) SizedBox(height: identical(s, how) && !compact ? Space.xl : Space.betweenSections),
@@ -462,48 +472,6 @@ class _MosaicState extends State<_Mosaic> with SingleTickerProviderStateMixin {
 }
 
 // ---------------------------------------------------------------- Orders
-
-class _ActiveOrderCard extends StatelessWidget {
-  const _ActiveOrderCard({required this.order});
-  final Order order;
-
-  @override
-  Widget build(BuildContext context) {
-    final o = order;
-    return AppCard(
-      color: AppColors.primaryContainer,
-      borderColor: AppColors.primaryContainer,
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${S.activeOrder} ${o.orderNumber}', style: AppText.itemTitle),
-                const SizedBox(height: Space.xs),
-                Wrap(
-                  spacing: Space.s,
-                  runSpacing: Space.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    StatusChip(status: o.status),
-                    Text(o.restaurantName, style: AppText.bodySmall),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: Space.m),
-          AppButton(
-            label: S.track,
-            semanticLabel: '${S.track} ${o.orderNumber}',
-            onPressed: () => context.go('/order/${o.id}'),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _OrderAgainCard extends ConsumerWidget {
   const _OrderAgainCard({required this.order});
@@ -923,13 +891,12 @@ class _ShopSections extends ConsumerWidget {
   final Future<void> Function() onRetry;
   final String? typeName;
 
-  static int columns(double width) => width >= 1024
+  /// Two square cards in a row on phones, three from 600 px, four from 1200 px.
+  static int columns(double width) => width >= Breakpoints.large
       ? 4
-      : width >= Breakpoints.expanded
-      ? 3
       : width >= Breakpoints.medium
-      ? 2
-      : 1;
+      ? 3
+      : 2;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -952,6 +919,16 @@ class _ShopSections extends ConsumerWidget {
       return EmptyState(
         icon: AppIcons.store,
         message: S.comingSoon,
+        helper: S.comingSoonHelp,
+        actionLabel: S.whatsappUs,
+        actionIcon: AppIcons.whatsapp,
+        onAction: () => whatsappNumber(phone),
+      );
+    }
+    if (shops.isEmpty && typeName != null) {
+      return EmptyState(
+        icon: AppIcons.store,
+        message: S.typeComingSoon(typeName!),
         helper: S.comingSoonHelp,
         actionLabel: S.whatsappUs,
         actionIcon: AppIcons.whatsapp,
@@ -1018,14 +995,7 @@ class RestaurantCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ShopImage(
-            id: r.id,
-            name: r.name,
-            imageUrl: r.imageUrl,
-            typeIcon: r.storeTypeIcon,
-            height: Sizes.shopCardImage,
-            greyed: muted,
-          ),
+          ShopImage(id: r.id, name: r.name, imageUrl: r.imageUrl, typeIcon: r.storeTypeIcon, greyed: muted),
           Padding(
             padding: const EdgeInsets.all(Space.m),
             child: Column(
@@ -1074,7 +1044,7 @@ class _CardSkeleton extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Skeleton.box(height: Sizes.shopCardImage),
+        AspectRatio(aspectRatio: 1, child: Skeleton.box(height: double.infinity)),
         Padding(padding: EdgeInsets.all(Space.m), child: SkeletonLines(lines: 2)),
       ],
     ),
