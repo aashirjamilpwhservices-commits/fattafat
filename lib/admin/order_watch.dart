@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
@@ -21,14 +22,21 @@ import '../widgets/layout.dart';
 
 class OrderWatchState {
   const OrderWatchState({
-    this.shiftStarted = false,
-    this.muted = false,
+    this.soundOn = true,
+    this.unlocked = false,
+    this.storeOpen = false,
     this.placedIds = const {},
     this.acked = const {},
   });
 
-  final bool shiftStarted;
-  final bool muted;
+  /// The bell: the admin's choice, remembered on this device.
+  final bool soundOn;
+
+  /// The browser allows sound (after the first tap or key press).
+  final bool unlocked;
+
+  /// Customers can order. The live line and the screen stay awake meanwhile.
+  final bool storeOpen;
 
   /// Orders currently in `placed`, and `nr:<id>` for each order the customer
   /// says didn't arrive. Both ring until the order is opened.
@@ -39,15 +47,24 @@ class OrderWatchState {
 
   Set<String> get newIds => placedIds.difference(acked);
   int get newCount => newIds.length;
-  bool get ringing => shiftStarted && !muted && newCount > 0;
+  bool get ringing => soundOn && unlocked && newCount > 0;
 
-  OrderWatchState copyWith({bool? shiftStarted, bool? muted, Set<String>? placedIds, Set<String>? acked}) =>
-      OrderWatchState(
-        shiftStarted: shiftStarted ?? this.shiftStarted,
-        muted: muted ?? this.muted,
-        placedIds: placedIds ?? this.placedIds,
-        acked: acked ?? this.acked,
-      );
+  /// Only when sound is wanted, the browser still blocks it, and orders can come in.
+  bool get needsTap => soundOn && !unlocked && storeOpen;
+
+  OrderWatchState copyWith({
+    bool? soundOn,
+    bool? unlocked,
+    bool? storeOpen,
+    Set<String>? placedIds,
+    Set<String>? acked,
+  }) => OrderWatchState(
+    soundOn: soundOn ?? this.soundOn,
+    unlocked: unlocked ?? this.unlocked,
+    storeOpen: storeOpen ?? this.storeOpen,
+    placedIds: placedIds ?? this.placedIds,
+    acked: acked ?? this.acked,
+  );
 }
 
 /// Never miss an order. Follows the shared live service (Realtime plus the
@@ -55,10 +72,12 @@ class OrderWatchState {
 /// the tone once when a customer confirms delivery or leaves a review.
 class OrderWatch extends Notifier<OrderWatchState> {
   static const _ackKey = 'ff_acked_orders';
+  static const _soundKey = 'ff_admin_sound';
   late final AdminRepo _repo = ref.read(adminRepoProvider);
   final _tone = Tone.instance;
   JSObject? _wakeLock;
   StreamSubscription<LiveChange>? _changes;
+  StreamSubscription<void>? _unlocks;
   void Function()? _unlisten;
 
   /// Customer confirmations and reviews already announced.
@@ -76,18 +95,46 @@ class OrderWatch extends Notifier<OrderWatchState> {
     ref.onDispose(_dispose);
     ref.listen(liveOrdersProvider, (_, _) => refresh());
     ref.listen(liveReviewsProvider, (_, _) => _checkCustomerEvents());
+    ref.listen(adminSettingsProvider, (_, next) {
+      final open = next.value?.isOpen;
+      if (open != null && open != state.storeOpen) {
+        state = state.copyWith(storeOpen: open);
+        _syncShift();
+      }
+    });
     Future.microtask(_start);
-    return OrderWatchState(acked: acked);
+    return OrderWatchState(acked: acked, soundOn: prefs.getBool(_soundKey) ?? true, unlocked: _tone.unlocked);
   }
 
   void _start() {
     _changes = ref.read(liveProvider.notifier).changes.listen(_onChange);
+    // The first tap or key press anywhere in admin turns the sound on.
+    _unlocks = _tone.onUnlocked.listen((_) {
+      state = state.copyWith(unlocked: true);
+      _sync();
+    });
+    _tone.unlockOnTaps();
+    if (_tone.unlocked != state.unlocked) state = state.copyWith(unlocked: _tone.unlocked);
     _unlisten = listenPageEvents(
       onVisible: () {
-        if (state.shiftStarted) _requestWakeLock();
+        if (state.storeOpen) _requestWakeLock();
       },
     );
+    final open = ref.read(adminSettingsProvider).value?.isOpen;
+    if (open != null) state = state.copyWith(storeOpen: open);
+    _syncShift();
     refresh();
+  }
+
+  /// While the store is open: keep the live line open in the background and
+  /// the screen awake, as Start shift used to.
+  void _syncShift() {
+    ref.read(liveProvider.notifier).keepOpen('admin-shift', state.storeOpen);
+    if (state.storeOpen) {
+      _requestWakeLock();
+    } else {
+      _releaseWakeLock();
+    }
   }
 
   void _onChange(LiveChange c) {
@@ -103,7 +150,7 @@ class OrderWatch extends Notifier<OrderWatchState> {
   void _announce(String key, Object? at) {
     final when = DateTime.tryParse('$at');
     if (when == null || when.isBefore(_since) || !_announced.add(key)) return;
-    if (state.shiftStarted && !state.muted) _tone.playOnce();
+    if (state.soundOn && state.unlocked) _tone.playOnce();
   }
 
   /// Backup for missed Realtime messages.
@@ -148,19 +195,16 @@ class OrderWatch extends Notifier<OrderWatchState> {
 
   void _saveAcks() => prefs.setString(_ackKey, jsonEncode(state.acked.toList()));
 
-  /// Must be called from a tap: unlocks audio, plays a test sound and
-  /// keeps the screen awake where supported.
-  Future<void> startShift() async {
-    await _tone.unlock();
-    _tone.test();
-    state = state.copyWith(shiftStarted: true, muted: false);
-    ref.read(liveProvider.notifier).keepOpen('admin-shift', true);
-    _requestWakeLock();
-    _sync();
-  }
-
-  void toggleMute() {
-    state = state.copyWith(muted: !state.muted);
+  /// The bell. Turning it on is a tap, so it also unlocks sound, and plays
+  /// a test tone to show it works.
+  Future<void> setSound(bool on) async {
+    prefs.setBool(_soundKey, on);
+    state = state.copyWith(soundOn: on);
+    if (on) {
+      await _tone.unlock();
+      _tone.test();
+      state = state.copyWith(unlocked: _tone.unlocked);
+    }
     _sync();
   }
 
@@ -176,6 +220,7 @@ class OrderWatch extends Notifier<OrderWatchState> {
   }
 
   Future<void> _requestWakeLock() async {
+    if (_wakeLock != null && !(_wakeLock!.getProperty<JSBoolean?>('released'.toJS)?.toDart ?? true)) return;
     try {
       final nav = web.window.navigator as JSObject;
       if (!nav.has('wakeLock')) return;
@@ -185,20 +230,27 @@ class OrderWatch extends Notifier<OrderWatchState> {
     } catch (_) {}
   }
 
-  void _dispose() {
-    _tone.stopLoop();
-    _changes?.cancel();
-    _unlisten?.call();
+  void _releaseWakeLock() {
     try {
       _wakeLock?.callMethod<JSAny?>('release'.toJS);
     } catch (_) {}
+    _wakeLock = null;
+  }
+
+  void _dispose() {
+    _tone.stopLoop();
+    _changes?.cancel();
+    _unlocks?.cancel();
+    _unlisten?.call();
+    _releaseWakeLock();
     web.document.title = S.appName;
   }
 }
 
 final orderWatchProvider = NotifierProvider<OrderWatch, OrderWatchState>(OrderWatch.new);
 
-/// Sound-off bar, connection-lost bar and the Start shift button.
+/// Connection lost, "Tap anywhere to hear new orders" (only when sound is
+/// really blocked and the store is open), and the new orders count.
 class OrderWatchBars extends ConsumerWidget {
   const OrderWatchBars({super.key});
 
@@ -206,7 +258,6 @@ class OrderWatchBars extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(orderWatchProvider);
     final connected = ref.watch(liveProvider.select((l) => l.connected));
-    final n = ref.read(orderWatchProvider.notifier);
     final width = MediaQuery.sizeOf(context).width;
     final pad = EdgeInsets.fromLTRB(Space.pageMargin(width), Space.s, Space.pageMargin(width), 0);
     return Column(
@@ -218,36 +269,45 @@ class OrderWatchBars extends ConsumerWidget {
             padding: pad,
             child: const InfoBanner.warning(text: S.reconnecting, icon: AppIcons.wifiOff),
           ),
-        if (!s.shiftStarted)
+        if (s.needsTap)
           Padding(
             padding: pad,
-            child: InfoBanner.warning(
-              text: S.soundOff,
+            child: const IconText(
               icon: AppIcons.volumeOff,
-              action: AppButton(
-                label: S.startShift,
-                icon: AppIcons.play,
-                onPressed: () async {
-                  await n.startShift();
-                  if (context.mounted) AppSnackbar.show(context, S.shiftStarted);
-                },
-              ),
+              text: S.tapToHear,
+              color: AppColors.placedFg,
+              style: AppText.label,
             ),
-          )
-        else if (s.newCount > 0)
+          ),
+        if (s.newCount > 0)
           Padding(
             padding: pad,
             child: InfoBanner.error(
               text: S.newOrdersTitle(s.newCount),
-              icon: AppIcons.volumeOn,
-              action: AppButton.tonal(
-                label: s.muted ? S.unmute : S.mute,
-                icon: s.muted ? AppIcons.volumeOn : AppIcons.volumeOff,
-                onPressed: n.toggleMute,
-              ),
+              icon: s.soundOn ? AppIcons.volumeOn : AppIcons.volumeOff,
+              action: AppButton.tonal(label: S.openOrders, onPressed: () => context.go('/admin/orders')),
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The bell in the top bar: Sound on or Sound off, remembered on this device.
+class SoundButton extends ConsumerWidget {
+  const SoundButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(orderWatchProvider.select((s) => s.soundOn));
+    return IconButton(
+      tooltip: on ? S.soundOnLabel : S.soundOffLabel,
+      icon: Icon(on ? AppIcons.notifications : AppIcons.notificationsOff, fill: on ? 1 : 0),
+      color: on ? AppColors.primary : AppColors.textMuted,
+      onPressed: () async {
+        await ref.read(orderWatchProvider.notifier).setSound(!on);
+        if (context.mounted) AppSnackbar.show(context, on ? S.soundTurnedOff : S.soundTurnedOn);
+      },
     );
   }
 }

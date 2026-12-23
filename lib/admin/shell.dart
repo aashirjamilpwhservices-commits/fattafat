@@ -76,6 +76,10 @@ class AdminShell extends ConsumerWidget {
         appBar: AppBar(
           titleSpacing: Space.l,
           title: const Wordmark(),
+          actions: const [
+            SoundButton(),
+            SizedBox(width: Space.s),
+          ],
           bottom: const PreferredSize(preferredSize: Size.fromHeight(Sizes.border), child: Divider()),
         ),
         body: body,
@@ -109,7 +113,7 @@ class AdminShell extends ConsumerWidget {
           onDestinationSelected: (i) => context.go(_all[i].path),
           header: const Padding(
             padding: EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.l),
-            child: Align(alignment: Alignment.centerLeft, child: Wordmark()),
+            child: Row(children: [Wordmark(), Spacer(), SoundButton()]),
           ),
           footer: Padding(
             padding: const EdgeInsets.all(Space.m),
@@ -134,7 +138,13 @@ class AdminShell extends ConsumerWidget {
         minWidth: Sizes.railWidth,
         leading: const Padding(
           padding: EdgeInsets.symmetric(vertical: Space.l),
-          child: LogoIcon(),
+          child: Column(
+            children: [
+              LogoIcon(),
+              SizedBox(height: Space.s),
+              SoundButton(),
+            ],
+          ),
         ),
         trailing: Expanded(
           child: Align(

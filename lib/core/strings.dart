@@ -546,11 +546,13 @@ abstract final class S {
 
   // Admin: orders
   static const ordersTitle = 'Orders';
-  static const startShift = 'Start shift';
-  static const shiftStarted = 'Shift started. Sound is on.';
-  static const soundOff = 'Sound is off. Tap Start shift to hear new orders.';
-  static const mute = 'Mute alarm';
-  static const unmute = 'Turn alarm on';
+  static const tapToHear = 'Tap anywhere to hear new orders';
+  static const soundOnLabel = 'Sound on';
+  static const soundOffLabel = 'Sound off';
+  static const orderSound = 'Order sound';
+  static const soundTurnedOn = 'Sound is on. You will hear new orders.';
+  static const soundTurnedOff = 'Sound is off. New orders will not ring.';
+  static const openOrders = 'Open orders';
   static const connectionLost = 'Connection lost. Trying to reconnect.';
   static const reconnecting = 'Reconnecting…';
   static const changedElsewhereTitle = 'Changed on another device';

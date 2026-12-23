@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:math' as math;
 
@@ -16,11 +17,43 @@ class Tone {
   /// True once a tap has allowed sound in this page.
   bool get unlocked => _ctx?.state == 'running';
 
+  final _unlockedEvents = StreamController<void>.broadcast();
+
+  /// Fires when sound becomes allowed.
+  Stream<void> get onUnlocked => _unlockedEvents.stream;
+
   Future<void> unlock() async {
+    final before = unlocked;
     try {
       _ctx ??= web.AudioContext();
       await _ctx!.resume().toDart;
     } catch (_) {}
+    if (!before && unlocked) _unlockedEvents.add(null);
+  }
+
+  JSFunction? _tapListener;
+  static const _tapEvents = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+
+  /// Turns sound on at the next tap or key press anywhere on the page, and
+  /// keeps trying on each one until the browser allows it. Browsers count a
+  /// different event as the tap on phones and computers, so all are tried.
+  void unlockOnTaps() {
+    if (unlocked || _tapListener != null) return;
+    final listener = ((web.Event _) {
+      unlock().then((_) {
+        if (!unlocked) return;
+        final l = _tapListener;
+        if (l == null) return;
+        for (final t in _tapEvents) {
+          web.document.removeEventListener(t, l, true.toJS);
+        }
+        _tapListener = null;
+      });
+    }).toJS;
+    _tapListener = listener;
+    for (final t in _tapEvents) {
+      web.document.addEventListener(t, listener, true.toJS);
+    }
   }
 
   /// Three short beeps, about 2 seconds with the fade, played once.

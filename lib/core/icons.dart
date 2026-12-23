@@ -74,6 +74,7 @@ abstract final class AppIcons {
   static const IconData category = Symbols.category_rounded;
   static const IconData openExternal = Symbols.open_in_new_rounded;
   static const IconData notifications = Symbols.notifications_active_rounded;
+  static const IconData notificationsOff = Symbols.notifications_off_rounded;
   static const IconData grid = Symbols.apps_rounded;
   static const IconData pickFood = Symbols.storefront_rounded;
   static const IconData addPhoto = Symbols.add_a_photo_rounded;

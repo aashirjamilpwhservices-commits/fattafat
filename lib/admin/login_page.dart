@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/icons.dart';
 import '../core/strings.dart';
+import '../core/tone.dart';
 import '../core/supa.dart';
 import '../core/tokens.dart';
 import '../data/admin_repo.dart';
@@ -31,6 +32,13 @@ class _AdminLoginPageState extends ConsumerState<AdminLoginPage> {
   String? _emailError;
   String? _passwordError;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Typing or tapping Sign in already turns on the order sound.
+    Tone.instance.unlockOnTaps();
+  }
 
   @override
   void dispose() {
