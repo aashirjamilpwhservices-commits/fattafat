@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../core/map_config.dart';
+import '../core/boot.dart';
 import '../core/supa.dart';
 import 'cart.dart';
 import 'live.dart';
@@ -44,7 +45,11 @@ class LocationRepo {
   }
 
   Future<List<DeliveryBand>> bands() async {
-    final rows = await supa.from('delivery_bands').select().order('up_to_km', ascending: true);
+    // The first load uses what the HTML first screen already fetched.
+    final boot = await takeBootData('bands');
+    final rows = boot is List
+        ? boot.whereType<Map<String, dynamic>>().toList()
+        : await supa.from('delivery_bands').select().order('up_to_km', ascending: true);
     return rows.map(DeliveryBand.fromJson).toList();
   }
 

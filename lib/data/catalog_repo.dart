@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/boot.dart';
 import '../core/supa.dart';
 import 'models.dart';
 import 'live.dart';
@@ -10,16 +11,24 @@ class CatalogRepo {
   const CatalogRepo();
 
   Future<StoreStatus> storeStatus() async {
+    // The first load uses what the HTML first screen already fetched.
+    final boot = await takeBootData('status');
+    if (boot is List && boot.isNotEmpty && boot.first is Map<String, dynamic>) {
+      return StoreStatus.fromJson(boot.first as Map<String, dynamic>);
+    }
     final row = await supa.from('store_status').select().single();
     return StoreStatus.fromJson(row);
   }
 
   Future<List<RestaurantSummary>> restaurants() async {
-    final rows = await supa
-        .from('restaurant_list')
-        .select()
-        .order('sort_order', ascending: true)
-        .order('name', ascending: true);
+    final boot = await takeBootData('restaurants');
+    final rows = boot is List
+        ? boot.whereType<Map<String, dynamic>>().toList()
+        : await supa
+              .from('restaurant_list')
+              .select()
+              .order('sort_order', ascending: true)
+              .order('name', ascending: true);
     final list = rows.map(RestaurantSummary.fromJson).toList();
     // Open ones first, then sort_order.
     list.sort((a, b) {

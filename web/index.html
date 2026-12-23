@@ -4,13 +4,13 @@
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Order food from Talagang restaurants. Cash on delivery.">
+  <meta name="description" content="Order from Talagang shops. Cash on delivery.">
   <meta name="theme-color" content="#C62F1B">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="FattaFat">
   <meta property="og:title" content="FattaFat">
-  <meta property="og:description" content="Food delivery in Talagang">
+  <meta property="og:description" content="Delivery from Talagang shops">
   <meta property="og:url" content="%SITE_URL%/">
   <meta property="og:image" content="%SITE_URL%/og.png">
   <meta property="og:image:width" content="1200">
@@ -25,37 +25,393 @@
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
   <title>FattaFat</title>
+
+  <!-- Start every download at once: the app code, its fonts and the database. -->
+  <link rel="preconnect" href="%SUPABASE_URL%" crossorigin>
+  <link rel="preload" href="APP_DIR/main.dart.js" as="script">
+  <link rel="preload" href="APP_DIR/assets/assets/fonts/GoogleSansFlex-400.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="APP_DIR/assets/assets/fonts/GoogleSansFlex-500.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="APP_DIR/assets/assets/fonts/GoogleSansFlex-700.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="APP_DIR/assets/packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf" as="font" type="font/ttf" crossorigin>
+  <script>
+    // CanvasKit comes in two builds; preload the one Flutter will pick
+    // (the same test as flutter.js: Chrome and Edge get the smaller one).
+    (function () {
+      var blink = navigator.vendor === 'Google Inc.' || navigator.userAgent.indexOf('Edg/') >= 0;
+      var chromium = blink && typeof ImageDecoder !== 'undefined' &&
+        typeof Intl.v8BreakIterator !== 'undefined' && typeof Intl.Segmenter !== 'undefined';
+      var dir = 'APP_DIR/canvaskit/' + (chromium ? 'chromium/' : '');
+      [['canvaskit.js', 'script'], ['canvaskit.wasm', 'fetch']].forEach(function (f) {
+        var l = document.createElement('link');
+        l.rel = 'preload'; l.href = dir + f[0]; l.as = f[1];
+        l.crossOrigin = 'anonymous'; // as Flutter requests both
+        document.head.appendChild(l);
+      });
+    })();
+  </script>
+
   <style>
+    /* The HTML first screen: a light copy of Home that shows real shops while
+       Flutter downloads. Values come from lib/core/tokens.dart. Flutter
+       replaces it once its own Home has drawn (lib/core/boot.dart). */
+    @font-face { font-family: GSF; font-weight: 400; font-display: swap; src: url(APP_DIR/assets/assets/fonts/GoogleSansFlex-400.ttf); }
+    @font-face { font-family: GSF; font-weight: 500; font-display: swap; src: url(APP_DIR/assets/assets/fonts/GoogleSansFlex-500.ttf); }
+    @font-face { font-family: GSF; font-weight: 700; font-display: swap; src: url(APP_DIR/assets/assets/fonts/GoogleSansFlex-700.ttf); }
+    @font-face { font-family: MSR; font-display: block; src: url(APP_DIR/assets/packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf); }
     html, body { margin: 0; background: #FFFFFF; }
-    #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-      justify-content: center; gap: 24px; background: #FFFFFF; z-index: 10;
-      font-family: Roboto, Arial, sans-serif; color: #1F1B1A; }
-    #splash .name { font-size: 22px; font-weight: 700; }
-    #splash .bar { width: 160px; height: 4px; border-radius: 2px; background: #F6F3F2; overflow: hidden; }
-    #splash .bar i { display: block; width: 40%; height: 100%; background: #C62F1B; border-radius: 2px;
-      animation: ff-load 1.2s ease-in-out infinite; }
+    #ff-first { position: fixed; inset: 0; z-index: 10; background: #FFFFFF; color: #1F1B1A; overflow: hidden;
+      font: 400 16px/24px GSF, Roboto, Arial, sans-serif; display: flex; flex-direction: column;
+      -webkit-font-smoothing: antialiased; }
+    #ff-first * { box-sizing: border-box; }
+    :where(#ff-first) .i { font-family: MSR; font-weight: normal; font-style: normal; line-height: 1; font-size: 24px;
+      display: inline-block; font-feature-settings: 'liga'; flex: none; }
+    :where(#ff-first) .fill { font-variation-settings: 'FILL' 1; }
+    /* :where() keeps this reset weaker than the class styles below. */
+    :where(#ff-first) a, :where(#ff-first) button { color: inherit; text-decoration: none; font: inherit; background: none; border: 0;
+      padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    #ff-first :focus-visible { outline: 2px solid #1F1B1A; outline-offset: 2px; }
+    .ff-wrap { width: 100%; max-width: 1248px; margin: 0 auto; padding: 0 16px; }
+    .ff-top { height: 65px; border-bottom: 1px solid #E7E1DF; flex: none; }
+    .ff-top .ff-wrap { height: 64px; display: flex; align-items: center; padding-right: 8px; }
+    .ff-mark { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; line-height: 1.2; }
+    .ff-mark svg { width: 32px; height: 32px; }
+    .ff-sp { flex: 1; }
+    .ff-ib { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 24px; }
+    .ff-ib svg { width: 24px; height: 24px; fill: #1F1B1A; }
+    .ff-links { display: none; align-items: center; gap: 4px; margin-right: 8px; }
+    .ff-link { height: 40px; padding: 0 12px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px;
+      font-size: 14px; font-weight: 500; line-height: 20px; position: relative; }
+    .ff-link .i { font-size: 20px; }
+    .ff-link.on { background: #FDE7E3; color: #7A1A0D; }
+    .ff-badge { position: absolute; top: 2px; left: 22px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+      background: #C62F1B; color: #FFFFFF; font-size: 11px; line-height: 16px; text-align: center; font-weight: 500; }
+    .ff-badge:empty { display: none; }
+    .ff-body { flex: 1; overflow: hidden; padding: 16px 0 32px; }
+    .ff-hero { background: #C62F1B; border-radius: 24px; padding: 16px; color: #FFFFFF; display: flex; flex-direction: column; }
+    .ff-pill { width: fit-content; max-width: 100%; background: #FFFFFF; border-radius: 999px; padding: 6px 12px; display: flex; gap: 8px;
+      align-items: center; font-size: 12px; line-height: 16px; font-weight: 500; color: #1B6B3A; min-height: 28px; }
+    .ff-pill.closed { color: #1F1B1A; }
+    .ff-pill .i { font-size: 16px; }
+    .ff-pill:empty { visibility: hidden; }
+    .ff-grid > p { grid-column: 1 / -1; }
+    .ff-h1 { margin: 16px 0 0; font-size: 32px; line-height: 40px; font-weight: 700; white-space: pre-line; }
+    .ff-tag { margin: 8px 0 0; font-size: 14px; line-height: 20px; max-width: 512px; }
+    .ff-find { margin-top: 16px; max-width: 536px; min-height: 56px; background: #FFFFFF; border-radius: 999px; padding: 4px;
+      display: flex; align-items: center; color: #1F1B1A; }
+    .ff-loc { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+      border-radius: 999px; text-align: left; }
+    .ff-loc .i { color: #C62F1B; font-size: 20px; }
+    .ff-loc span:last-child { color: #5E5653; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ff-loc.set span:last-child { color: #1F1B1A; font-size: 14px; line-height: 20px; font-weight: 500; }
+    .ff-btn { height: 48px; padding: 0 24px; border-radius: 999px; background: #C62F1B; color: #FFFFFF;
+      font-size: 14px; font-weight: 600; line-height: 20px; flex: none; }
+    .ff-mosaic { margin-top: 16px; display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 12px; }
+    .ff-tile { height: 52px; border-radius: 20px; display: flex; align-items: center; justify-content: center; }
+    .ff-tile .i { font-size: 28px; }
+    .ff-tile:nth-child(n+4) { display: none; }
+    .t0 { background: #FFB81C; color: #2A1F00; } .t1 { background: #FFFFFF; color: #C62F1B; }
+    .t2, .t3 { background: #A3200F; color: #FFFFFF; } .t4 { background: #FDE7E3; color: #A3200F; } .t5 { background: #FFB81C; color: #2A1F00; }
+    .ff-sec { margin-top: 32px; }
+    .ff-h2 { margin: 0 0 12px; font-size: 18px; line-height: 24px; font-weight: 700; }
+    .ff-steps { display: grid; gap: 12px; }
+    .ff-step { background: #F6F3F2; border-radius: 16px; padding: 16px; display: flex; align-items: center; gap: 12px; }
+    .ff-step b { display: block; font-size: 14px; line-height: 20px; font-weight: 500; }
+    .ff-step small { display: block; font-size: 12px; line-height: 16px; font-weight: 500; color: #5E5653; }
+    .ff-sicon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      background: #FDE7E3; color: #C62F1B; flex: none; }
+    .ff-sicon .i { font-size: 20px; }
+    .ff-sicon.y { background: #FFB81C; color: #2A1F00; }
+    .ff-chips { display: flex; gap: 8px; overflow: hidden; }
+    .ff-chip { height: 40px; padding: 0 20px 0 16px; border-radius: 999px; border: 1px solid #E7E1DF; display: inline-flex;
+      align-items: center; gap: 12px; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; flex: none; }
+    .ff-chip .i { font-size: 18px; color: #A3200F; }
+    .ff-chip.on { background: #FDE7E3; border-color: #FDE7E3; color: #7A1A0D; }
+    .ff-label { font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: 8px; }
+    .ff-search { height: 48px; border: 1px solid #857B78; border-radius: 12px; background: #F6F3F2; display: flex;
+      align-items: center; justify-content: flex-end; padding: 0 12px; color: #5E5653; }
+    .ff-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .ff-card { border: 1px solid #E7E1DF; border-radius: 16px; overflow: hidden; background: #FFFFFF; display: block; text-align: left; }
+    .ff-img { height: 120px; background-size: cover; background-position: center; position: relative; overflow: hidden;
+      display: flex; align-items: flex-end; padding: 16px 16px 12px; }
+    .ff-img b { font-size: 44px; line-height: 1; font-weight: 800; flex: 1; }
+    .ff-img .i { font-size: 72px; opacity: .18; margin: 0 -8px -16px 0; }
+    .ff-meta { padding: 12px; }
+    .ff-name { font-size: 16px; line-height: 24px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden; }
+    .ff-line { margin-top: 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: #5E5653; }
+    .ff-line b { color: #1B6B3A; font-weight: 700; }
+    .ff-card.muted .ff-name, .ff-card.muted .ff-line b { color: #5E5653; }
+    .ff-skel { background: #F6F3F2; border-radius: 16px; }
+    .ff-card.ff-skel { height: 186px; border: 0; }
+    .ff-nav { height: 72px; flex: none; display: flex; background: #FFFFFF; box-shadow: 0 -4px 16px rgba(31,27,26,.12); }
+    .ff-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      font-size: 12px; font-weight: 500; line-height: 16px; color: #1F1B1A; position: relative; }
+    .ff-nav .ind { width: 64px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; position: relative; }
+    .ff-nav a.on .ind { background: #FDE7E3; }
+    .ff-nav .ff-badge { left: 34px; top: -2px; }
+    .ff-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 11; overflow: hidden; display: none; }
+    .ff-progress i { display: block; width: 40%; height: 100%; background: #C62F1B; animation: ff-load 1.1s ease-in-out infinite; }
+    #ff-first.busy .ff-progress { display: block; }
     @keyframes ff-load { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
-    @media (prefers-reduced-motion: reduce) { #splash .bar i { animation: none; width: 100%; } }
-    #splash .fail { display: none; flex-direction: column; align-items: center; gap: 16px;
-      text-align: center; padding: 0 24px; max-width: 320px; }
-    #splash .fail p { margin: 0; font-size: 16px; line-height: 24px; }
-    #splash .fail button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 24px;
-      background: #C62F1B; color: #FFFFFF; font: 600 14px/20px Roboto, Arial, sans-serif; cursor: pointer; }
-    #splash .fail button:focus-visible { outline: 2px solid #1F1B1A; outline-offset: 2px; }
-    #splash.failed .bar { display: none; }
-    #splash.failed .fail { display: flex; }
+    .ff-fail { display: none; position: fixed; left: 16px; right: 16px; bottom: 88px; z-index: 12; max-width: 420px; margin: 0 auto;
+      background: #1F1B1A; color: #FFFFFF; border-radius: 16px; padding: 16px; align-items: center; gap: 12px; font-size: 14px; line-height: 20px; }
+    .ff-fail p { margin: 0; flex: 1; }
+    .ff-fail button { min-height: 48px; padding: 0 16px; border-radius: 24px; background: #FFB81C; color: #2A1F00; font-weight: 600; }
+    #ff-first.failed .ff-fail { display: flex; }
+    /* Pages other than Home: a matching skeleton. Admin: a plain one. */
+    #ff-first.page .ff-home, #ff-first:not(.page) .ff-page { display: none; }
+    .ff-page .ff-skel { height: 24px; margin-bottom: 16px; }
+    .ff-page .ff-skel.big { height: 160px; }
+    #ff-first.admin .ff-top, #ff-first.admin .ff-nav { display: none; }
+    @media (min-width: 600px) {
+      .ff-wrap { padding: 0 24px; padding-right: 16px; }
+      .ff-links { display: flex; }
+      .ff-nav { display: none; }
+      .ff-grid { grid-template-columns: 1fr 1fr; gap: 16px; }
+      .ff-mosaic { grid-template-columns: repeat(6, 1fr); }
+      .ff-tile:nth-child(n+4) { display: flex; }
+      .ff-fail { bottom: 16px; }
+    }
+    @media (min-width: 840px) {
+      .ff-hero { padding: 48px; display: grid; grid-template-columns: 11fr 9fr; gap: 24px; align-items: center; }
+      .ff-h1 { margin-top: 24px; font-size: 48px; line-height: 56px; }
+      .ff-tag { margin-top: 12px; font-size: 16px; line-height: 24px; }
+      .ff-find { margin-top: 24px; }
+      .ff-mosaic { margin-top: 0; grid-template-columns: 1fr 1fr 1fr 1fr; grid-auto-rows: 96px; }
+      .ff-tile { height: 96px; } .ff-tile .i { font-size: 48px; }
+      .t1, .t5 { grid-column: span 2; }
+      .ff-grid { grid-template-columns: 1fr 1fr 1fr; }
+      .ff-steps { grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+      .ff-home .ff-steps-wide { margin-top: 24px; }
+      .ff-home .ff-steps-narrow { display: none; }
+    }
+    @media (max-width: 839px) { .ff-home .ff-steps-wide { display: none; } }
+    @media (min-width: 1024px) { .ff-grid { grid-template-columns: 1fr 1fr 1fr 1fr; } }
+    @media (prefers-reduced-motion: reduce) { .ff-progress i { animation: none; width: 100%; } }
   </style>
 </head>
 <body>
-  <div id="splash" role="status" aria-label="Loading FattaFat">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="64" height="64" aria-hidden="true"> <rect width="512" height="512" rx="116" fill="#C62F1B"/> <g transform="translate(66 0) skewX(-12)"> <path fill="#FFFFFF" d="M196 116h214a10 10 0 0 1 10 10v48a10 10 0 0 1-10 10H264v50h112a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H264v88a10 10 0 0 1-10 10h-58a10 10 0 0 1-10-10V126a10 10 0 0 1 10-10z"/> <rect x="96" y="234" width="66" height="28" rx="14" fill="#FFB81C"/> <rect x="60" y="290" width="102" height="28" rx="14" fill="#FFB81C"/> <rect x="112" y="346" width="50" height="28" rx="14" fill="#FFB81C"/> </g></svg>
-    <div class="name">FattaFat</div>
-    <div class="bar"><i></i></div>
-    <div class="fail">
-      <p>FattaFat is taking too long to open</p>
-      <button type="button" onclick="location.reload()">Try again</button>
-    </div>
+  <div id="ff-first">
+    <div class="ff-progress" aria-hidden="true"><i></i></div>
+    <header class="ff-top"><div class="ff-wrap">
+      <a class="ff-mark" href="/" aria-label="FattaFat home" data-go="/">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="116" fill="#C62F1B"/><g transform="translate(66 0) skewX(-12)"><path fill="#FFFFFF" d="M196 116h214a10 10 0 0 1 10 10v48a10 10 0 0 1-10 10H264v50h112a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H264v88a10 10 0 0 1-10 10h-58a10 10 0 0 1-10-10V126a10 10 0 0 1 10-10z"/><rect x="96" y="234" width="66" height="28" rx="14" fill="#FFB81C"/><rect x="60" y="290" width="102" height="28" rx="14" fill="#FFB81C"/><rect x="112" y="346" width="50" height="28" rx="14" fill="#FFB81C"/></g></svg>
+        <span>FattaFat</span>
+      </a>
+      <span class="ff-sp"></span>
+      <nav class="ff-links">
+        <a class="ff-link on" href="/" data-go="/"><span class="i">&#xe9b2;</span>Home</a>
+        <a class="ff-link" href="/cart" data-go="/cart"><span class="i">&#xf1cc;</span>Cart<span class="ff-badge" data-cart></span></a>
+        <a class="ff-link" href="/orders" data-go="/orders"><span class="i">&#xef6e;</span>My orders</a>
+      </nav>
+      <a class="ff-ib" data-tel aria-label="Call us"><span class="i">&#xf0d4;</span></a>
+      <a class="ff-ib" data-wa aria-label="WhatsApp us"><svg viewBox="0 0 448 512" aria-hidden="true"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"/></svg></a>
+    </div></header>
+
+    <main class="ff-body"><div class="ff-wrap">
+      <div class="ff-home">
+        <section class="ff-hero">
+          <div>
+            <div class="ff-pill" data-pill></div>
+            <h1 class="ff-h1">Bhook lagi?
+FattaFat mangwao.</h1>
+            <p class="ff-tag" data-tag>Talagang ke pasandeeda khane, garam garam, aap ke darwaze par.</p>
+            <div class="ff-find">
+              <button class="ff-loc" data-go="action:location"><span class="i fill">&#xf1db;</span><span data-loc>Set your location</span></button>
+              <button class="ff-btn" data-go="action:find">Find food</button>
+            </div>
+          </div>
+          <div class="ff-mosaic" aria-hidden="true">
+            <div class="ff-tile t0"><span class="i fill">&#xea61;</span></div>
+            <div class="ff-tile t1"><span class="i fill">&#xe9f9;</span></div>
+            <div class="ff-tile t2"><span class="i fill">&#xe552;</span></div>
+            <div class="ff-tile t3"><span class="i fill">&#xea53;</span></div>
+            <div class="ff-tile t4"><span class="i fill">&#xea64;</span></div>
+            <div class="ff-tile t5"><span class="i fill">&#xea47;</span></div>
+          </div>
+        </section>
+        <div class="ff-steps ff-steps-wide" data-steps></div>
+        <section class="ff-sec" data-chips-sec hidden>
+          <h2 class="ff-h2">What do you need?</h2>
+          <div class="ff-chips" data-chips></div>
+        </section>
+        <section class="ff-sec">
+          <div class="ff-label">Search shops and items</div>
+          <div class="ff-search"><span class="i">&#xef7a;</span></div>
+        </section>
+        <section class="ff-sec">
+          <div data-shops>
+            <h2 class="ff-h2">Open near you</h2>
+            <div class="ff-grid"><div class="ff-card ff-skel"></div><div class="ff-card ff-skel"></div><div class="ff-card ff-skel"></div><div class="ff-card ff-skel"></div></div>
+          </div>
+        </section>
+        <section class="ff-sec ff-steps-narrow"><div class="ff-steps" data-steps></div></section>
+      </div>
+      <div class="ff-page" aria-hidden="true">
+        <div class="ff-skel" style="width:40%"></div>
+        <div class="ff-skel big"></div>
+        <div class="ff-skel"></div>
+        <div class="ff-skel" style="width:70%"></div>
+        <div class="ff-skel big"></div>
+      </div>
+    </div></main>
+
+    <nav class="ff-nav">
+      <a class="on" href="/" data-go="/"><span class="ind"><span class="i">&#xe9b2;</span></span>Home</a>
+      <a href="/cart" data-go="/cart"><span class="ind"><span class="i">&#xf1cc;</span><span class="ff-badge" data-cart></span></span>Cart</a>
+      <a href="/orders" data-go="/orders"><span class="ind"><span class="i">&#xef6e;</span></span>My orders</a>
+    </nav>
+
+    <div class="ff-fail" role="alert"><p>FattaFat is taking too long to open</p><button type="button" onclick="location.reload()">Try again</button></div>
   </div>
+
+  <script>
+  (function () {
+    var URL_ = '%SUPABASE_URL%', KEY = '%SUPABASE_ANON_KEY%';
+    var root = document.getElementById('ff-first');
+    var path = location.pathname;
+    var home = path === '/' || path === '/index.html';
+    window.ffBoot = {};
+
+    // Pages other than Home show a skeleton until Flutter's first frame.
+    if (!home) root.classList.add('page');
+    if (path.indexOf('/admin') === 0) root.classList.add('admin');
+    if (path === '/' && /[?&]s=/.test(location.search)) root.classList.add('page');
+
+    window.ffFirstDone = function () {
+      var el = document.getElementById('ff-first');
+      if (el) el.remove();
+    };
+    window.ffShowFail = function () { root.classList.add('failed'); };
+
+    // A tap before Flutter is ready is remembered and done as soon as it is.
+    root.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-go]');
+      if (!a) return;
+      e.preventDefault();
+      var go = a.getAttribute('data-go');
+      if (go === '/') return;
+      if (go.indexOf('type:') === 0) { pickType(go.slice(5)); }
+      window.ffPending = go;
+      root.classList.add('busy');
+    });
+
+    function q(s) { return Array.prototype.slice.call(root.querySelectorAll(s)); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+    function read(k) { try { return JSON.parse(JSON.parse(localStorage.getItem('flutter.' + k))); } catch (e) { return null; } }
+    function time(t) {
+      var p = String(t || '').split(':'), h = +p[0], m = p[1] || '00';
+      if (isNaN(h)) return '';
+      return (h % 12 || 12) + ':' + m + ' ' + (h < 12 ? 'AM' : 'PM');
+    }
+    function money(n) { return 'Rs ' + Math.round(n).toLocaleString('en-US'); }
+    var ICON = { restaurant: 0xe56c, bakery_dining: 0xea53, grocery: 0xef97, checkroom: 0xf19e, flatware: 0xf00c,
+      local_pharmacy: 0xe550, devices: 0xe326, toys: 0xe332, menu_book: 0xea19, spa: 0xeb4c, storefront: 0xea12 };
+    function icon(name) { return '&#x' + (ICON[name] || ICON.storefront).toString(16) + ';'; }
+    var PAIRS = [['#FDE7E3', '#7A1A0D'], ['#FFF1CF', '#6B4A00'], ['#E3F4E8', '#1B6B3A'], ['#E4EEF9', '#1D4E89']];
+    function pair(id) { var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) & 0x7fffffff; return PAIRS[h % 4]; }
+
+    // From this browser: cart count and the saved delivery location.
+    var cart = read('ff_cart'), n = 0;
+    if (cart && cart.lines) cart.lines.forEach(function (l) { n += l.qty || 0; });
+    q('[data-cart]').forEach(function (b) { b.textContent = n ? n : ''; });
+    var loc = read('ff_location');
+    if (loc && (loc.area || loc.line)) {
+      var l = root.querySelector('[data-loc]');
+      l.textContent = loc.area || loc.line;
+      l.parentNode.classList.add('set');
+    }
+    var steps = [[0xea12, 'Pick your food', 'From shops you know', ''], [0xf0d4, 'We call to confirm', 'In a few minutes', ' y'],
+      [0xef63, 'Pay cash at your door', 'No card needed', '']];
+    q('[data-steps]').forEach(function (s) {
+      s.innerHTML = steps.map(function (x) {
+        return '<div class="ff-step"><span class="ff-sicon' + x[3] + '"><span class="i">&#x' + x[0].toString(16) + ';</span></span><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></div>';
+      }).join('');
+    });
+
+    var status = null, shops = null, minFee = null, type = null;
+    function contact(num) {
+      var d = String(num || '').replace(/\D/g, '');
+      if (d.indexOf('0') === 0) d = '92' + d.slice(1);
+      if (!d) return;
+      q('[data-tel]').forEach(function (a) { a.href = 'tel:+' + d; });
+      q('[data-wa]').forEach(function (a) { a.href = 'https://wa.me/' + d; a.target = '_blank'; a.rel = 'noopener'; });
+    }
+    function pickType(id) { type = type === id || !id ? null : id; draw(); }
+    function draw() {
+      if (status) {
+        var pill = root.querySelector('[data-pill]');
+        var allDay = status.opens_at === status.closes_at;
+        pill.className = 'ff-pill' + (status.open_now ? '' : ' closed');
+        pill.innerHTML = '<span class="i fill">&#xefd6;</span>' + esc(status.open_now
+          ? (allDay ? 'Open now' : 'Open now, until ' + time(status.closes_at))
+          : 'Closed now. Ordering starts at ' + time(status.opens_at));
+        if (!status.open_now && status.closed_message && status.closed_message.trim()) {
+          root.querySelector('[data-tag]').textContent = status.closed_message.trim();
+        }
+        contact(status.contact_number);
+      }
+      if (!shops) return;
+      var storeOpen = !status || status.open_now;
+      var types = {}, order = [];
+      shops.forEach(function (r) { if (r.store_type_id && !types[r.store_type_id]) { types[r.store_type_id] = r; order.push(r.store_type_id); } });
+      var sec = root.querySelector('[data-chips-sec]');
+      sec.hidden = order.length < 2;
+      root.querySelector('[data-chips]').innerHTML =
+        '<a class="ff-chip' + (type ? '' : ' on') + '" data-go="type:"><span class="i">&#xe5c3;</span>All</a>' +
+        order.map(function (id) {
+          return '<a class="ff-chip' + (type === id ? ' on' : '') + '" data-go="type:' + esc(id) + '"><span class="i">' + icon(types[id].store_type_icon) + '</span>' + esc(types[id].store_type) + '</a>';
+        }).join('');
+      var list = shops.filter(function (r) { return !type || r.store_type_id === type; });
+      var open = list.filter(function (r) { return r.open_now && storeOpen; });
+      var later = list.filter(function (r) { return !(r.open_now && storeOpen); });
+      function card(r) {
+        var on = r.open_now && storeOpen;
+        var opens = status && status.opens_at > r.opens_at ? status.opens_at : r.opens_at;
+        var first = on ? 'Open' : 'Opens at ' + time(opens);
+        var rest = 'About ' + r.eta_minutes + ' min' + (minFee != null ? ' · From ' + money(minFee) + ' delivery' : '');
+        var img;
+        if (r.image_url) {
+          img = '<div class="ff-img" style="background-image:url(' + encodeURI(r.image_url).replace(/'/g, '%27') + ')' + (on ? '' : ';filter:grayscale(1);opacity:.6') + '"></div>';
+        } else {
+          var p = on ? pair(r.id) : ['#F6F3F2', '#5E5653'];
+          img = '<div class="ff-img" style="background:' + p[0] + ';color:' + p[1] + '"><b>' + esc((r.name || '?').trim().charAt(0).toUpperCase()) + '</b><span class="i fill">' + icon(r.store_type_icon) + '</span></div>';
+        }
+        return '<a class="ff-card' + (on ? '' : ' muted') + '" href="/r/' + esc(r.id) + '" data-go="/r/' + esc(r.id) + '">' + img +
+          '<div class="ff-meta"><div class="ff-name">' + esc(r.name) + '</div><div class="ff-line"><b>' + first + '</b> · ' + esc(rest) + '</div></div></a>';
+      }
+      var html = '<h2 class="ff-h2">Open near you</h2><div class="ff-grid">' +
+        (open.length ? open.map(card).join('') : '<p style="margin:0">No shops are open right now. You can still look at the menus.</p>') + '</div>';
+      if (later.length) html += '<h2 class="ff-h2" style="margin-top:32px">Opening later</h2><div class="ff-grid">' + later.map(card).join('') + '</div>';
+      var box = root.querySelector('[data-shops]');
+      box.innerHTML = html;
+      box.setAttribute('data-ff-shops', '1');
+    }
+
+    if (!home || URL_.indexOf('%') === 0) return;
+    var H = { apikey: KEY, Authorization: 'Bearer ' + KEY };
+    // Flutter waits for these same requests (window.ffBoot.<key>) instead of
+    // asking again, so the first screen's data is fetched only once.
+    function get(table, query, key) {
+      var text = fetch(URL_ + '/rest/v1/' + table + '?' + query, { headers: H })
+        .then(function (r) { return r.ok ? r.text() : null; })
+        .catch(function () { return null; });
+      if (key) window.ffBoot[key] = text;
+      return text.then(function (t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } });
+    }
+    Promise.all([
+      get('store_status', 'select=*', 'status').then(function (s) { status = s && s[0]; draw(); }),
+      get('delivery_bands', 'select=*&order=up_to_km.asc', 'bands').then(function (b) {
+        (b || []).forEach(function (x) { if (minFee == null || +x.fee < minFee) minFee = +x.fee; });
+      }),
+    ]).then(function () { draw(); });
+    get('restaurant_list', 'select=*&order=sort_order.asc,name.asc', 'restaurants').then(function (rows) {
+      if (!rows) return;
+      shops = rows.slice().sort(function (a, b) { return a.open_now === b.open_now ? a.sort_order - b.sort_order : (a.open_now ? -1 : 1); });
+      draw();
+    });
+  })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -25,11 +25,13 @@ Options -Indexes
 <IfModule mod_headers.c>
   Header set X-Content-Type-Options "nosniff"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
-  # Flutter file names don't change between builds, so browsers must check for new ones
-  <FilesMatch "\.(html|js|json|wasm)$">
+  # The app's code, fonts and icons live in a folder named after the version
+  # (v1.2.0/), which has its own .htaccess and is kept for a year. Only these
+  # small entry files are checked on every visit, so an update shows at once.
+  <FilesMatch "^(index\.html|flutter_bootstrap\.js|version\.json|manifest\.json|flutter_service_worker\.js)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <FilesMatch "\.(png|jpg|webp|svg|woff2|ttf|otf)$">
+  <FilesMatch "\.(png|jpg|webp|svg)$">
     Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
 </IfModule>

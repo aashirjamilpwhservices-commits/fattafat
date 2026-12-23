@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:web/web.dart' as web;
 
+import 'core/boot.dart';
 import 'core/strings.dart';
 import 'core/supa.dart';
 import 'core/theme.dart';
@@ -20,7 +22,13 @@ Future<void> main() async {
   }
   runApp(const ProviderScope(retry: _noRetry, child: FattaFatApp()));
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    web.document.getElementById('splash')?.remove();
+    // Home replaces the HTML first screen itself once its shops are drawn.
+    // Every other page replaces its skeleton at once. The timer is a safety net.
+    if (firstScreenShowing) {
+      Timer(const Duration(seconds: 4), firstScreenDone);
+    } else {
+      firstScreenDone();
+    }
   });
 }
 

@@ -6,13 +6,9 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AppIcons {
   static const IconData call = Symbols.call_rounded;
 
-  /// The official WhatsApp glyph from the font_awesome_flutter brand font
-  /// (same as FontAwesomeIcons.whatsapp.data, written out so it stays const).
-  static const IconData whatsapp = IconData(
-    0xf232,
-    fontFamily: 'FontAwesomeBrands',
-    fontPackage: 'font_awesome_flutter',
-  );
+  /// The official WhatsApp glyph, from the Font Awesome Free Brands font
+  /// bundled as assets/fonts/WhatsAppGlyph.otf.
+  static const IconData whatsapp = IconData(0xf232, fontFamily: 'WhatsAppGlyph');
   static const IconData home = Symbols.home_rounded;
   static const IconData cart = Symbols.shopping_bag_rounded;
   static const IconData orders = Symbols.receipt_long_rounded;

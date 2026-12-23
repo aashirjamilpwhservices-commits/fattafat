@@ -7,16 +7,16 @@ import 'package:material_ui/material_ui.dart';
 import 'admin/admin.dart' deferred as admin;
 import 'core/supa.dart';
 import 'customer/cart_page.dart';
-import 'customer/checkout_page.dart';
-import 'customer/confirmed_page.dart';
+import 'customer/checkout_page.dart' deferred as checkout;
+import 'customer/confirmed_page.dart' deferred as confirmed;
 import 'customer/customer_shell.dart';
 import 'customer/home_page.dart';
 import 'customer/menu_page.dart';
 import 'customer/account_page.dart';
 import 'customer/my_orders_page.dart';
-import 'customer/tracking_page.dart';
+import 'customer/tracking_page.dart' deferred as tracking;
 import 'widgets/deferred.dart';
-import 'customer/privacy_page.dart';
+import 'customer/privacy_page.dart' deferred as privacy;
 
 /// Rebuilds routes when the sign-in state changes.
 class _AuthRefresh extends ChangeNotifier {
@@ -35,6 +35,9 @@ class _AuthRefresh extends ChangeNotifier {
 }
 
 Widget _admin(Widget Function() build) => DeferredWidget(load: admin.loadLibrary, builder: build);
+
+/// Customer pages that aren't needed to open the site load when first opened.
+Widget _later(Future<void> Function() load, Widget Function() build) => DeferredWidget(load: load, builder: build);
 
 NoTransitionPage<void> _page(GoRouterState s, Widget child) => NoTransitionPage(key: s.pageKey, child: child);
 
@@ -67,26 +70,41 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/',
             pageBuilder: (c, s) => _page(s, HomePage(section: s.uri.queryParameters['s'])),
           ),
-          GoRoute(path: '/privacy', pageBuilder: (c, s) => _page(s, const PrivacyPage())),
+          GoRoute(
+            path: '/privacy',
+            pageBuilder: (c, s) => _page(s, _later(privacy.loadLibrary, () => privacy.PrivacyPage())),
+          ),
           GoRoute(path: '/account', pageBuilder: (c, s) => _page(s, const AccountPage())),
           GoRoute(
             path: '/r/:restaurantId',
             pageBuilder: (c, s) => _page(s, MenuPage(restaurantId: s.pathParameters['restaurantId']!)),
           ),
           GoRoute(path: '/cart', pageBuilder: (c, s) => _page(s, const CartPage())),
-          GoRoute(path: '/checkout', pageBuilder: (c, s) => _page(s, const CheckoutPage())),
+          GoRoute(
+            path: '/checkout',
+            pageBuilder: (c, s) => _page(s, _later(checkout.loadLibrary, () => checkout.CheckoutPage())),
+          ),
           GoRoute(
             path: '/order/:orderId/confirmed',
-            pageBuilder: (c, s) => _page(s, ConfirmedPage(orderId: s.pathParameters['orderId']!)),
+            pageBuilder: (c, s) => _page(
+              s,
+              _later(confirmed.loadLibrary, () => confirmed.ConfirmedPage(orderId: s.pathParameters['orderId']!)),
+            ),
           ),
           GoRoute(
             path: '/order/:orderId',
-            pageBuilder: (c, s) => _page(s, OwnOrderPage(orderId: s.pathParameters['orderId']!)),
+            pageBuilder: (c, s) => _page(
+              s,
+              _later(tracking.loadLibrary, () => tracking.OwnOrderPage(orderId: s.pathParameters['orderId']!)),
+            ),
           ),
           GoRoute(path: '/orders', pageBuilder: (c, s) => _page(s, const MyOrdersPage())),
           GoRoute(
             path: '/track/:token',
-            pageBuilder: (c, s) => _page(s, PublicTrackingPage(token: s.pathParameters['token']!)),
+            pageBuilder: (c, s) => _page(
+              s,
+              _later(tracking.loadLibrary, () => tracking.PublicTrackingPage(token: s.pathParameters['token']!)),
+            ),
           ),
         ],
       ),

@@ -1,0 +1,51 @@
+# Rules for the versioned app folder (v1.2.0/ and so on). tool/slim_build.sh
+# copies this file into it. Every release has a new folder name, so browsers
+# may keep these files for a year without checking for changes.
+Options -Indexes
+AddType application/wasm .wasm
+
+# Apache knows ".br" as the Breton language and some hosts as a file type;
+# here it only means "Brotli compressed".
+<IfModule mod_mime.c>
+  RemoveLanguage .br
+  RemoveType .br
+</IfModule>
+
+# Send the Brotli copy (made by tool/brotli.mjs) to browsers that accept it.
+# The plain file stays as the fallback.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:Accept-Encoding} \bbr\b
+  RewriteCond %{REQUEST_FILENAME}.br -f
+  RewriteRule ^(.+)\.(js|mjs|wasm|ttf|otf|json)$ $1.$2.br [L]
+</IfModule>
+
+<FilesMatch "\.(js|mjs)\.br$">
+  ForceType text/javascript
+</FilesMatch>
+<FilesMatch "\.wasm\.br$">
+  ForceType application/wasm
+</FilesMatch>
+<FilesMatch "\.ttf\.br$">
+  ForceType font/ttf
+</FilesMatch>
+<FilesMatch "\.otf\.br$">
+  ForceType font/otf
+</FilesMatch>
+<FilesMatch "\.json\.br$">
+  ForceType application/json
+</FilesMatch>
+
+# Already compressed: the server must not gzip it again.
+<FilesMatch "\.br$">
+  SetEnv no-gzip 1
+  <IfModule mod_headers.c>
+    Header set Content-Encoding br
+    Header unset Content-Language
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+  Header append Vary Accept-Encoding
+</IfModule>

@@ -1,0 +1,66 @@
+# FattaFat v1.2.0 test report
+
+Tests follow `FATTAFAT_V1.2.md`. Each part is added as it is finished.
+
+## Part A: opening speed and missing icons
+
+### How it was measured
+
+- Same settings before and after. Headless Chromium with 4G throttling through the DevTools protocol: 9 Mbps down, 170 ms latency. Phone size (390 × 844). Empty cache on the first visit, then a second visit in the same profile.
+- Both builds were served by Apache with their own `.htaccess`, as Hostinger serves them.
+- "Usable" means Flutter's Home has drawn and the shops are on screen. "Shops shown" means real shops from the database are visible (in v1.1.0 that happens only once Flutter is ready).
+- Median of 3 runs. The "4× slower CPU" runs add CPU throttling to stand in for a cheap phone.
+
+### Results
+
+| | v1.1.0 (before) | v1.2.0 (after) | Target |
+|---|---|---|---|
+| First visit: real shops on screen | 4.5 s | **0.8 s** | 1.5 s |
+| First visit: app usable | 4.5 s | **2.9 s** | 5 s |
+| First visit: downloaded | 3,394 KB | **2,543 KB** | |
+| Second visit: app usable | 4.1 s | **1.3 s** | 2 s |
+| Second visit: downloaded | 3,086 KB | **24 KB** | |
+| 4× slower CPU, first visit usable | 5.5 s | **3.9 s** | |
+| 4× slower CPU, second visit usable | 5.2 s | **2.8 s** | |
+
+All three targets are met on 4G. On a slow phone, the second visit is still above 2 s: by then nothing is downloaded, and the remaining time is the phone starting Flutter's engine.
+
+`main.dart.js`: 3,464 KB before, 3,407 KB after. Sent with Brotli it is **759 KB** (about 1,000 KB with gzip before). Checkout, Order confirmed, tracking, privacy, the map and admin now load only when opened. Part B removes the sign-in pages, which makes it smaller again.
+
+### What changed
+
+- `web/index.html` draws a light HTML and CSS copy of Home at once: top bar, red hero with the location bar, shop type chips and shop cards with real data. It uses the same fonts and icons as the app, from the same files, so nothing is downloaded twice.
+- Its small script asks Supabase for the store status, the shop list and the delivery fees while Flutter downloads. Flutter then uses those same answers instead of asking again (`lib/core/boot.dart`).
+- A tap on a shop, Find food, the location bar, Cart or My orders before Flutter is ready shows a thin progress line at the top. It opens as soon as Flutter is ready. Other pages show a matching grey skeleton, not the logo.
+- `tool/brotli.mjs` writes Brotli (level 11) copies of the JS, wasm, fonts and JSON. `.htaccess` sends them to browsers that accept Brotli with the right Content-Type and `Content-Encoding: br`, and keeps the plain files for the rest. The server never compresses them again.
+- The app's files live in a folder named after the version (`v1.2.0/`), cached for a year (`immutable`). Only `index.html`, `flutter_bootstrap.js`, `version.json` and `manifest.json` are checked on every visit.
+- `index.html` preloads `main.dart.js`, the right CanvasKit build, and the Home fonts and icons.
+- Flutter downloaded Roboto from Google's font servers (63 KB). The app now names its own font Roboto too, so opening it needs no font from another site.
+- The `font_awesome_flutter` package was removed. Only the WhatsApp logo was used from it; it is now a tiny font in `assets/fonts/`.
+
+Checked with curl on Apache: `v…/main.dart.js` comes back as `Content-Encoding: br`, `Content-Type: text/javascript`, `Cache-Control: public, max-age=31536000, immutable`. The wasm comes back as `application/wasm`. Without Brotli in the request the plain file is sent (gzip). `index.html` is `no-cache`.
+
+### Screenshots
+
+HTML first screen (left / top) and Flutter's Home (right / bottom), same size:
+
+![Phone](test-screenshots/v1.2.0/A1_first_screen_vs_flutter_phone.jpg)
+![Desktop](test-screenshots/v1.2.0/A1_first_screen_vs_flutter_desktop.jpg)
+
+### Missing icons
+
+One browser profile opened v1.0.0, then v1.1.0, then the new build. v1.1.0 shows the old problem: the hero tiles and some chip icons are empty, because the browser kept v1.0.0's icon font under the same address. The new build shows every icon on Home and in the cart, because its files sit under a new folder.
+
+![v1.0.0, v1.1.0, new Home, new cart](test-screenshots/v1.2.0/A6_icons_v100_v110_new.jpg)
+
+### Other checks
+
+| Check | Result |
+|---|---|
+| Shop tap before Flutter is ready opens that shop | PASS |
+| Cart tap before Flutter is ready opens the cart | PASS |
+| Location bar tap before Flutter is ready opens the location picker | PASS |
+| The shop list is fetched once, not twice | PASS (1 request) |
+| No errors in the console on Home and Checkout at 390 and 1440 px | PASS |
+| Older suites: guard, public pages, missing costs, states, slow network and keyboard, admin, reports, location and radius, units, live updates, reviews, sign-out, new shop type | PASS |
+| Unit tests (27) | PASS |

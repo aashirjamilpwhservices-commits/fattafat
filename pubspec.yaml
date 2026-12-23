@@ -13,7 +13,6 @@ dependencies:
   flutter_riverpod: ^3.5.0
   flutter_web_plugins:
     sdk: flutter
-  font_awesome_flutter: ^11.0.0
   go_router: ^18.2.1
   http: ^1.7.0
   intl: ^0.20.3
@@ -42,3 +41,14 @@ flutter:
           weight: 500
         - asset: assets/fonts/GoogleSansFlex-700.ttf
           weight: 700
+    # Flutter's renderer downloads Roboto from Google's servers when no font
+    # is named Roboto. This name points at the same file, which the app loads
+    # anyway, so opening the app needs no font from another site.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/GoogleSansFlex-400.ttf
+    # Only the WhatsApp logo is used from this brand font (Font Awesome Free
+    # Brands, SIL OFL 1.1); Flutter keeps just that one glyph in the build.
+    - family: WhatsAppGlyph
+      fonts:
+        - asset: assets/fonts/WhatsAppGlyph.otf

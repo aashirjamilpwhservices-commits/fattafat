@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/boot.dart';
 import '../core/formatters.dart';
 import '../core/icons.dart';
 import '../core/links.dart';
@@ -44,6 +45,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   final _search = TextEditingController();
   String? _type;
   String? _pending;
+  bool _handedOver = false;
 
   @override
   void initState() {
@@ -96,6 +98,24 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (l == null || !mounted) return;
     }
     _goTo(_shopsKey);
+  }
+
+  /// Replaces the HTML first screen once the shops are drawn, then does what
+  /// the customer tapped there before Flutter was ready.
+  void _handOver() {
+    if (!mounted) return;
+    firstScreenDone();
+    final tap = takePendingTap();
+    if (tap == null) return;
+    if (tap.startsWith('/')) {
+      context.go(tap);
+    } else if (tap == 'action:location') {
+      openLocationPicker(context, ref);
+    } else if (tap == 'action:find') {
+      _findFood();
+    } else if (tap.startsWith('type:')) {
+      setState(() => _type = tap.substring(5));
+    }
   }
 
   Future<void> _reload() async {
@@ -177,6 +197,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         : <Widget>[?greeting, ...activeCards, hero, how, ?typeChips, search, ?pickRow, shopList];
 
     if (_pending != null && restaurants.hasValue) _scrollToPending();
+    if (!_handedOver && (restaurants.hasValue || restaurants.hasError)) {
+      _handedOver = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _handOver());
+    }
 
     return PageScaffold(
       controller: _scroll,
