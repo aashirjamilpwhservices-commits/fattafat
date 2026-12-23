@@ -259,57 +259,62 @@ class _CategoryBlock extends ConsumerWidget {
             ),
           for (var i = 0; i < items.length; i++) ...[
             if (i > 0) const Divider(),
-            InkWell(
-              onTap: () => _editItem(context, ref, items[i]),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.s, Space.s),
-                child: AdminListRow(
-                  leading: AdminThumb(url: items[i].imageUrl, label: items[i].name, size: Sizes.touch),
-                  content: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(items[i].name, style: AppText.itemTitle),
-                      Wrap(
-                        spacing: Space.s,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(formatPrice(items[i].price), style: AppText.tabular(AppText.bodySmall)),
-                          if (!items[i].isAvailable) const AppBadge(label: S.unavailable),
-                          if ((items[i].imageUrl ?? '').isEmpty) const AddPhotoBadge(),
-                        ],
+            Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () => _editItem(context, ref, items[i]),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.s, Space.s),
+                  child: AdminListRow(
+                    leading: AdminThumb(url: items[i].imageUrl, label: items[i].name, size: Sizes.touch),
+                    content: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(items[i].name, style: AppText.itemTitle),
+                        Wrap(
+                          spacing: Space.s,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(formatPrice(items[i].price), style: AppText.tabular(AppText.bodySmall)),
+                            if (!items[i].isAvailable) const AppBadge(label: S.unavailable),
+                            if ((items[i].imageUrl ?? '').isEmpty) const AddPhotoBadge(),
+                            if (isNumberOnlyUnit(items[i].unitLabel))
+                              const AppBadge(label: S.unitNeedsFix, icon: AppIcons.warning, accent: true),
+                          ],
+                        ),
+                      ],
+                    ),
+                    controls: [
+                      ReorderButtons(
+                        onUp: i == 0
+                            ? null
+                            : () async {
+                                final ids = items.map((m) => m.id).toList();
+                                ids.insert(i - 1, ids.removeAt(i));
+                                await runSave(context, () => repo.reorder('menu_items', ids));
+                                onChanged();
+                              },
+                        onDown: i == items.length - 1
+                            ? null
+                            : () async {
+                                final ids = items.map((m) => m.id).toList();
+                                ids.insert(i + 1, ids.removeAt(i));
+                                await runSave(context, () => repo.reorder('menu_items', ids));
+                                onChanged();
+                              },
+                      ),
+                      Tooltip(
+                        message: S.available,
+                        child: Switch(
+                          value: items[i].isAvailable,
+                          onChanged: (v) async {
+                            await runSave(context, () => repo.saveItem(items[i].id, {'is_available': v}));
+                            onChanged();
+                          },
+                        ),
                       ),
                     ],
                   ),
-                  controls: [
-                    ReorderButtons(
-                      onUp: i == 0
-                          ? null
-                          : () async {
-                              final ids = items.map((m) => m.id).toList();
-                              ids.insert(i - 1, ids.removeAt(i));
-                              await runSave(context, () => repo.reorder('menu_items', ids));
-                              onChanged();
-                            },
-                      onDown: i == items.length - 1
-                          ? null
-                          : () async {
-                              final ids = items.map((m) => m.id).toList();
-                              ids.insert(i + 1, ids.removeAt(i));
-                              await runSave(context, () => repo.reorder('menu_items', ids));
-                              onChanged();
-                            },
-                    ),
-                    Tooltip(
-                      message: S.available,
-                      child: Switch(
-                        value: items[i].isAvailable,
-                        onChanged: (v) async {
-                          await runSave(context, () => repo.saveItem(items[i].id, {'is_available': v}));
-                          onChanged();
-                        },
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
@@ -456,7 +461,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
   late String? _image = widget.item?.imageUrl;
   final _uploaded = <String>[];
   late int _nextSort = widget.nextSort;
-  String? _nameErr, _priceErr;
+  String? _nameErr, _priceErr, _unitErr;
   bool _busy = false;
   int _added = 0;
 
@@ -477,8 +482,9 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     setState(() {
       _nameErr = _name.text.trim().isEmpty ? S.required : null;
       _priceErr = price == null || price < 0 ? S.enterNumber : null;
+      _unitErr = isNumberOnlyUnit(_unit.text.trim()) ? S.unitNumberOnly : null;
     });
-    if (_nameErr != null || _priceErr != null) return;
+    if (_nameErr != null || _priceErr != null || _unitErr != null) return;
     setState(() => _busy = true);
     final repo = ref.read(adminRepoProvider);
     final item = widget.item;
@@ -572,7 +578,14 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: decimalOnly,
         ),
-        AppTextField(label: S.unitLabel, controller: _unit, optional: true, helper: S.unitLabelHelp, maxLength: 30),
+        AppTextField(
+          label: S.unitLabel,
+          controller: _unit,
+          optional: true,
+          helper: S.unitLabelHelp,
+          error: _unitErr ?? (isNumberOnlyUnit(widget.item?.unitLabel) ? S.unitNumberOnly : null),
+          maxLength: 30,
+        ),
         AppTextField(label: S.description, controller: _desc, optional: true, maxLines: 3, minLines: 2, maxLength: 200),
         if (widget.categories.length > 1)
           AppDropdown<String>(

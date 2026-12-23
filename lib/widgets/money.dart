@@ -18,7 +18,7 @@ class PriceText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final u = unit?.trim() ?? '';
+    final u = shownUnit(unit) ?? '';
     if (u.isEmpty) return Text(formatPrice(value), style: AppText.tabular(style).copyWith(color: color));
     return Text.rich(
       TextSpan(
@@ -76,7 +76,10 @@ class BillSummary extends StatelessWidget {
               ),
               const SizedBox(width: Space.l),
               Flexible(
-                child: Text(deliveryFeeText ?? '', style: AppText.bodySmall, textAlign: TextAlign.end),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(deliveryFeeText ?? '', style: AppText.tabular(AppText.body), textAlign: TextAlign.end),
+                ),
               ),
             ],
           ),

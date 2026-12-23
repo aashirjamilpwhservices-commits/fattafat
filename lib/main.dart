@@ -11,6 +11,8 @@ import 'core/strings.dart';
 import 'core/supa.dart';
 import 'core/theme.dart';
 import 'data/cart.dart';
+import 'data/catalog_repo.dart';
+import 'data/models.dart';
 import 'router.dart';
 
 Future<void> main() async {
@@ -20,7 +22,17 @@ Future<void> main() async {
   if (Env.isConfigured) {
     await Supabase.initialize(url: Env.supabaseUrl, publishableKey: Env.supabaseAnonKey);
   }
-  runApp(const ProviderScope(retry: _noRetry, child: FattaFatApp()));
+  runApp(
+    ProviderScope(
+      retry: _noRetry,
+      overrides: [
+        maxQuantityProvider.overrideWith(
+          (ref) => ref.watch(storeStatusProvider).value?.maxQuantity ?? StoreStatus.defaultMaxQuantity,
+        ),
+      ],
+      child: const FattaFatApp(),
+    ),
+  );
   WidgetsBinding.instance.addPostFrameCallback((_) {
     // Home replaces the HTML first screen itself once its shops are drawn.
     // Every other page replaces its skeleton at once. The timer is a safety net.

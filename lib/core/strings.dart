@@ -1,6 +1,7 @@
 // All interface text, in simple English, so Urdu can be added later.
 // Functions are used where text includes a value.
 // ignore_for_file: non_constant_identifier_names
+import 'formatters.dart';
 
 abstract final class S {
   static const appName = 'FattaFat';
@@ -360,7 +361,7 @@ abstract final class S {
   static String etaLine(int m) => 'Delivery in about $m min after we confirm';
   static String etaBy(String t) => 'Expected by about $t';
   static String qtyName(int q, String name, [String? unit]) =>
-      (unit ?? '').trim().isEmpty ? '$q × $name' : '$q × $name ($unit)';
+      shownUnit(unit) == null ? '$q × $name' : '$q × $name (${shownUnit(unit)})';
   static String perUnit(String unit) => ' · $unit';
 
   // My orders
@@ -447,8 +448,20 @@ abstract final class S {
   static const deleteShopType = 'Delete shop type';
   static String deleteShopTypeBody(String n) => 'Delete $n?';
   static const checkShopTypes = 'Check that each shop has the right type.';
-  static const unitLabel = 'Unit';
-  static const unitLabelHelp = 'Shown beside the price, such as 1 kg or Set of 6';
+  static const unitLabel = 'Size or pack';
+  static const unitLabelHelp = 'For example 1 kg, 500 ml or 6 pieces';
+  static const unitNumberOnly = 'Add what the number means, such as 8 pieces';
+  static const unitNeedsFix = 'Fix size or pack';
+  static const maxQuantity = 'Most of one item per order';
+  static const maxQuantityHelp = 'Customers who want more are asked to call you.';
+  static const enterQuantity = 'Enter a number from 1 to 999';
+  static String quantityLimit(int max) => 'For more than $max, please call us';
+  static const howMany = 'How many?';
+  static const quantityFor = 'Quantity';
+  static const largeOrder = 'Large order';
+  static const largeOrderHelp = 'Confirm this order carefully on the phone.';
+  static const allCategories = 'All';
+  static String inCartCount(String name, int n) => n == 0 ? name : '$name, $n in your cart';
   static const featured = 'Show in FattaFat picks';
   static const featuredHelp = 'Shown on Home';
   static const addPhotoHint = 'Add photo';

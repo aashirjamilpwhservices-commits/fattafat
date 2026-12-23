@@ -73,3 +73,14 @@ String formatKm(num km) {
   final r = (km * 10).round() / 10;
   return r == r.roundToDouble() ? r.toInt().toString() : r.toStringAsFixed(1);
 }
+
+/// True for a size or pack that is only a number, such as "8": customers
+/// can't tell what it means, so it is not shown and admin marks it.
+bool isNumberOnlyUnit(String? unit) =>
+    RegExp(r'^[\s\d.,/x×*+-]+$').hasMatch(unit ?? '') && RegExp(r'\d').hasMatch(unit!);
+
+/// The size or pack to show customers: nothing when empty or only a number.
+String? shownUnit(String? unit) {
+  final u = unit?.trim() ?? '';
+  return u.isEmpty || isNumberOnlyUnit(u) ? null : u;
+}

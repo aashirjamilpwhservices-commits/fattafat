@@ -119,3 +119,41 @@ The "Add …" wording comes from the type's name: known types use a set word, si
 ![One type](test-screenshots/v1.2.0/C2_type_desktop.jpg)
 ![One shop, Items tab](test-screenshots/v1.2.0/C3_shop_items_desktop.jpg)
 ![Shops on a phone](test-screenshots/v1.2.0/C4_shops_phone.jpg)
+
+## Part D: shop page
+
+Tests use the test copy of the data (Sample Karahi House plus a test "Drinks" section with 10 items).
+
+| Check | Result |
+|---|---|
+| Chips start with **All**, then each section; All shows every section with its heading | PASS |
+| Tapping Karahi shows only Karahi items at once; `?c=` is in the address | PASS |
+| 3 of one Karahi item, then 2 drinks under Drinks: the cart keeps all 5, total Rs 2,807 is right | PASS |
+| The View cart bar shows all 5 items and the total | PASS |
+| A chip shows its count in the cart ("Karahi 3"; read aloud as "Karahi, 3 in your cart") | PASS |
+| The chip row stays in view while scrolling, and scrolls sideways on a phone | PASS |
+| Refresh keeps the chosen chip; All shows everything again | PASS |
+| Tapping the number opens a number field; 60 of one item can be ordered | PASS |
+| Typing 150 keeps 100 and shows "For more than 100, please call us" with Call | PASS |
+| With the admin limit set to 10, plus stops at 10 and shows the call message | PASS |
+| 1280, 1366, 1600 and 1920 px with 1, 3 and 10 items: Checkout is visible at the top of the page and at the very end, and the panel never covers the footer | PASS (12 of 12) |
+| Delivery fee "From Rs 100" lines up on the right with the other amounts | PASS (screenshot) |
+| The chip row has a thin line only while it is stuck, with no shadow | PASS (screenshot) |
+| A size of only "8" is not shown to customers; "500 ml" is | PASS |
+| Admin marks the number-only size "Fix size or pack" | PASS |
+| The field is "Size or pack (optional)", helper "For example 1 kg, 500 ml or 6 pieces" | PASS |
+| Saving "12" is refused with "Add what the number means, such as 8 pieces"; "8 pieces" saves | PASS |
+| Settings has "Most of one item per order" and saves `max_quantity` | PASS |
+| An order over Rs 10,000 shows "Large order" in the list and on the order | PASS |
+
+**Bug found and fixed:** at the end of a long page, the cart panel used to cover the footer and Checkout could not be seen. The panel measured the footer's position before the page had redrawn after a scroll, so it was always one step behind. It now measures after each frame and sets its height to end above the footer. Only the item list scrolls; the bill and Checkout stay at the bottom.
+
+**Accessibility fixes found by these tests:**
+- Dialog titles and messages were not read by screen readers; only the buttons were. All dialogs now read their title and message.
+- An item row in admin can be tapped but was not announced as a button. It is now.
+
+Until the database update in Part H runs, the old limit of 20 still applies on the server. The new setting is shown but cannot be changed before then, and the app falls back to 100 on the screen.
+
+![The limit message on a phone](test-screenshots/v1.2.0/D2_limit_phone.jpg)
+![Cart panel at 1600 px, top of the page](test-screenshots/v1.2.0/D3_panel_1600_top.jpg)
+![Cart panel at 1600 px, end of the page](test-screenshots/v1.2.0/D3_panel_1600_end.jpg)

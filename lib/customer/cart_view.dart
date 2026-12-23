@@ -15,10 +15,10 @@ import '../widgets/feedback.dart';
 import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
 import '../widgets/money.dart';
-import '../widgets/qty_stepper.dart';
 import '../widgets/status_chip.dart';
 import 'location_bar.dart';
 import 'location_text.dart';
+import 'quantity.dart';
 
 /// Removes a line and offers Undo.
 void removeWithUndo(BuildContext context, WidgetRef ref, String id) {
@@ -57,7 +57,6 @@ class CartLineTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final n = ref.read(cartProvider.notifier);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -107,12 +106,7 @@ class CartLineTile extends ConsumerWidget {
                       onPressed: () => removeWithUndo(context, ref, line.menuItemId),
                     )
                   else
-                    QtyStepper(
-                      quantity: line.quantity,
-                      itemName: line.name,
-                      onChanged: (q) => n.setQuantity(line.menuItemId, q),
-                      onRemove: () => removeWithUndo(context, ref, line.menuItemId),
-                    ),
+                    CartStepper(id: line.menuItemId, name: line.name, quantity: line.quantity),
                 ],
               ),
             ],
@@ -128,7 +122,14 @@ class CartLineTile extends ConsumerWidget {
 /// Lines, bill and the checkout button. Used by the cart page and the
 /// cart panel beside the menu on wide screens.
 class CartContents extends ConsumerWidget {
-  const CartContents({super.key});
+  const CartContents({super.key, this.panel = false, this.header});
+
+  /// In the panel beside the menu, only the item list scrolls: the bill and
+  /// Checkout always stay in view at the bottom.
+  final bool panel;
+
+  /// Shown above the lines (the panel's title).
+  final List<Widget>? header;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -143,52 +144,97 @@ class CartContents extends ConsumerWidget {
     final restaurantClosed = restaurants != null && (r == null || !r.openNow);
     final blocked = cart.hasProblems || short > 0 || storeClosed || restaurantClosed;
 
+    final top = <Widget>[
+      ...?header,
+      if (cart.restaurantName != null) ...[
+        IconText(icon: AppIcons.restaurant, text: S.fromRestaurant(cart.restaurantName!)),
+        const SizedBox(height: Space.l),
+      ],
+      if (cart.hasChanges) ...[
+        const InfoBanner.warning(text: S.cartChanged, icon: AppIcons.warning),
+        const SizedBox(height: Space.l),
+      ],
+    ];
+    final lines = <Widget>[
+      for (var i = 0; i < cart.lines.length; i++) ...[
+        if (i > 0)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: Space.m),
+            child: Divider(),
+          ),
+        CartLineTile(line: cart.lines[i]),
+      ],
+    ];
+    final bottom = <Widget>[
+      const SizedBox(height: Space.xl),
+      const LocationBar(),
+      const SizedBox(height: Space.l),
+      BillSummary(subtotal: cart.subtotal, deliveryFee: fee.fee, deliveryFeeText: fee.text, minDeliveryFee: fee.min),
+      const SizedBox(height: Space.l),
+      if (storeClosed) ...[
+        InfoBanner(
+          text: S.errStoreClosed(formatTimeOfDay(status.opensAt), formatTimeOfDay(status.closesAt)),
+          icon: AppIcons.schedule,
+        ),
+        const SizedBox(height: Space.l),
+      ] else if (restaurantClosed) ...[
+        const InfoBanner(text: S.restaurantClosedCart, icon: AppIcons.schedule),
+        const SizedBox(height: Space.l),
+      ],
+      if (short > 0) ...[
+        InfoBanner(text: S.addMore(formatPrice(short)), icon: AppIcons.info),
+        const SizedBox(height: Space.l),
+      ],
+      AppButton(
+        label: S.checkout,
+        icon: AppIcons.forward,
+        large: true,
+        expand: true,
+        onPressed: blocked ? null : () => context.go('/checkout'),
+      ),
+    ];
+
+    if (!panel) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...top, ...lines, ...bottom]);
+    }
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (cart.restaurantName != null) ...[
-          IconText(icon: AppIcons.restaurant, text: S.fromRestaurant(cart.restaurantName!)),
-          const SizedBox(height: Space.l),
-        ],
-        if (cart.hasChanges) ...[
-          const InfoBanner.warning(text: S.cartChanged, icon: AppIcons.warning),
-          const SizedBox(height: Space.l),
-        ],
-        for (var i = 0; i < cart.lines.length; i++) ...[
-          if (i > 0)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: Space.m),
-              child: Divider(),
-            ),
-          CartLineTile(line: cart.lines[i]),
-        ],
-        const SizedBox(height: Space.xl),
-        const LocationBar(),
-        const SizedBox(height: Space.l),
-        BillSummary(subtotal: cart.subtotal, deliveryFee: fee.fee, deliveryFeeText: fee.text, minDeliveryFee: fee.min),
-        const SizedBox(height: Space.l),
-        if (storeClosed) ...[
-          InfoBanner(
-            text: S.errStoreClosed(formatTimeOfDay(status.opensAt), formatTimeOfDay(status.closesAt)),
-            icon: AppIcons.schedule,
-          ),
-          const SizedBox(height: Space.l),
-        ] else if (restaurantClosed) ...[
-          const InfoBanner(text: S.restaurantClosedCart, icon: AppIcons.schedule),
-          const SizedBox(height: Space.l),
-        ],
-        if (short > 0) ...[
-          InfoBanner(text: S.addMore(formatPrice(short)), icon: AppIcons.info),
-          const SizedBox(height: Space.l),
-        ],
-        AppButton(
-          label: S.checkout,
-          icon: AppIcons.forward,
-          large: true,
-          expand: true,
-          onPressed: blocked ? null : () => context.go('/checkout'),
-        ),
+        ...top,
+        Flexible(child: _ScrollingLines(children: lines)),
+        const Divider(),
+        ...bottom.skip(1),
       ],
     );
   }
+}
+
+/// The item list in the cart panel, with its own scroll bar.
+class _ScrollingLines extends StatefulWidget {
+  const _ScrollingLines({required this.children});
+  final List<Widget> children;
+
+  @override
+  State<_ScrollingLines> createState() => _ScrollingLinesState();
+}
+
+class _ScrollingLinesState extends State<_ScrollingLines> {
+  final _c = ScrollController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scrollbar(
+    controller: _c,
+    child: SingleChildScrollView(
+      controller: _c,
+      padding: const EdgeInsets.only(right: Space.m, bottom: Space.m),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children),
+    ),
+  );
 }

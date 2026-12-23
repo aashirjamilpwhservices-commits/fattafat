@@ -48,9 +48,10 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   late final _min = TextEditingController(text: _plain(s.minOrder));
   late final _contact = TextEditingController(text: s.contactNumber);
   late final _closed = TextEditingController(text: s.closedMessage);
+  late final _maxQty = TextEditingController(text: '${s.maxQuantity}');
   late String _opens = s.opensAt.substring(0, 5);
   late String _closes = s.closesAt.substring(0, 5);
-  String? _minErr, _contactErr, _closedErr;
+  String? _minErr, _contactErr, _closedErr, _maxQtyErr;
   bool _busy = false;
 
   static String _plain(num n) => n == n.roundToDouble() ? '${n.round()}' : '$n';
@@ -60,6 +61,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
     _min.dispose();
     _contact.dispose();
     _closed.dispose();
+    _maxQty.dispose();
     super.dispose();
   }
 
@@ -75,8 +77,10 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
       _minErr = min == null || min < 0 ? S.enterNumber : null;
       _contactErr = isValidPhone(_contact.text) ? null : S.badContact;
       _closedErr = _closed.text.trim().isEmpty ? S.required : null;
+      final q = int.tryParse(_maxQty.text.trim());
+      _maxQtyErr = q == null || q < 1 || q > 999 ? S.enterQuantity : null;
     });
-    if (_minErr != null || _contactErr != null || _closedErr != null) return;
+    if (_minErr != null || _contactErr != null || _closedErr != null || _maxQtyErr != null) return;
     setState(() => _busy = true);
     final repo = ref.read(adminRepoProvider);
     final now = await repo.settings().then<StoreStatus?>((v) => v, onError: (_) => null);
@@ -94,6 +98,8 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
         'min_order': min,
         'contact_number': normalizePhone(_contact.text),
         'closed_message': _closed.text.trim(),
+        // Only once the v1.2 database update has added the setting.
+        if (s.hasMaxQuantity) 'max_quantity': int.parse(_maxQty.text.trim()),
       }),
     );
     if (!mounted) return;
@@ -143,6 +149,16 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
             prefixText: 'Rs ',
             keyboardType: TextInputType.number,
             inputFormatters: decimalOnly,
+          ),
+          const SizedBox(height: Space.fieldToField),
+          AppTextField(
+            label: S.maxQuantity,
+            controller: _maxQty,
+            error: _maxQtyErr,
+            helper: S.maxQuantityHelp,
+            enabled: s.hasMaxQuantity,
+            keyboardType: TextInputType.number,
+            inputFormatters: digitsOnly,
           ),
           const SizedBox(height: Space.fieldToField),
           AppTextField(

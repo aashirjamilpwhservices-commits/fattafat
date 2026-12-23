@@ -32,10 +32,12 @@ abstract final class AppDialog {
     final r = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(title),
+        // Own nodes: otherwise the dialog swallows them and screen readers
+        // only hear the buttons.
+        title: Semantics(container: true, header: true, child: Text(title)),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: Sizes.formMaxWidth),
-          child: Text(body, style: AppText.body),
+          child: Semantics(container: true, child: Text(body, style: AppText.body)),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
         actions: [
@@ -64,7 +66,7 @@ abstract final class AppDialog {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(title, style: AppText.title),
+              Semantics(container: true, header: true, child: Text(title, style: AppText.title)),
               const SizedBox(height: Space.l),
               Flexible(child: SingleChildScrollView(child: builder(context))),
             ],

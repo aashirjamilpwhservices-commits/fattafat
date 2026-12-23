@@ -5,6 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 
+/// Most of one item per order. main() points it at the admin's setting.
+final maxQuantityProvider = Provider<int>((ref) => StoreStatus.defaultMaxQuantity);
+
 /// Set in main() before runApp.
 late SharedPreferences prefs;
 
@@ -135,12 +138,15 @@ class CartNotifier extends Notifier<Cart> {
   bool conflictsWith(String restaurantId) =>
       !state.isEmpty && state.restaurantId != null && state.restaurantId != restaurantId;
 
+  /// Most of one item per order, set by the admin.
+  int get maxQuantity => ref.read(maxQuantityProvider);
+
   void add(MenuItem item, {required String restaurantId, required String restaurantName}) {
     final base = conflictsWith(restaurantId) ? const Cart() : state;
     final lines = [...base.lines];
     final i = lines.indexWhere((l) => l.menuItemId == item.id);
     if (i >= 0) {
-      if (lines[i].quantity >= 20) return;
+      if (lines[i].quantity >= maxQuantity) return;
       lines[i] = lines[i].copyWith(quantity: lines[i].quantity + 1);
     } else {
       lines.add(
@@ -160,7 +166,7 @@ class CartNotifier extends Notifier<Cart> {
   void setQuantity(String id, int qty) {
     final lines = [
       for (final l in state.lines)
-        if (l.menuItemId == id) l.copyWith(quantity: qty.clamp(1, 20)) else l,
+        if (l.menuItemId == id) l.copyWith(quantity: qty.clamp(1, maxQuantity)) else l,
     ];
     _set(Cart(restaurantId: state.restaurantId, restaurantName: state.restaurantName, lines: lines));
   }

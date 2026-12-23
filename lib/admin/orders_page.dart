@@ -271,6 +271,10 @@ class OrderRow extends StatelessWidget {
             children: [
               Text(o.orderNumber, style: AppText.itemTitle),
               if (isNew) ...[const SizedBox(width: Space.s), const AppBadge(label: S.newBadge)],
+              if (o.isLarge) ...[
+                const SizedBox(width: Space.s),
+                const AppBadge(label: S.largeOrder, icon: AppIcons.warning, accent: true),
+              ],
               const Spacer(),
               PriceText(o.total, style: AppText.itemTitle),
             ],
@@ -445,6 +449,10 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               if (prev != null || !o.status.isFinished) menu,
             ],
           ),
+          if (o.isLarge) ...[
+            const SizedBox(height: Space.s),
+            const InfoBanner.warning(text: '${S.largeOrder}. ${S.largeOrderHelp}', icon: AppIcons.warning),
+          ],
           if (o.confirmedByCustomer) ...[
             const SizedBox(height: Space.s),
             const Align(

@@ -15,7 +15,7 @@ import '../widgets/app_button.dart';
 import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
 import '../widgets/money.dart';
-import '../widgets/qty_stepper.dart';
+import 'quantity.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'cart_view.dart';
@@ -23,8 +23,11 @@ import '../widgets/shop_image.dart';
 import 'add_to_cart.dart';
 
 class MenuPage extends ConsumerWidget {
-  const MenuPage({super.key, required this.restaurantId});
+  const MenuPage({super.key, required this.restaurantId, this.category});
   final String restaurantId;
+
+  /// The chosen category chip (`?c=`); null shows All.
+  final String? category;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,7 +46,7 @@ class MenuPage extends ConsumerWidget {
           ],
         );
       }
-      return _MenuView(menu: menu);
+      return _MenuView(menu: menu, category: category);
     }
     if (async.hasError) {
       return PageScaffold(children: [ErrorState(onRetry: () => ref.invalidate(restaurantMenuProvider(restaurantId)))]);
@@ -53,8 +56,9 @@ class MenuPage extends ConsumerWidget {
 }
 
 class _MenuView extends ConsumerStatefulWidget {
-  const _MenuView({required this.menu});
+  const _MenuView({required this.menu, this.category});
   final RestaurantMenu menu;
+  final String? category;
 
   @override
   ConsumerState<_MenuView> createState() => _MenuViewState();
@@ -62,21 +66,25 @@ class _MenuView extends ConsumerStatefulWidget {
 
 class _MenuViewState extends ConsumerState<_MenuView> {
   final _scroll = ScrollController();
-  late final _keys = {for (final c in widget.menu.categories) c.id: GlobalKey()};
   final _chipKeys = <String, GlobalKey>{};
+  final _headerKey = GlobalKey();
   final _footerKey = GlobalKey();
-  String? _active;
-  bool _jumping = false;
 
-  static const _chipBarHeight = Sizes.touch + Space.l;
+  static const _chipBarHeight = Sizes.touch + Space.m;
+  static const _all = '';
 
   List<Category> get _cats => widget.menu.categories.where((c) => widget.menu.itemsIn(c.id).isNotEmpty).toList();
 
+  /// The chosen category, or null for All (also when the address names one
+  /// that no longer exists).
+  String? get _active => _cats.any((c) => c.id == widget.category) ? widget.category : null;
+
   @override
-  void initState() {
-    super.initState();
-    _active = _cats.firstOrNull?.id;
-    _scroll.addListener(_onScroll);
+  void didUpdateWidget(_MenuView old) {
+    super.didUpdateWidget(old);
+    if (old.category != widget.category) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _toListTop());
+    }
   }
 
   @override
@@ -85,42 +93,28 @@ class _MenuViewState extends ConsumerState<_MenuView> {
     super.dispose();
   }
 
-  void _onScroll() {
-    if (_jumping) return;
-    String? current = _cats.firstOrNull?.id;
-    for (final c in _cats) {
-      final ctx = _keys[c.id]?.currentContext;
-      if (ctx == null) continue;
-      final box = ctx.findRenderObject() as RenderBox?;
-      if (box == null || !box.attached) continue;
-      final y = box.localToGlobal(Offset.zero).dy;
-      if (y <= _chipBarHeight * 3) current = c.id;
-    }
-    if (current != _active) {
-      setState(() => _active = current);
-      final chip = _chipKeys[current]?.currentContext;
-      if (chip != null) {
-        Scrollable.ensureVisible(chip, alignment: 0.5, duration: Motion.of(context, Motion.normal));
-      }
-    }
+  /// After a chip change: the top of the list, with the chip row in view.
+  void _toListTop() {
+    if (!mounted || !_scroll.hasClients) return;
+    final header = _headerKey.currentContext?.findRenderObject() as RenderBox?;
+    final listTop = header == null || !header.attached
+        ? 0.0
+        : header.size.height + (_scroll.offset + header.localToGlobal(Offset.zero).dy - _scrollTop());
+    final target = math.min(_scroll.offset, math.max(0.0, listTop));
+    if (target != _scroll.offset) _scroll.jumpTo(target);
+    final chip = _chipKeys[_active ?? _all]?.currentContext;
+    if (chip != null) Scrollable.ensureVisible(chip, alignment: 0.5, duration: Motion.of(context, Motion.normal));
   }
 
-  Future<void> _jumpTo(String id) async {
-    final ctx = _keys[id]?.currentContext;
-    setState(() => _active = id);
-    if (ctx == null) return;
-    _jumping = true;
-    await Scrollable.ensureVisible(
-      ctx,
-      duration: Motion.of(context, Motion.slow),
-      curve: Motion.standard,
-      alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
-      alignment: 0,
-    );
-    // Leave room for the pinned chip bar.
-    final target = math.max(0.0, _scroll.offset - _chipBarHeight - Space.s);
-    _scroll.jumpTo(target);
-    _jumping = false;
+  double _scrollTop() {
+    final box = context.findRenderObject() as RenderBox?;
+    return box == null || !box.attached ? 0 : box.localToGlobal(Offset.zero).dy;
+  }
+
+  void _choose(String? id) {
+    final r = widget.menu.restaurant;
+    // Replace, so Back leaves the shop instead of stepping through chips.
+    context.replace(Uri(path: '/r/${r.id}', queryParameters: id == null ? null : {'c': id}).toString());
   }
 
   Future<void> _add(MenuItem item) {
@@ -156,7 +150,10 @@ class _MenuViewState extends ConsumerState<_MenuView> {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(left, insets.top, right, 0),
             sliver: SliverToBoxAdapter(
-              child: _Header(restaurant: r, store: store),
+              child: KeyedSubtree(
+                key: _headerKey,
+                child: _Header(restaurant: r, store: store),
+              ),
             ),
           ),
           if (_cats.length > 1)
@@ -168,20 +165,21 @@ class _MenuViewState extends ConsumerState<_MenuView> {
                   scrollDirection: Axis.horizontal,
                   padding: EdgeInsets.only(left: left, right: right),
                   children: [
-                    for (final cat in _cats) ...[
+                    for (final cat in [null, ..._cats])
                       Padding(
-                        key: _chipKeys.putIfAbsent(cat.id, GlobalKey.new),
+                        key: _chipKeys.putIfAbsent(cat?.id ?? _all, GlobalKey.new),
                         padding: const EdgeInsets.only(right: Space.s),
                         child: Center(
-                          child: ChoiceChip(
-                            label: Text(cat.name),
-                            selected: _active == cat.id,
-                            showCheckmark: false,
-                            onSelected: (_) => _jumpTo(cat.id),
+                          child: _CategoryChip(
+                            name: cat?.name ?? S.allCategories,
+                            inCart: cat == null || !cartHere
+                                ? 0
+                                : widget.menu.itemsIn(cat.id).fold(0, (a, m) => a + cart.quantityOf(m.id)),
+                            selected: _active == cat?.id,
+                            onTap: () => _choose(cat?.id),
                           ),
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),
@@ -190,12 +188,11 @@ class _MenuViewState extends ConsumerState<_MenuView> {
             const SliverToBoxAdapter(
               child: EmptyState(icon: AppIcons.menuBook, message: S.noMenu),
             ),
-          for (final cat in _cats)
+          for (final (i, cat) in _cats.where((c) => _active == null || c.id == _active).indexed)
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(left, Space.xl, right, 0),
+              padding: EdgeInsets.fromLTRB(left, i == 0 ? Space.l : Space.xl, right, 0),
               sliver: SliverToBoxAdapter(
                 child: Column(
-                  key: _keys[cat.id],
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SectionHeader(title: cat.name),
@@ -225,15 +222,14 @@ class _MenuViewState extends ConsumerState<_MenuView> {
         final cartPanel = AppCard(
           child: cart.isEmpty
               ? const EmptyState(icon: AppIcons.cart, message: S.cartEmpty)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+              : CartContents(
+                  panel: true,
+                  header: [
                     const SectionHeader(title: S.cartTitle),
                     if (!cartHere) ...[
                       Text(S.startNewCartBody(cart.restaurantName ?? ''), style: AppText.bodySmall),
                       const SizedBox(height: Space.l),
                     ],
-                    const CartContents(),
                   ],
                 ),
         );
@@ -398,13 +394,7 @@ class _ItemRow extends ConsumerWidget {
                 ),
                 const SizedBox(height: Space.m),
                 if (quantity > 0 && available)
-                  QtyStepper(
-                    quantity: quantity,
-                    itemName: item.name,
-                    enabled: canAdd,
-                    onChanged: (q) => ref.read(cartProvider.notifier).setQuantity(item.id, q),
-                    onRemove: () => removeWithUndo(context, ref, item.id),
-                  )
+                  CartStepper(id: item.id, name: item.name, quantity: quantity, enabled: canAdd)
                 else
                   AppButton.tonal(
                     label: S.add,
@@ -441,9 +431,10 @@ class _ChipBar extends SliverPersistentHeaderDelegate {
     label: S.categories,
     container: true,
     child: DecoratedBox(
+      // A thin line only while the row is stuck at the top.
       decoration: BoxDecoration(
         color: AppColors.surface,
-        boxShadow: overlapsContent || shrinkOffset > 0 ? Shadows.soft : null,
+        border: overlapsContent || shrinkOffset > 0 ? const Border(bottom: BorderSide(color: AppColors.divider)) : null,
       ),
       child: child,
     ),
@@ -487,8 +478,9 @@ class _MenuSkeleton extends StatelessWidget {
   );
 }
 
-/// The cart beside the menu: stays in view while the menu scrolls, and moves
-/// up with the page when the footer arrives, so it never covers it.
+/// The cart beside the menu: stays in view while the menu scrolls. Its
+/// height always ends above the footer, so it never covers it and the bill
+/// and Checkout at its bottom stay visible; only the item list scrolls.
 class _StickyPanel extends StatefulWidget {
   const _StickyPanel({required this.controller, required this.footerKey, required this.maxHeight, required this.child});
   final ScrollController controller;
@@ -501,51 +493,117 @@ class _StickyPanel extends StatefulWidget {
 }
 
 class _StickyPanelState extends State<_StickyPanel> {
-  final _panel = GlobalKey();
+  /// Below this the panel stops shrinking and moves up with the page.
+  static const _minHeight = 360.0;
+  double _height = double.infinity;
   double _shift = 0;
 
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_update);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+    widget.controller.addListener(_later);
+    _later();
   }
 
   @override
   void didUpdateWidget(_StickyPanel old) {
     super.didUpdateWidget(old);
-    // The cart may have grown or shrunk.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+    _later();
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_update);
+    widget.controller.removeListener(_later);
     super.dispose();
   }
+
+  /// Measures after the next frame: a scroll changes the offset before the
+  /// page is laid out again, so measuring at once would use old positions.
+  void _later() {
+    if (_pending) return;
+    _pending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pending = false;
+      _update();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  bool _pending = false;
 
   void _update() {
     if (!mounted) return;
     final me = context.findRenderObject() as RenderBox?;
-    final panel = _panel.currentContext?.findRenderObject() as RenderBox?;
     final footer = widget.footerKey.currentContext?.findRenderObject() as RenderBox?;
-    var shift = 0.0;
-    if (me != null && panel != null && footer != null && me.attached && footer.attached) {
-      final top = me.localToGlobal(Offset.zero).dy;
+    var room = widget.maxHeight > 0 ? widget.maxHeight : double.infinity;
+    if (me != null && me.attached && footer != null && footer.attached) {
+      final top = me.localToGlobal(Offset.zero).dy - _shift;
       final footerTop = footer.localToGlobal(Offset.zero).dy;
-      final overlap = top + panel.size.height + Space.betweenSections - footerTop;
-      if (overlap > 0) shift = -overlap;
+      room = math.min(room, footerTop - top - Space.betweenSections);
     }
-    if (shift != _shift) setState(() => _shift = shift);
+    final min = math.min(_minHeight, widget.maxHeight > 0 ? widget.maxHeight : _minHeight);
+    final height = math.max(room, min);
+    final shift = room < min ? room - min : 0.0;
+    if (height != _height || shift != _shift) {
+      setState(() {
+        _height = height;
+        _shift = shift;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) => Transform.translate(
     offset: Offset(0, _shift),
     child: ConstrainedBox(
-      // A long cart scrolls inside the panel.
-      constraints: BoxConstraints(maxHeight: widget.maxHeight > 0 ? widget.maxHeight : double.infinity),
-      child: SingleChildScrollView(key: _panel, child: widget.child),
+      constraints: BoxConstraints(maxHeight: _height),
+      child: widget.child,
+    ),
+  );
+}
+
+/// A category filter chip with how many of its items are in the cart.
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({required this.name, required this.inCart, required this.selected, required this.onTap});
+  final String name;
+  final int inCart;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: S.inCartCount(name, inCart),
+    excludeSemantics: true,
+    selected: selected,
+    button: true,
+    onTap: onTap,
+    child: ChoiceChip(
+      showCheckmark: false,
+      selected: selected,
+      onSelected: (_) => onTap(),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(name),
+          if (inCart > 0) ...[
+            const SizedBox(width: Space.s),
+            Container(
+              constraints: const BoxConstraints(minWidth: Space.l + Space.xs),
+              padding: const EdgeInsets.symmetric(horizontal: Space.xs + 2),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.surface : AppColors.primary,
+                borderRadius: Radii.pillAll,
+              ),
+              child: Text(
+                '$inCart',
+                textAlign: TextAlign.center,
+                style: AppText.tabular(AppText.caption)
+                    .copyWith(color: selected ? AppColors.primary : AppColors.onPrimary, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ],
+      ),
     ),
   );
 }

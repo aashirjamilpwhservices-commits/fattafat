@@ -77,7 +77,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/account', redirect: (c, s) => '/orders'),
           GoRoute(
             path: '/r/:restaurantId',
-            pageBuilder: (c, s) => _page(s, MenuPage(restaurantId: s.pathParameters['restaurantId']!)),
+            pageBuilder: (c, s) => _page(
+              s,
+              MenuPage(restaurantId: s.pathParameters['restaurantId']!, category: s.uri.queryParameters['c']),
+            ),
           ),
           GoRoute(path: '/cart', pageBuilder: (c, s) => _page(s, const CartPage())),
           GoRoute(

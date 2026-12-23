@@ -19,7 +19,18 @@ class StoreStatus {
     this.radiusKm = 5,
     this.riderAvailable = true,
     this.riderOffMessage = '',
+    this.maxQuantity = defaultMaxQuantity,
+    this.hasMaxQuantity = false,
   });
+
+  /// Most of one item per order, until the admin sets another number.
+  static const defaultMaxQuantity = 100;
+
+  /// Most of one item per order (`settings.max_quantity`).
+  final int maxQuantity;
+
+  /// False before the v1.2 database update adds the setting.
+  final bool hasMaxQuantity;
 
   /// Talagang center, the default hub.
   static const defaultHubLat = 32.9277, defaultHubLng = 72.4156;
@@ -44,6 +55,7 @@ class StoreStatus {
     minOrder,
     contactNumber,
     closedMessage,
+    maxQuantity,
   ];
 
   /// Fields the Delivery area screen edits.
@@ -62,6 +74,8 @@ class StoreStatus {
     radiusKm: j['delivery_radius_km'] == null ? 5 : _n(j['delivery_radius_km']),
     riderAvailable: (j['rider_available'] as bool?) ?? true,
     riderOffMessage: (j['rider_off_message'] as String?) ?? '',
+    maxQuantity: (j['max_quantity'] as num?)?.toInt() ?? defaultMaxQuantity,
+    hasMaxQuantity: j.containsKey('max_quantity'),
   );
 
   /// Used only until settings load, so contact buttons always work.
@@ -343,6 +357,9 @@ class Order {
   final DateTime createdAt;
   final List<OrderItem> items;
   final OrderAdmin? admin;
+
+  /// Over Rs 10,000, or more than 20 of one item: confirm carefully by phone.
+  bool get isLarge => total > 10000 || items.any((i) => i.quantity > 20);
 
   /// The customer's review of FattaFat, if they left one.
   final OrderReview? review;
