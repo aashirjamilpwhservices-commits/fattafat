@@ -180,9 +180,9 @@ class DashboardPage extends ConsumerWidget {
               '/admin/delivery',
             ),
             (S.setupFees, setup.fees, '/admin/delivery'),
-            (S.setupShop, setup.shop, '/admin/restaurants'),
-            (S.setupItem, setup.item, '/admin/menu'),
-            (S.setupPhotos, setup.photos, '/admin/restaurants'),
+            (S.setupShop, setup.shop, '/admin/shops'),
+            (S.setupItem, setup.item, '/admin/items'),
+            (S.setupPhotos, setup.photos, '/admin/shops'),
             (S.setupOpen, setup.hadOrder || s.isOpen, null),
           ];
     final checklist = steps == null || steps.every((x) => x.$2) ? null : _Checklist(steps: steps);

@@ -91,3 +91,31 @@ The account tests from v1.1 (sign in, sign out, email at checkout) were removed 
 
 ![My orders](test-screenshots/v1.2.0/B1_my_orders_phone.jpg)
 ![Checkout](test-screenshots/v1.2.0/B2_checkout_phone.jpg)
+
+## Part C: admin Shops section
+
+Restaurants and Shop types are now one **Shops** section with three levels. **Items** stays in the side menu as a shortcut. These tests use the test copy of the data (a fake admin session in the test browser), so nothing reached the live database. Each was run at 1280 px and 390 px.
+
+| Check | 1280 px | 390 px |
+|---|---|---|
+| Side menu has Shops and Items; Restaurants, Shop types and Menu are gone | PASS | (phone menu) |
+| Shops: a card per type with icon, name, shop count and on/off; Add type; search | PASS | PASS |
+| Search finds any shop by name and opens it | PASS | PASS |
+| Breadcrumbs Shops › Restaurants › Hassan Tikka Shop; each part a link; Back goes up one level | PASS | PASS |
+| One shop: Items tab first, Details tab with the shop form; the tab is in the address | PASS | PASS |
+| "Position on Home" with "1 shows first"; delivery time helper "An average. Customers see About 40 min" | PASS | PASS |
+| Type page lists its shops with Open today and Show in app | PASS | PASS |
+| Main button reads "Add restaurant" for Restaurants, "Add bakery" for Bakeries, "Add supermarket" for Supermarkets | PASS | PASS |
+| Top menu has Edit type, Turn off and Delete | PASS | PASS |
+| Add type, then add a shop in it: the type is already chosen, the shop opens on Details | PASS | PASS |
+| After saving a new shop: "Add the first item" asks for a section, then the item | PASS | PASS |
+| `/admin/restaurants` and `/admin/shop-types` open Shops; `/admin/menu?r=…` opens that shop's Items tab | PASS | PASS |
+| The Items shortcut lists shops by type and opens the chosen shop's Items tab | PASS | PASS |
+| The Dashboard checklist links to Shops and Items | PASS | PASS |
+
+The "Add …" wording comes from the type's name: known types use a set word, single-word plurals lose the "s", and anything else falls back to "Add shop". This is covered by a unit test.
+
+![Shops](test-screenshots/v1.2.0/C1_shops_desktop.jpg)
+![One type](test-screenshots/v1.2.0/C2_type_desktop.jpg)
+![One shop, Items tab](test-screenshots/v1.2.0/C3_shop_items_desktop.jpg)
+![Shops on a phone](test-screenshots/v1.2.0/C4_shops_phone.jpg)

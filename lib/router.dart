@@ -133,14 +133,46 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ),
           ),
-          GoRoute(path: '/admin/restaurants', pageBuilder: (c, s) => _page(s, _admin(() => admin.restaurantsPage()))),
+          // v1.2: one Shops section. Old addresses still work.
+          GoRoute(path: '/admin/restaurants', redirect: (c, s) => '/admin/shops'),
+          GoRoute(path: '/admin/shop-types', redirect: (c, s) => '/admin/shops'),
           GoRoute(
             path: '/admin/menu',
+            redirect: (c, s) => Uri(
+              path: '/admin/items',
+              queryParameters: s.uri.queryParameters.isEmpty ? null : s.uri.queryParameters,
+            ).toString(),
+          ),
+          GoRoute(
+            path: '/admin/items',
             pageBuilder: (c, s) => _page(s, _admin(() => admin.menuPage(s.uri.queryParameters['r']))),
+          ),
+          GoRoute(path: '/admin/shops', pageBuilder: (c, s) => _page(s, _admin(() => admin.shopsPage()))),
+          GoRoute(
+            path: '/admin/shops/:type',
+            pageBuilder: (c, s) => _page(s, _admin(() => admin.shopTypePage(s.pathParameters['type']!))),
+          ),
+          GoRoute(
+            path: '/admin/shops/:type/new',
+            pageBuilder: (c, s) => _page(s, _admin(() => admin.shopDetailPage(s.pathParameters['type']!, null))),
+          ),
+          GoRoute(
+            path: '/admin/shops/:type/:shop',
+            pageBuilder: (c, s) => _page(
+              s,
+              _admin(
+                () => admin.shopDetailPage(
+                  s.pathParameters['type']!,
+                  s.pathParameters['shop'],
+                  tab: s.uri.queryParameters['tab'],
+                  saved: s.uri.queryParameters['saved'] == '1',
+                  add: s.uri.queryParameters['add'] == '1',
+                ),
+              ),
+            ),
           ),
           GoRoute(path: '/admin/areas', redirect: (c, s) => '/admin/delivery'),
           GoRoute(path: '/admin/delivery', pageBuilder: (c, s) => _page(s, _admin(() => admin.deliveryPage()))),
-          GoRoute(path: '/admin/shop-types', pageBuilder: (c, s) => _page(s, _admin(() => admin.shopTypesPage()))),
           GoRoute(path: '/admin/settings', pageBuilder: (c, s) => _page(s, _admin(() => admin.settingsPage()))),
           GoRoute(path: '/admin/reviews', pageBuilder: (c, s) => _page(s, _admin(() => admin.reviewsPage()))),
           GoRoute(path: '/admin/customers', pageBuilder: (c, s) => _page(s, _admin(() => admin.customersPage()))),

@@ -17,6 +17,9 @@ import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_widgets.dart';
 
+/// Items in the side menu: a shortcut that lists every shop by type and
+/// opens the chosen shop's Items tab. Old /admin/menu?r= links land here and
+/// go straight to that shop.
 class MenuAdminPage extends ConsumerWidget {
   const MenuAdminPage({super.key, this.restaurantId});
   final String? restaurantId;
@@ -24,6 +27,7 @@ class MenuAdminPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final restaurants = ref.watch(adminRestaurantsProvider);
+    final types = ref.watch(adminStoreTypesProvider).value ?? const <StoreType>[];
     return AdminPage(
       title: S.menuTitle,
       children: [
@@ -35,31 +39,52 @@ class MenuAdminPage extends ConsumerWidget {
             if (list.isEmpty) {
               return EmptyState(
                 icon: AppIcons.store,
-                message: S.noRestaurants,
-                actionLabel: S.addRestaurant,
-                onAction: () => context.go('/admin/restaurants'),
+                message: S.noShops,
+                actionLabel: S.addShop,
+                onAction: () => context.go('/admin/shops'),
               );
             }
-            final selected = list.any((r) => r.id == restaurantId) ? restaurantId! : list.first.id;
+            final wanted = list.where((r) => r.id == restaurantId).firstOrNull;
+            if (wanted != null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) context.go(shopPath(wanted, tab: 'items'));
+              });
+              return const AdminListSkeleton(rows: 3);
+            }
+            final byType = <String?, List<Restaurant>>{};
+            for (final r in list) {
+              (byType[r.storeTypeId] ??= []).add(r);
+            }
+            final order = [
+              for (final t in types)
+                if (byType.containsKey(t.id)) t.id,
+              if (byType.containsKey(null)) null,
+            ];
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FormWidth(
-                  child: AppDropdown<String>(
-                    label: S.chooseRestaurant,
-                    value: selected,
-                    items: [
-                      for (final r in list)
-                        DropdownMenuItem(
-                          value: r.id,
-                          child: Text(r.name, overflow: TextOverflow.ellipsis),
+                const Text(S.chooseShopForItems, style: AppText.body),
+                for (final id in order) ...[
+                  SectionHeader(title: types.where((t) => t.id == id).firstOrNull?.name ?? S.noTypeShops),
+                  Spaced(
+                    gap: Space.s,
+                    children: [
+                      for (final r in byType[id]!)
+                        AppCard(
+                          onTap: () => context.go(shopPath(r, tab: 'items')),
+                          semanticLabel: r.name,
+                          padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.s, Space.s),
+                          child: AdminListRow(
+                            leading: AdminThumb(url: r.imageUrl, label: r.name, size: Sizes.touch),
+                            content: Text(r.name, style: AppText.itemTitle),
+                            controls: const [
+                              ExcludeSemantics(child: Icon(AppIcons.chevronRight, color: AppColors.textMuted)),
+                            ],
+                          ),
                         ),
                     ],
-                    onChanged: (v) => context.go('/admin/menu?r=$v'),
                   ),
-                ),
-                const SizedBox(height: Space.betweenSections),
-                _RestaurantMenu(key: ValueKey(selected), restaurantId: selected),
+                ],
               ],
             );
           },
@@ -69,13 +94,52 @@ class MenuAdminPage extends ConsumerWidget {
   }
 }
 
-class _RestaurantMenu extends ConsumerWidget {
-  const _RestaurantMenu({super.key, required this.restaurantId});
+/// The admin address of one shop.
+String shopPath(Restaurant r, {String? tab}) =>
+    '/admin/shops/${r.storeTypeId ?? 'none'}/${r.id}${tab == null ? '' : '?tab=$tab'}';
+
+/// A shop's sections and items: the Items tab of one shop.
+class ShopItemsEditor extends ConsumerStatefulWidget {
+  const ShopItemsEditor({super.key, required this.restaurantId, this.startAdding = false});
   final String restaurantId;
 
+  /// "Add the first item": opens Add section (if there is none) and then Add item.
+  final bool startAdding;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ShopItemsEditor> createState() => _ShopItemsEditorState();
+}
+
+class _ShopItemsEditorState extends ConsumerState<ShopItemsEditor> {
+  late bool _pendingAdd = widget.startAdding;
+  String get restaurantId => widget.restaurantId;
+
+  Future<void> _startAdding(AdminMenu menu) async {
+    var cats = menu.categories;
+    if (cats.isEmpty) {
+      await _editCategory(context, ref, null, 0);
+      cats = (await ref.read(adminMenuProvider(restaurantId).future)).categories;
+      if (cats.isEmpty || !mounted) return;
+    }
+    final saved = await AppDialog.show<bool>(
+      context,
+      title: S.addItemTitle,
+      builder: (_) =>
+          _ItemForm(categoryId: cats.first.id, categories: cats, nextSort: menu.itemsIn(cats.first.id).length),
+    );
+    if (saved == true) ref.invalidate(adminMenuProvider(restaurantId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final async = ref.watch(adminMenuProvider(restaurantId));
+    if (_pendingAdd && async.hasValue) {
+      _pendingAdd = false;
+      final menu = async.requireValue;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startAdding(menu);
+      });
+    }
     void reload() => ref.invalidate(adminMenuProvider(restaurantId));
     final repo = ref.read(adminRepoProvider);
 
