@@ -102,6 +102,7 @@ jobs:
           2. In hPanel File Manager, open the fattafat subdomain's own folder and delete the old files there, and only there.
           3. Upload the zip, extract it into that folder so index.html sits directly in it, then delete the zip.
           4. Check that .htaccess is there (turn on hidden files), then clear the Hostinger cache.
+          5. Open https://your-subdomain/check.html. It should say "Everything works. All files are sent compressed (Brotli)."
           EOF_NOTES
           sed -i 's/^          //' notes.md
           gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --title "FattaFat $TAG" --notes-file notes.md

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0 (23 Dec 2026)
+
+Fixes from the first round of testing on the live site: FattaFat opens much faster, ordering is simpler, and it works for every kind of shop.
+
+- **Opens much faster.** Shops show in under a second on a good connection, before the app has finished loading. The app's files are smaller and stay saved in the browser until the next version, so a second visit takes about a second.
+- **One simple checkout, no accounts.** An order needs only the location, name, phone and address. **Find my order** works on any phone with the order number and phone number.
+- **Admin Shops.** Restaurants and Shop types are now one Shops section: types, then their shops, then each shop's items, with a clear path back.
+- **Shop page.** Section chips at the top, a cart panel that always shows Checkout on computers, up to 100 of one item (the admin can set a lower limit), and sizes that always say what the number means.
+- **Home.** One small floating bar for orders in progress, a chip for every shop type that is turned on (types without shops say "coming soon"), square shop pictures, and a footer with only real pages.
+- **"I didn't get it."** After the admin marks an order Delivered, the customer can say it didn't arrive. The admin hears the alarm and sees it first on the Dashboard, then solves it or sends the order back to Out for delivery. Delivered now asks whether the rider has the cash.
+- **Sound without Start shift.** The first tap in admin turns the order sound on. A bell in the top bar turns it on or off.
+- **Never stuck on a bad server.** If the server breaks a compressed file, the app switches to the normal files by itself. `check.html` shows whether the server sends the files correctly.
+
+**For the owner**
+
+- Run the database update for this version (`supabase/migrations/20261224000000_v1_2.sql`) before uploading the zip. It keeps all orders, shops, items, photos and settings.
+- After uploading, open `/check.html` on the site. It should say everything works.
+- A test subdomain uses the same database as the live one: orders placed there are real.
+
 ## 1.1.0 (23 Dec 2026)
 
 A bigger, livelier FattaFat with delivery by map and simple email accounts.

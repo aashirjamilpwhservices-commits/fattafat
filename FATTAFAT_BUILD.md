@@ -877,6 +877,24 @@ Options -Indexes
 
 **Uploading:** create the subdomain, turn on SSL, upload the zip to that subdomain's folder, extract it there, and check that `/`, `/admin` and a tracking link all open and survive a refresh. For an update, replace the old files with the new build.
 
+### App folder, compression and the plain fallback (since v1.2.0)
+
+`tool/slim_build.sh` runs after `flutter build web` (locally and in the release workflow):
+
+- The app's code, CanvasKit, fonts and assets move into a folder named after the version, such as `v1.2.0/`. Its own `.htaccess` (from `tool/app.htaccess`) lets browsers keep these files for a year. A new release has a new folder, so nobody gets a mix of old and new files. Only `index.html`, `flutter_bootstrap.js`, `check.html` and other small entry files are checked on every visit.
+- Brotli copies (`.br`) sit next to the JS, wasm, font and JSON files over 1 KB. The server sends them to browsers that accept Brotli.
+- **Plain fallback.** `v1.2.0/plain/…` is a second address for every file in the folder. It always sends the normal file, never the Brotli copy. If a compressed file fails to load or decode, `index.html` reloads the page once from `plain/`, and the browser stays on `plain/` for that version. A new address is needed because a broken copy may be kept for a year. If the plain files fail too, the page shows Try again, and it never reloads in a loop.
+- **`check.html`** at the site root fetches the main files from both addresses and says whether the server sends the compressed files correctly. Use it after every upload.
+- The zip has no domain in it, except the link preview (`SITE_URL`). The same zip works on any subdomain at its root, such as a test subdomain and the live one.
+
+**Quick check after an upload** (replace the address and version):
+
+```
+curl -sI -H 'Accept-Encoding: br' https://order.example.com/v1.2.0/main.dart.js | grep -i content-encoding
+```
+
+It should print `content-encoding: br`. Then open `https://order.example.com/check.html`. It should say "Everything works. All files are sent compressed (Brotli)." If it says the server breaks the compressed files, the app still opens, using the plain files.
+
 ### Automatic GitHub releases
 
 Every new version becomes a GitHub Release with the Hostinger zip attached. The trigger is the `version:` line in `pubspec.yaml`: when a push to `main` contains a version that has no release yet, GitHub builds the app and publishes it. Pushes that don't change the version release nothing.

@@ -290,3 +290,50 @@ The test subdomain uses the same database as the live one. Orders placed there a
 
 ![Broken main.dart.js.br: the app opened](test-screenshots/v1.2.0/S1_broken_br_opens.jpg)
 ![.br without Content-Encoding: the app opened](test-screenshots/v1.2.0/S2_no_header_opens.jpg)
+
+## Part H: full test before release
+
+### Database update
+
+`supabase/migrations/20261224000000_v1_2.sql` ran on the live project in one transaction. Before and after: 15 orders (the owner's 6 real orders, FF-0005 to FF-0013, plus 9 test orders), 6 shops, 14 items, 4 shop types, 2 photos and the same settings. Nothing was removed. Checked on the live database afterwards:
+
+- The order limit is 100, and the store and shop hours are unchanged.
+- `find_order` with the right order number ("ff 5") and phone returns the tracking link. A wrong phone returns "not found" and nothing else.
+- Visitors who aren't signed in can't call `report_not_received` or `resolve_not_received`. A visitor who didn't place the order gets `CANNOT_REPORT`, and the order is not changed.
+- `place_order` on the live database, inside a transaction that was then rolled back: 60 of one item is accepted, 100 is accepted, 101 is refused. With an admin limit of 10, 10 is accepted and 11 is refused. Nothing was kept.
+
+### Speed (final build, same method as Part A, median of 3)
+
+| | v1.1.0 | v1.2.0 |
+|---|---|---|
+| First visit: real shops on screen | 4.5 s | **1.0 s** |
+| First visit: app usable | 4.5 s | **3.0 s** |
+| Second visit: app usable | 4.1 s | **1.3 s** |
+| Second visit: downloaded | 3,086 KB | **27 KB** |
+| 4× slower CPU: first visit usable | 5.5 s | **4.3 s** |
+| 4× slower CPU: second visit usable | 5.2 s | **2.4 s** |
+
+### Checklist
+
+| Check | Result | Where |
+|---|---|---|
+| Speed before and after | PASS | above |
+| One browser: v1.0.0 → v1.1.0 → v1.2.0, every icon shows | PASS | upgrade test (screenshots checked) |
+| An order needs only location, name, phone and address | PASS | Part B suite |
+| Find my order works on another device, and a wrong phone shows nothing | PASS | Part B suite, and the live database |
+| 3 + 2 items under two chips: 5 in the cart, right total | PASS | Part D suite |
+| 60 of one item can be ordered, and the admin limit works | PASS | Part D suite, and the live database |
+| 1280, 1366, 1600 and 1920 px with 1, 3 and 10 items: Checkout visible, footer not covered | PASS | Part D suite |
+| 0, 1 and 4 active orders: the hero stays in place | PASS | Part E suite |
+| A new type shows on Home at once, before it has any shop | PASS | new test: shows in about 0.4 s without a reload, and says it is coming soon |
+| Add type, shop, section and item on a phone (390 px) and a computer (1280 px) | PASS | Part C suite |
+| "I didn't get it" rings, and both ways of closing it work | PASS | Part F suite |
+| A new order rings after sign in, without Start shift | PASS | Part G suite |
+| Every footer link opens a real page | PASS | Part E suite |
+| Customer and admin open together (live updates in both directions) | PASS | Part F suite, v1.1 live suites |
+| Broken or unlabelled compressed files: the app still opens | PASS | safety suite |
+| Earlier tests (v1.0 and v1.1 suites, 19 in all) and 30 unit tests | PASS | |
+
+One older test, the slow-network keyboard test, uses the real store, which is closed at night in Pakistan, and it was written before the new checkout. Its loading part passes; its ordering part is covered by the Part B suite.
+
+![A new type on Home without a reload](test-screenshots/v1.2.0/H1_new_type_live.jpg)
