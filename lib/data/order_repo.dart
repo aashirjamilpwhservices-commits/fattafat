@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/supa.dart';
-import 'account_repo.dart';
 import 'live.dart';
 import 'models.dart';
 
@@ -127,13 +126,15 @@ class OrderRepo {
     return null;
   }
 
-  /// Filter for the customer's own orders: placed on this browser, or with
-  /// the email they signed in with. Always applied, because an admin session
-  /// can read everyone's orders.
+  /// Filter for the customer's own orders: placed on this browser, or, for
+  /// someone who signed in with an email code in v1.1, with that email.
+  /// Always applied, because an admin session can read everyone's orders.
   static String? _mine() {
-    final uid = supa.auth.currentUser?.id;
-    if (uid == null) return null;
-    final email = AccountNotifier.signedInEmail();
+    final user = supa.auth.currentUser;
+    if (user == null) return null;
+    final uid = user.id;
+    final e = user.isAnonymous || isAdminSession ? null : user.email?.trim().toLowerCase();
+    final email = e == null || e.isEmpty ? null : e;
     return email == null ? 'user_id.eq.$uid' : 'user_id.eq.$uid,account_email.eq."$email"';
   }
 
@@ -206,6 +207,22 @@ class OrderRepo {
     if (res == null) return null;
     return TrackedOrder.fromJson(Map<String, dynamic>.from(res as Map));
   }
+
+  /// Find my order: the order number and the phone it was placed with give
+  /// the tracking token. Throws [FindOrderException] with NOT_FOUND,
+  /// TOO_MANY_TRIES or BAD_PHONE.
+  Future<String> findOrder(String number, String phone) async {
+    final res = await supa.rpc('find_order', params: {'p_order_number': number.trim(), 'p_phone': phone.trim()});
+    final m = Map<String, dynamic>.from(res as Map);
+    final token = m['tracking_token'] as String?;
+    if (m['ok'] == true && token != null) return token;
+    throw FindOrderException((m['reason'] as String?) ?? 'NOT_FOUND');
+  }
+}
+
+class FindOrderException implements Exception {
+  const FindOrderException(this.code);
+  final String code;
 }
 
 final orderRepoProvider = Provider((ref) => const OrderRepo());

@@ -12,7 +12,6 @@ import 'customer/confirmed_page.dart' deferred as confirmed;
 import 'customer/customer_shell.dart';
 import 'customer/home_page.dart';
 import 'customer/menu_page.dart';
-import 'customer/account_page.dart';
 import 'customer/my_orders_page.dart';
 import 'customer/tracking_page.dart' deferred as tracking;
 import 'widgets/deferred.dart';
@@ -74,7 +73,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/privacy',
             pageBuilder: (c, s) => _page(s, _later(privacy.loadLibrary, () => privacy.PrivacyPage())),
           ),
-          GoRoute(path: '/account', pageBuilder: (c, s) => _page(s, const AccountPage())),
+          // v1.2: no customer accounts. Old links to My account open My orders.
+          GoRoute(path: '/account', redirect: (c, s) => '/orders'),
           GoRoute(
             path: '/r/:restaurantId',
             pageBuilder: (c, s) => _page(s, MenuPage(restaurantId: s.pathParameters['restaurantId']!)),

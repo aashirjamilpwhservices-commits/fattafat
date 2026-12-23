@@ -64,3 +64,30 @@ One browser profile opened v1.0.0, then v1.1.0, then the new build. v1.1.0 shows
 | No errors in the console on Home and Checkout at 390 and 1440 px | PASS |
 | Older suites: guard, public pages, missing costs, states, slow network and keyboard, admin, reports, location and radius, units, live updates, reviews, sign-out, new shop type | PASS |
 | Unit tests (27) | PASS |
+
+## Part B: one simple checkout
+
+Customer accounts are removed. Their database parts stay in place, unused, and the admin login is unchanged. Someone who signed in with an email code in v1.1 still sees those orders on that browser.
+
+Find my order calls the new `find_order` function. That function is in the v1.2 migration, which runs on the live database just before release (Part H). Until then these tests use the test copy of the database, which follows the migration's rules: 10 tries per phone per hour, and the same message whichever detail is wrong. Part H repeats Find my order on the live database from a second browser.
+
+| Check | Result |
+|---|---|
+| Checkout fields are only name, phone, location, address, landmark (optional), note (optional) and Place order | PASS |
+| No "How do you want to order?", Guest, With email or Sign in on checkout | PASS |
+| No Sign in or My account on My orders or in the footer | PASS |
+| `/account` opens `/orders` | PASS |
+| Find my order: wrong phone shows "We couldn't find an order with this number and phone." and opens nothing | PASS |
+| Find my order: wrong number shows the same message | PASS |
+| Find my order: bad phone shows the usual phone message | PASS |
+| Find my order: "ff 8" with the right phone opens `/track/:token` | PASS |
+| The tracking page shows the order and its total, never the name, phone or address | PASS |
+| 11th try in an hour: "Too many tries. Please wait an hour or call us." | PASS |
+| Your details shows name, phone, address and location; Edit saves | PASS |
+| Clear my details removes them from the browser | PASS |
+| Admin Confirm step offers Send tracking link, filled in for WhatsApp with the tracking link | PASS |
+
+The account tests from v1.1 (sign in, sign out, email at checkout) were removed with the features.
+
+![My orders](test-screenshots/v1.2.0/B1_my_orders_phone.jpg)
+![Checkout](test-screenshots/v1.2.0/B2_checkout_phone.jpg)

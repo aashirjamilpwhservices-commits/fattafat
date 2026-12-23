@@ -99,46 +99,26 @@ abstract final class S {
   static const allShops = 'All shops';
   static const privacyLink = 'Privacy';
 
-  // Accounts: email and a 6-digit code, never a password.
-  static const myAccount = 'My account';
-  static const howToOrder = 'How do you want to order?';
-  static const orderAsGuest = 'Guest';
-  static const orderWithEmail = 'With email';
-  static const guestLine = 'You can track this order only on this browser.';
-  static const emailLine = 'Track your orders on any phone or computer.';
-  static const emailHint = 'ali@example.com';
-  static const enterValidEmail = 'Enter an email like ali@example.com.';
-  static String orderingAs(String email) => 'Ordering as $email';
-  static const alreadyOrderedSignIn = 'Already ordered with email? Sign in';
-  static const otherDeviceSignIn = 'Ordered on another device? Sign in';
-  static const signInHelp = "We'll email you a 6-digit code. No password needed.";
-  static const sendCode = 'Send code';
-  static String codeSentTo(String email) => 'We sent a code to $email';
-  static const enterCode = 'Enter the 6-digit code we sent you.';
-  static const codeLabel = '6-digit code';
-  static const codeWrong = 'This code is wrong or has expired. Send a new one.';
-  static const codeSendFailed = "We couldn't send the code. Please call or WhatsApp us.";
-  static String resendIn(int s) => 'Send a new code in ${s}s';
-  static const resendCode = 'Send a new code';
-  static const differentEmail = 'Use a different email';
-  static const codeResent = 'New code sent';
-  static String signedInAs(String email) => 'Signed in as $email';
-  static const signedInDone = 'You are signed in';
-  static const noOrdersForEmail = 'No orders with this email yet';
-  static const addYourEmail = 'Add your email';
-  static const addEmailHelp = 'Track your orders on any phone or computer. We use it only for your orders.';
-  static const addEmailButton = 'Add email';
-  static String emailSavedTo(String email) => 'Your orders are saved to $email.';
-  static const emailSavedHelp = 'On another phone or computer, tap Sign in and use this email.';
-  static const emailNotSaved = "We couldn't save your email yet. Your order is fine.";
-  static const detailsForNext = 'Your details for the next order';
+  // Find my order (order number + phone) and the details saved on this browser.
+  static const findOrderTitle = 'Find my order';
+  static const findOrderHelp = 'Ordered on another phone or computer? Enter the order number and your phone number.';
+  static const orderNumberLabel = 'Order number';
+  static const orderNumberHint = 'FF-0014';
+  static const enterOrderNumber = 'Enter the order number, such as FF-0014.';
+  static const findOrderButton = 'Find order';
+  static const findOrderNotFound = "We couldn't find an order with this number and phone.";
+  static const findOrderTooMany = 'Too many tries. Please wait an hour or call us.';
+  static const yourDetailsHelp = 'Saved on this browser for your next order.';
+  static const editDetails = 'Edit';
+  static const clearDetails = 'Clear my details';
+  static const clearDetailsTitle = 'Clear your details?';
+  static const clearDetailsBody =
+      'Your name, phone, address and location are removed from this browser. Your orders stay.';
+  static const detailsCleared = 'Your details are cleared';
+  static const locationLabel = 'Location';
   static const saveDetails = 'Save details';
   static const detailsSaved = 'Details saved';
-  static const signOutHelp = 'Signing out removes your details and orders from this browser.';
-  static const signedOut = 'You are signed out';
   static const openAdmin = 'Open the admin panel';
-  static const yourOrders = 'Your orders';
-  static String welcomeBack(String name) => 'Welcome back, $name';
   static String dailyHours(String opens, String closes) => 'Daily, $opens to $closes';
   static String copyright(int year) => '© $year FattaFat, Talagang. Built by ';
   static const builtBy = 'PWH Services';
@@ -149,8 +129,7 @@ abstract final class S {
   static const privacyTitle = 'Privacy';
   static const privacyIntro = 'FattaFat saves only what it needs to deliver your order.';
   static const privacySaveTitle = 'What we save';
-  static const privacySave =
-      'Your name, phone number, address, map location and your orders. If you add an email, we save it too, so you can see your orders on another phone or computer.';
+  static const privacySave = 'Your name, phone number, address, map location and your orders.';
   static const privacyWhyTitle = 'Why';
   static const privacyWhy =
       'To call you to confirm, to bring your order to the right door, and to show you your past orders. We never sell your details or send you adverts.';
@@ -161,7 +140,7 @@ abstract final class S {
   static const privacyDevice =
       'Your cart, location and sound setting are saved in this browser. Clearing your browser data removes them.';
   static const privacyDeleteTitle = 'Delete your details';
-  static const privacyDelete = 'Call or WhatsApp us and we will delete your account and details.';
+  static const privacyDelete = 'Call or WhatsApp us and we will delete your details.';
   static const comingSoon = 'Restaurants are coming soon';
   static const comingSoonHelp = 'Message us on WhatsApp to hear when we start.';
   static const closedBrowseOnly = 'Closed now. You can still look at the menu.';
@@ -387,7 +366,8 @@ abstract final class S {
   // My orders
   static const myOrdersTitle = 'My orders';
   static const noOrders = 'No orders yet on this browser';
-  static const noOrdersHelp = 'Ordered on another phone? Open the tracking link we sent you.';
+  static const noOrdersHelp =
+      'Ordered on another phone? Use Find my order below, or open the tracking link we sent you.';
 
   // Location
   static const deliverTo = 'Deliver to';

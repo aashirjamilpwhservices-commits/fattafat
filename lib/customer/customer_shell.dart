@@ -6,10 +6,8 @@ import '../core/icons.dart';
 import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
-import '../data/account_repo.dart';
 import '../data/cart.dart';
 import '../data/catalog_repo.dart';
-import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/logo.dart';
@@ -38,11 +36,7 @@ class CustomerShell extends ConsumerWidget {
     final phone = ref.watch(contactNumberProvider);
     final count = ref.watch(cartProvider.select((c) => c.count));
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
-    final idx = location.startsWith('/track/') || location == '/account' ? -1 : _index;
-    // My account appears after the first order on this browser, or when signed in.
-    final showAccount =
-        ref.watch(accountProvider.select((a) => a.showAccount)) ||
-        (ref.watch(myOrdersProvider).value?.isNotEmpty ?? false);
+    final idx = location.startsWith('/track/') ? -1 : _index;
 
     return Scaffold(
       appBar: PreferredSize(
@@ -95,20 +89,8 @@ class CustomerShell extends ConsumerWidget {
                                 selected: idx == 2,
                                 onTap: () => context.go('/orders'),
                               ),
-                              if (showAccount)
-                                _TopLink(
-                                  label: S.myAccount,
-                                  icon: AppIcons.account,
-                                  selected: location == '/account',
-                                  onTap: () => context.go('/account'),
-                                ),
                               const SizedBox(width: Space.s),
-                            ] else if (showAccount)
-                              AppIconButton(
-                                icon: AppIcons.account,
-                                label: S.myAccount,
-                                onPressed: () => context.go('/account'),
-                              ),
+                            ],
                             AppIconButton(icon: AppIcons.call, label: S.callUs, onPressed: () => callNumber(phone)),
                             AppIconButton(
                               icon: AppIcons.whatsapp,

@@ -10,7 +10,6 @@ import '../core/icons.dart';
 import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
-import '../data/account_repo.dart';
 import '../data/cart.dart';
 import '../data/catalog_repo.dart';
 import '../data/location_repo.dart';
@@ -185,16 +184,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: _ShopSections(async: restaurants, shops: shops, onRetry: _reload, typeName: types[type]?.name),
     );
 
-    // A returning customer who signed in is greeted by first name.
-    final signedIn = ref.watch(accountProvider.select((a) => a.signedIn));
-    final first = signedIn ? SavedDetails.load().name.trim().split(RegExp(r'\s+')).first : '';
-    final greeting = first.isEmpty
-        ? null
-        : Semantics(header: true, child: Text(S.welcomeBack(first), style: AppText.title));
-
     final sections = compact
-        ? <Widget>[?greeting, hero, ...activeCards, ?typeChips, search, ?pickRow, shopList, how]
-        : <Widget>[?greeting, ...activeCards, hero, how, ?typeChips, search, ?pickRow, shopList];
+        ? <Widget>[hero, ...activeCards, ?typeChips, search, ?pickRow, shopList, how]
+        : <Widget>[...activeCards, hero, how, ?typeChips, search, ?pickRow, shopList];
 
     if (_pending != null && restaurants.hasValue) _scrollToPending();
     if (!_handedOver && (restaurants.hasValue || restaurants.hasError)) {

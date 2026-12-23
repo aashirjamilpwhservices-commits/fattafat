@@ -6,7 +6,6 @@ import '../core/formatters.dart';
 import '../core/icons.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
-import '../data/account_repo.dart';
 import '../data/models.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
@@ -16,36 +15,34 @@ import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'add_to_cart.dart';
 import 'order_actions.dart';
-import 'sign_in_dialog.dart';
+import 'my_details.dart';
 
 class MyOrdersPage extends ConsumerWidget {
   const MyOrdersPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final signedIn = ref.watch(accountProvider.select((a) => a.signedIn));
     return PageScaffold(
       title: S.myOrdersTitle,
       maxWidth: Sizes.readingMaxWidth + Space.xxxl,
       onRefresh: () => ref.refresh(myOrdersProvider.future),
       children: [
-        OrderList(
-          empty: EmptyState(
-            icon: AppIcons.orders,
-            message: signedIn ? S.noOrdersForEmail : S.noOrders,
-            helper: signedIn ? null : S.noOrdersHelp,
-            actionLabel: S.cartEmptyAction,
-            actionIcon: AppIcons.restaurant,
-            onAction: () => context.go('/'),
-            secondary: signedIn
-                ? null
-                : AppButton.text(
-                    label: S.otherDeviceSignIn,
-                    onPressed: () async {
-                      if (await showSignInDialog(context) && context.mounted) context.go('/account');
-                    },
-                  ),
-          ),
+        Spaced(
+          gap: Space.betweenSections,
+          children: [
+            OrderList(
+              empty: EmptyState(
+                icon: AppIcons.orders,
+                message: S.noOrders,
+                helper: S.noOrdersHelp,
+                actionLabel: S.cartEmptyAction,
+                actionIcon: AppIcons.restaurant,
+                onAction: () => context.go('/'),
+              ),
+            ),
+            const FindOrderCard(),
+            const YourDetailsCard(),
+          ],
         ),
       ],
     );
@@ -53,7 +50,7 @@ class MyOrdersPage extends ConsumerWidget {
 }
 
 /// The customer's orders with live status, delivery confirm, review and
-/// Order again. Used by My orders and My account.
+/// Order again. Used by My orders.
 class OrderList extends ConsumerWidget {
   const OrderList({super.key, required this.empty});
   final Widget empty;

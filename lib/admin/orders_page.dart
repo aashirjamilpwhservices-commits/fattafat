@@ -470,6 +470,19 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               loading: _busy,
               onPressed: () => _setStatus(o, next),
             ),
+            // At the Confirm step: send the tracking link on WhatsApp, already filled in.
+            if (next == OrderStatus.confirmed || next == OrderStatus.outForDelivery) ...[
+              const SizedBox(height: Space.s),
+              AppButton.outlined(
+                label: S.sendTracking,
+                icon: AppIcons.whatsapp,
+                expand: true,
+                onPressed: () => whatsappNumber(
+                  o.customerPhone,
+                  S.trackingMessage(o.customerName, o.orderNumber, trackingLink(o.trackingToken)),
+                ),
+              ),
+            ],
           ],
           const SizedBox(height: Space.l),
           OrderTimeline(current: o.status, times: o.times),
