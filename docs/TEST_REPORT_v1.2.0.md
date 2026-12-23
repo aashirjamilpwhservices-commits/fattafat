@@ -231,3 +231,62 @@ Reports count the reports that are still open. **Problem solved** clears the rep
 ![After No](test-screenshots/v1.2.0/F3_checking.jpg)
 ![Needs attention](test-screenshots/v1.2.0/F4_needs_attention.jpg)
 ![The report on the order](test-screenshots/v1.2.0/F5_order_report.jpg)
+
+## Part G: sound without Start shift
+
+Headless test browsers allow sound without a tap, which would hide this whole feature. So the test copy of the browser's sound works like a phone's: it stays blocked until a real tap or key press (a script's click does not count).
+
+| Check | Result |
+|---|---|
+| Sign in page: the first key press turns the sound on | PASS |
+| 1280 and 390 px: no Start shift button or bar | PASS |
+| Before any tap (store open): one small line, "Tap anywhere to hear new orders" | PASS |
+| The bell in the top bar says Sound on (phone app bar; next to the logo on wider screens) | PASS |
+| The store is open, so the screen is kept awake and the live connection stays open | PASS |
+| The first tap anywhere turns the sound on, and the line goes away | PASS |
+| An order that is waiting rings, repeating, as before | PASS |
+| After a reload, the first tap turns it on again; opening the order stops the alarm | PASS |
+| A new order rings, with no Start shift | PASS |
+| The bell turns the sound off, and the alarm stops | PASS |
+| Sound off is remembered after a reload, and then no line asks for a tap | PASS |
+| Turning the bell on plays a test tone, and the waiting order rings again | PASS |
+| Store closed: no "Tap anywhere" line and the screen is not kept awake | PASS |
+| Turning the store on turns the sound on and keeps the screen awake | PASS |
+
+![Before the first tap](test-screenshots/v1.2.0/G1_before_tap.jpg)
+![The bell on a phone](test-screenshots/v1.2.0/G2_phone_bell.jpg)
+
+## Safety step: if a compressed file fails
+
+The app's files have Brotli copies that the server sends to browsers that accept them. If one ever fails to load or decode, the app now switches by itself to the normal files:
+
+- Every app file has a second address, `v1.2.0/plain/…`, that always sends the normal file. Because the address is new, a broken copy that a browser has kept (for up to a year) is never used again.
+- The first time a compressed file fails, the page reloads once from `plain/`. Once that has worked, this browser stays on `plain/` for this version. The next version starts fresh with the compressed files.
+- If a page's code that loads later fails (for example Privacy), that page reloads once from `plain/`.
+- If the plain files fail too, it shows "FattaFat is taking too long to open" with **Try again**. It never reloads in a loop.
+- A slow start is not treated as broken: after 30 seconds it shows Try again, and Try again uses the plain files.
+
+Tested with Apache serving a copy of the build, broken on purpose:
+
+| Check | Result |
+|---|---|
+| Working server: opens from the compressed files, no reload, no `plain/` requests | PASS |
+| `check.html`: "Everything works. All files are sent compressed (Brotli)." | PASS |
+| `curl`: `main.dart.js` comes as Brotli, `plain/main.dart.js` does not | PASS |
+| Broken `main.dart.js.br`: the app still opens (one reload, about 0.7 s), from `plain/` | PASS |
+| Broken CanvasKit `.wasm.br`: the app still opens, from `plain/` | PASS |
+| Broken icon font `.ttf.br`: the app still opens from `plain/`, and the icons show | PASS |
+| After each: the browser keeps `plain/`, and the next visit opens without a reload | PASS |
+| Broken code for a page opened later (Privacy): that page reloads once from `plain/` and opens | PASS |
+| `.br` sent without the Content-Encoding header: the app still opens, from `plain/`, with icons | PASS |
+| `check.html` on a broken server says so, and that the app still opens | PASS |
+| Both copies broken: one reload, then Try again, no loop | PASS |
+
+At start the app loads only one JSON file (`FontManifest.json`), and it is too small to have a Brotli copy, so there is no compressed JSON to break there.
+
+**The same zip on the test and the live subdomain.** Nothing in the zip names a domain: all app files use relative addresses, the tracking links use the address the admin is on, and both subdomains use the same Supabase project. The only place a site address is written in is the link preview (`og:url`, `og:image`), which comes from the `SITE_URL` setting of the release. On the test subdomain, a shared link's preview points to the live address. Everything else is the same.
+
+The test subdomain uses the same database as the live one. Orders placed there are real orders, and admin changes there change the live shop.
+
+![Broken main.dart.js.br: the app opened](test-screenshots/v1.2.0/S1_broken_br_opens.jpg)
+![.br without Content-Encoding: the app opened](test-screenshots/v1.2.0/S2_no_header_opens.jpg)

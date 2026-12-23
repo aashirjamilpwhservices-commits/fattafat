@@ -26,38 +26,105 @@
   <link rel="manifest" href="manifest.json">
   <title>FattaFat</title>
 
-  <!-- Start every download at once: the app code, its fonts and the database. -->
-  <link rel="preconnect" href="%SUPABASE_URL%" crossorigin>
-  <link rel="preload" href="APP_DIR/main.dart.js" as="script">
-  <link rel="preload" href="APP_DIR/assets/assets/fonts/GoogleSansFlex-400.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="APP_DIR/assets/assets/fonts/GoogleSansFlex-500.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="APP_DIR/assets/assets/fonts/GoogleSansFlex-700.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="APP_DIR/assets/packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf" as="font" type="font/ttf" crossorigin>
   <script>
-    // CanvasKit comes in two builds; preload the one Flutter will pick
-    // (the same test as flutter.js: Chrome and Edge get the smaller one).
+    // The app's files sit in a folder named after the version, with Brotli
+    // copies the server sends to browsers that accept them. If a compressed
+    // file ever fails to load or decode here (a host that mangles them), the
+    // app reloads once from plain/, a second address for the same folder that
+    // always sends the normal files. A new address matters: the broken copy
+    // may be kept for a year. This browser then stays on plain/ for this version.
     (function () {
+      var v = 'APP_DIR', plain = false, s = window.sessionStorage, l = window.localStorage;
+      try { plain = l.getItem('ff_plain') === v || s.getItem('ff_plain') === v; } catch (e) {}
+      var dir = plain ? v + '/plain' : v, done = false;
+      window.ffDir = dir;
+      window.ffPlain = plain;
+      // After the app has started, the same: a page's code that loads later
+      // (or a font) failed, so reload this page from plain/.
+      window.ffFallBack = function (why) {
+        if (done) return;
+        if (plain) {
+          if (window.ffUsable) return;
+          done = true;
+          if (window.ffShowFail) window.ffShowFail(); else window.ffFailedEarly = true;
+          return;
+        }
+        // Reload only if the choice is kept, so it can never loop.
+        try {
+          if (window.ffUsable) l.setItem('ff_plain', v);
+          s.setItem('ff_plain', v);
+          if (window.ffPending) s.setItem('ff_pending', window.ffPending);
+          if (s.getItem('ff_plain') !== v) throw 0;
+        } catch (e) {
+          done = true;
+          if (window.ffShowFail) window.ffShowFail(); else window.ffFailedEarly = true;
+          return;
+        }
+        done = true;
+        try { console.warn('FattaFat: ' + why + ' failed, using the plain files'); } catch (e) {}
+        location.reload();
+      };
+      // Try again after a slow or failed start: the plain files, to be safe.
+      window.ffRetry = function () {
+        try { s.setItem('ff_plain', v); } catch (e) {}
+        location.reload();
+      };
+      function ours(u) { return typeof u === 'string' && u.indexOf('/' + v + '/') >= 0; }
+      // A file that didn't load, or code that couldn't be read.
+      addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t !== window && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+          if (ours(t.src || t.href)) window.ffFallBack('load');
+        } else if (ours(e.filename) && (e.error instanceof SyntaxError || /SyntaxError|Unexpected|Invalid/.test(e.message || ''))) {
+          window.ffFallBack('code');
+        }
+      }, true);
+      // Fonts that can't be read: the first screen's, and Flutter's own.
+      if (document.fonts && document.fonts.addEventListener) {
+        document.fonts.addEventListener('loadingerror', function () { window.ffFallBack('font'); });
+      }
+      ['warn', 'error'].forEach(function (k) {
+        var f = console[k];
+        console[k] = function () {
+          var m = String(arguments[0]);
+          if (/Failed to load font/.test(m)) window.ffFallBack('font');
+          else if (!window.ffUsable && /FormatException|CompileError|SyntaxError/.test(m)) window.ffFallBack('code');
+          return f.apply(console, arguments);
+        };
+      });
+
+      // Start every download at once: the app code, its fonts and CanvasKit.
+      // CanvasKit comes in two builds; preload the one Flutter will pick
+      // (the same test as flutter.js: Chrome and Edge get the smaller one).
       var blink = navigator.vendor === 'Google Inc.' || navigator.userAgent.indexOf('Edg/') >= 0;
       var chromium = blink && typeof ImageDecoder !== 'undefined' &&
         typeof Intl.v8BreakIterator !== 'undefined' && typeof Intl.Segmenter !== 'undefined';
-      var dir = 'APP_DIR/canvaskit/' + (chromium ? 'chromium/' : '');
-      [['canvaskit.js', 'script'], ['canvaskit.wasm', 'fetch']].forEach(function (f) {
-        var l = document.createElement('link');
-        l.rel = 'preload'; l.href = dir + f[0]; l.as = f[1];
-        l.crossOrigin = 'anonymous'; // as Flutter requests both
-        document.head.appendChild(l);
+      var ck = dir + '/canvaskit/' + (chromium ? 'chromium/' : '');
+      var fonts = dir + '/assets/assets/fonts/GoogleSansFlex-';
+      var icons = dir + '/assets/packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf';
+      var h = '<link rel="preload" href="' + dir + '/main.dart.js" as="script">';
+      [400, 500, 700].forEach(function (w) {
+        h += '<link rel="preload" href="' + fonts + w + '.ttf" as="font" type="font/ttf" crossorigin>';
       });
+      h += '<link rel="preload" href="' + icons + '" as="font" type="font/ttf" crossorigin>';
+      // crossorigin as Flutter requests both
+      h += '<link rel="preload" href="' + ck + 'canvaskit.js" as="script" crossorigin>';
+      h += '<link rel="preload" href="' + ck + 'canvaskit.wasm" as="fetch" crossorigin>';
+      // The first screen's fonts (values from lib/core/tokens.dart).
+      h += '<style>';
+      [400, 500, 700].forEach(function (w) {
+        h += '@font-face { font-family: GSF; font-weight: ' + w + '; font-display: swap; src: url(' + fonts + w + '.ttf); }';
+      });
+      h += '@font-face { font-family: MSR; font-display: block; src: url(' + icons + '); }</style>';
+      document.write(h);
     })();
   </script>
+  <link rel="preconnect" href="%SUPABASE_URL%" crossorigin>
 
   <style>
     /* The HTML first screen: a light copy of Home that shows real shops while
        Flutter downloads. Values come from lib/core/tokens.dart. Flutter
        replaces it once its own Home has drawn (lib/core/boot.dart). */
-    @font-face { font-family: GSF; font-weight: 400; font-display: swap; src: url(APP_DIR/assets/assets/fonts/GoogleSansFlex-400.ttf); }
-    @font-face { font-family: GSF; font-weight: 500; font-display: swap; src: url(APP_DIR/assets/assets/fonts/GoogleSansFlex-500.ttf); }
-    @font-face { font-family: GSF; font-weight: 700; font-display: swap; src: url(APP_DIR/assets/assets/fonts/GoogleSansFlex-700.ttf); }
-    @font-face { font-family: MSR; font-display: block; src: url(APP_DIR/assets/packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf); }
     html, body { margin: 0; background: #FFFFFF; }
     #ff-first { position: fixed; inset: 0; z-index: 10; background: #FFFFFF; color: #1F1B1A; overflow: hidden;
       font: 400 16px/24px GSF, Roboto, Arial, sans-serif; display: flex; flex-direction: column;
@@ -265,7 +332,7 @@ FattaFat mangwao.</h1>
       <a href="/orders" data-go="/orders"><span class="ind"><span class="i">&#xef6e;</span></span>My orders</a>
     </nav>
 
-    <div class="ff-fail" role="alert"><p>FattaFat is taking too long to open</p><button type="button" onclick="location.reload()">Try again</button></div>
+    <div class="ff-fail" role="alert"><p>FattaFat is taking too long to open</p><button type="button" onclick="ffRetry()">Try again</button></div>
   </div>
 
   <script>
@@ -286,6 +353,12 @@ FattaFat mangwao.</h1>
       if (el) el.remove();
     };
     window.ffShowFail = function () { root.classList.add('failed'); };
+    if (window.ffFailedEarly) window.ffShowFail();
+    // A tap remembered across the switch to the plain files.
+    try {
+      var kept = sessionStorage.getItem('ff_pending');
+      if (kept) { sessionStorage.removeItem('ff_pending'); window.ffPending = kept; root.classList.add('busy'); }
+    } catch (e) {}
 
     // A tap before Flutter is ready is remembered and done as soon as it is.
     root.addEventListener('click', function (e) {

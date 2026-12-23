@@ -51,14 +51,15 @@ grep -q 'application/wasm' "$app/.htaccess" || { echo "$app/.htaccess has no app
 node "$root/tool/brotli.mjs" "$app"
 
 # ---------- 4. Fill in the placeholders ----------
-grep -q '"APP_DIR/"' flutter_bootstrap.js || { echo "APP_DIR not found in flutter_bootstrap.js"; exit 1; }
-sed -i "s#APP_DIR/#$app/#g" flutter_bootstrap.js index.html
+grep -q '"APP_DIR"' flutter_bootstrap.js || { echo "APP_DIR not found in flutter_bootstrap.js"; exit 1; }
+grep -q "'APP_DIR'" index.html || { echo "APP_DIR not found in index.html"; exit 1; }
+sed -i "s#APP_DIR#$app#g" flutter_bootstrap.js index.html check.html
 url=$(jq -r '.SUPABASE_URL // empty' "$root/env.json")
 key=$(jq -r '.SUPABASE_ANON_KEY // empty' "$root/env.json")
 test -n "$url" && test -n "$key" || { echo "env.json needs SUPABASE_URL and SUPABASE_ANON_KEY"; exit 1; }
 # Escape for sed: the values are a URL and a JWT or publishable key.
 sed -i "s#%SUPABASE_URL%#${url%/}#g; s#%SUPABASE_ANON_KEY%#${key}#g" index.html
-! grep -q 'APP_DIR\|%SUPABASE_' index.html flutter_bootstrap.js || { echo "A placeholder was left in index.html"; exit 1; }
+! grep -q 'APP_DIR\|%SUPABASE_' index.html flutter_bootstrap.js check.html || { echo "A placeholder was left in index.html"; exit 1; }
 test -f "$app/main.dart.js" && test -f "$app/canvaskit/canvaskit.wasm" || { echo "App files missing from $app"; exit 1; }
 
 echo "Build slimmed: $(du -sh . | cut -f1) on disk, app files in $app/"

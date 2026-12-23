@@ -13,11 +13,18 @@ AddType application/wasm .wasm
 
 # Send the Brotli copy (made by tool/brotli.mjs) to browsers that accept it.
 # The plain file stays as the fallback.
+# plain/ is a second address for every file here that always sends the
+# normal file, never the Brotli copy. The app switches to it by itself if a
+# compressed file fails to load (see index.html). %{THE_REQUEST} is the
+# address the browser asked for, so the Brotli rule skips plain/ requests
+# even after the rewrite below (this works on Apache and LiteSpeed alike).
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  RewriteCond %{THE_REQUEST} !/plain/
   RewriteCond %{HTTP:Accept-Encoding} \bbr\b
   RewriteCond %{REQUEST_FILENAME}.br -f
   RewriteRule ^(.+)\.(js|mjs|wasm|ttf|otf|json)$ $1.$2.br [L]
+  RewriteRule ^plain/(.+)$ $1 [L]
 </IfModule>
 
 <FilesMatch "\.(js|mjs)\.br$">

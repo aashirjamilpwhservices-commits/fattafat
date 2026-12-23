@@ -67,8 +67,10 @@ jobs:
             test -f "$APP/$f" || { echo "$APP/$f missing"; exit 1; }
           done
           grep -q 'Content-Encoding br' "$APP/.htaccess" || { echo "$APP/.htaccess doesn't serve the .br files"; exit 1; }
-          grep -q "\"v$VERSION/\"" build/web/flutter_bootstrap.js || { echo "flutter_bootstrap.js doesn't point to v$VERSION"; exit 1; }
-          grep -q "v$VERSION/main.dart.js" build/web/index.html || { echo "index.html doesn't preload v$VERSION"; exit 1; }
+          grep -q 'RewriteRule ^plain/' "$APP/.htaccess" || { echo "$APP/.htaccess has no plain/ fallback"; exit 1; }
+          grep -q "\"v$VERSION\"" build/web/flutter_bootstrap.js || { echo "flutter_bootstrap.js doesn't point to v$VERSION"; exit 1; }
+          grep -q "'v$VERSION'" build/web/index.html || { echo "index.html doesn't point to v$VERSION"; exit 1; }
+          grep -q "'v$VERSION'" build/web/check.html || { echo "check.html doesn't point to v$VERSION"; exit 1; }
 
       - name: Set the website address
         if: steps.version.outputs.new == 'true'
