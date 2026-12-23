@@ -284,7 +284,7 @@ Tested with Apache serving a copy of the build, broken on purpose:
 
 At start the app loads only one JSON file (`FontManifest.json`), and it is too small to have a Brotli copy, so there is no compressed JSON to break there.
 
-**The same zip on the test and the live subdomain.** Nothing in the zip names a domain: all app files use relative addresses, the tracking links use the address the admin is on, and both subdomains use the same Supabase project. The only place a site address is written in is the link preview (`og:url`, `og:image`), which comes from the `SITE_URL` setting of the release. On the test subdomain, a shared link's preview points to the live address. Everything else is the same.
+**The same zip on the test and the live subdomain.** Nothing in the zip names a domain. All app files use relative addresses, tracking links use whatever address the admin is on, and both subdomains use the same Supabase project. The link preview tags (`og:url`, `og:image`) would carry the site address only if the repository variable `SITE_URL` were set. It is not set, so in the published zip they are `/` and `/og.png`, the same on both subdomains. The zip published on GitHub was served unchanged and passed the safety and smoke tests.
 
 The test subdomain uses the same database as the live one. Orders placed there are real orders, and admin changes there change the live shop.
 
