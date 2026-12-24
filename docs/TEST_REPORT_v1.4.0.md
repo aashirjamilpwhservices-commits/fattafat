@@ -85,6 +85,17 @@ On an empty app, with the admin at 1366 × 768 and a customer at 390 × 844 open
 | With a message showing, the item dialog's buttons broke onto two lines | Wide: one line; narrow: the message above the buttons |
 | Settings and Delivery area lost typed text when a switch on the same page reloaded it | The form stays for the whole visit |
 
+## The published zip
+
+`fattafat-web-v1.4.0.zip` was downloaded from the GitHub release, unpacked into an empty folder and served by Apache with its own `.htaccess`. The release log had no warning about the admin address, so the build used the `ADMIN_PATH` secret.
+
+- `check.html`: "Everything works. All files are sent compressed (Brotli)."
+- The app files come from the `v1.4.0/` folder, compressed.
+- `/admin` is not the panel; the panel opens at the address from the secret, and its pages stay under it.
+- Customer Home lists shops with items and hides the shop without one.
+- A tracking link opens after a refresh.
+- The whole first-time walk above passed again on the zip, 13 of 13, with no page errors.
+
 ## Not tested
 
 - The live server could only be checked for empty shops in the "no items" case, because the live data has no items and no test data was added to it. The case with items was tested with the local copy.
