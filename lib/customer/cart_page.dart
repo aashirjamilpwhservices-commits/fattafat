@@ -8,6 +8,7 @@ import '../core/tokens.dart';
 import '../data/cart.dart';
 import '../data/catalog_repo.dart';
 import '../data/location_repo.dart';
+import '../widgets/feedback.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
@@ -17,16 +18,23 @@ import 'crumbs.dart';
 /// Reloads prices and availability for the saved cart.
 /// Checks the cart's items against the menu. [withCatalog] also reloads
 /// settings and shops; a live update has already done that.
-Future<void> refreshCart(WidgetRef ref, {bool withCatalog = true}) async {
+/// Returns true when the cart's shop is gone (none of its items exist any
+/// more): the cart is then emptied.
+Future<bool> refreshCart(WidgetRef ref, {bool withCatalog = true}) async {
   final cart = ref.read(cartProvider);
-  if (cart.isEmpty) return;
+  if (cart.isEmpty) return false;
   if (withCatalog) {
     ref.invalidate(storeStatusProvider);
     ref.invalidate(restaurantsProvider);
     ref.invalidate(deliveryBandsProvider);
   }
   final fresh = await ref.read(catalogRepoProvider).itemsById(cart.lines.map((l) => l.menuItemId).toList());
+  if (fresh.isEmpty) {
+    ref.read(cartProvider.notifier).clear();
+    return true;
+  }
   ref.read(cartProvider.notifier).applyFresh(fresh);
+  return false;
 }
 
 class CartPage extends ConsumerStatefulWidget {
@@ -37,7 +45,9 @@ class CartPage extends ConsumerStatefulWidget {
 }
 
 class _CartPageState extends ConsumerState<CartPage> {
-  late Future<void> _refresh = refreshCart(ref);
+  late Future<void> _refresh = refreshCart(ref).then((gone) {
+    if (gone && mounted) AppSnackbar.show(context, S.shopGone);
+  });
 
   @override
   Widget build(BuildContext context) {

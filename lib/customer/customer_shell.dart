@@ -10,6 +10,7 @@ import '../data/cart.dart';
 import '../data/catalog_repo.dart';
 import '../data/models.dart';
 import '../data/order_repo.dart';
+import '../widgets/feedback.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/logo.dart';
@@ -226,15 +227,31 @@ class _TopLink extends StatelessWidget {
 
 /// Keeps the cart's prices and availability current on every page: when the
 /// admin changes a price or marks an item sold out, the cart updates at once.
-class _CartWatcher extends ConsumerWidget {
+/// A cart whose shop was deleted is emptied, also one saved before a visit.
+class _CartWatcher extends ConsumerStatefulWidget {
   const _CartWatcher({required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen(liveCatalogProvider, (_, _) {
-      if (!ref.read(cartProvider).isEmpty) refreshCart(ref, withCatalog: false);
-    });
-    return child;
+  ConsumerState<_CartWatcher> createState() => _CartWatcherState();
+}
+
+class _CartWatcherState extends ConsumerState<_CartWatcher> {
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    if (ref.read(cartProvider).isEmpty) return;
+    final gone = await refreshCart(ref, withCatalog: false).catchError((_) => false);
+    if (gone && mounted) AppSnackbar.show(context, S.shopGone);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(liveCatalogProvider, (_, _) => _check());
+    return widget.child;
   }
 }
