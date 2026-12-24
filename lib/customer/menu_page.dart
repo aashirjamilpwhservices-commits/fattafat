@@ -140,7 +140,9 @@ class _MenuViewState extends ConsumerState<_MenuView> {
     final notices = [cart.hasChanges, closed, short, !cartHere && !cart.isEmpty].where((x) => x).length;
     final panelNeeds = cart.isEmpty
         ? 0.0
-        : Sizes.cartPanelFixed + math.min(cart.lines.length, 2) * Sizes.cartLineEstimate + notices * Sizes.noticeEstimate;
+        : Sizes.cartPanelFixed +
+              math.min(cart.lines.length, 2) * Sizes.cartLineEstimate +
+              notices * Sizes.noticeEstimate;
 
     return LayoutBuilder(
       builder: (context, c) {

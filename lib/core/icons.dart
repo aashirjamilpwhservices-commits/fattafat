@@ -117,4 +117,19 @@ abstract final class AppIcons {
   static const IconData outForDelivery = Symbols.two_wheeler_rounded;
   static const IconData delivered = Symbols.check_circle_rounded;
   static const IconData cancelled = Symbols.cancel_rounded;
+
+  /// Admin calls a Placed order New, with this symbol.
+  static const IconData statusNew = Symbols.notifications_active_rounded;
+
+  // Admin lists: filter chips, dates and the dashboard.
+  static const IconData filter = Symbols.filter_list_rounded;
+  static const IconData today = Symbols.calendar_today_rounded;
+  static const IconData chooseDates = Symbols.edit_calendar_rounded;
+  static const IconData dropDown = Symbols.arrow_drop_down_rounded;
+  static const IconData dropUp = Symbols.arrow_drop_up_rounded;
+  static const IconData trendingUp = Symbols.trending_up_rounded;
+  static const IconData trendingDown = Symbols.trending_down_rounded;
+  static const IconData history = Symbols.history_rounded;
+  static const IconData blocked = Symbols.block_rounded;
+  static const IconData open = Symbols.open_in_new_rounded;
 }

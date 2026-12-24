@@ -2,6 +2,8 @@
 //   /admin/shops                  shop types, Add type, and a search for any shop
 //   /admin/shops/:typeId          that type's shops, Add restaurant / bakery / shop
 //   /admin/shops/:typeId/:shopId  one shop: Items and Details tabs
+import '../core/admin_path.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +25,7 @@ import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_widgets.dart';
+import 'delete_dialogs.dart';
 import 'menu_page.dart';
 
 /// The id used in addresses for shops that have no type.
@@ -171,7 +174,7 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
                         ),
                       if (untyped.isNotEmpty)
                         AppCard(
-                          onTap: () => context.go('/admin/shops/$_noType'),
+                          onTap: () => context.go('$adminRoot/shops/$_noType'),
                           semanticLabel: '${S.noTypeShops}, ${S.shopCount(untyped.length)}',
                           child: Row(
                             children: [
@@ -216,7 +219,7 @@ class _TypeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppCard(
-    onTap: () => context.go('/admin/shops/${type.id}'),
+    onTap: () => context.go('$adminRoot/shops/${type.id}'),
     semanticLabel: '${type.name}, ${S.shopCount(count)}, ${type.isActive ? S.typeOn : S.typeOff}',
     padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.s, Space.s),
     child: Column(
@@ -286,7 +289,7 @@ class ShopTypePage extends ConsumerWidget {
             icon: AppIcons.category,
             message: S.notFound,
             actionLabel: S.shopsTitle,
-            onAction: () => context.go('/admin/shops'),
+            onAction: () => context.go('$adminRoot/shops'),
           ),
         ],
       );
@@ -302,23 +305,11 @@ class ShopTypePage extends ConsumerWidget {
           await runSave(context, () => repo.saveStoreType(type!.id, {'is_active': !type.isActive}));
           _catalogChanged(ref);
         case 'delete':
-          final yes = await AppDialog.confirm(
-            context,
-            title: S.deleteShopType,
-            body: S.deleteShopTypeBody(type!.name),
-            confirmLabel: S.delete,
-            destructive: true,
-          );
-          if (!yes || !context.mounted) return;
-          try {
-            await repo.deleteStoreType(type.id);
-            _catalogChanged(ref);
-            if (context.mounted) context.go('/admin/shops');
-          } on PostgrestException catch (e) {
-            if (context.mounted) AppSnackbar.show(context, e.code == '23503' ? S.shopTypeInUse : S.somethingWrong);
-          } catch (_) {
-            if (context.mounted) AppSnackbar.show(context, S.somethingWrong);
-          }
+          // On its own page the shops are already listed below.
+          final ok = await deleteShopType(context, ref, type!, onSeeShops: () {});
+          if (!ok) return;
+          _catalogChanged(ref);
+          if (context.mounted) context.go('$adminRoot/shops');
       }
     }
 
@@ -330,7 +321,7 @@ class ShopTypePage extends ConsumerWidget {
         await ref.read(adminRestaurantsProvider.future);
       },
       actions: [
-        AppButton(label: addLabel, icon: AppIcons.add, onPressed: () => context.go('/admin/shops/$typeId/new')),
+        AppButton(label: addLabel, icon: AppIcons.add, onPressed: () => context.go('$adminRoot/shops/$typeId/new')),
         if (!none)
           PopupMenuButton<String>(
             tooltip: S.moreActions,
@@ -339,12 +330,12 @@ class ShopTypePage extends ConsumerWidget {
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'edit', child: Text(S.editType)),
               PopupMenuItem(value: 'toggle', child: Text(type!.isActive ? S.turnOffType : S.turnOnType)),
-              const PopupMenuItem(value: 'delete', child: Text(S.deleteShopType)),
+              PopupMenuItem(value: 'delete', child: Text(S.deleteNamed(type.name))),
             ],
           ),
       ],
       children: [
-        Breadcrumbs(parts: [(S.shopsTitle, '/admin/shops'), (title, null)]),
+        Breadcrumbs(parts: [(S.shopsTitle, '$adminRoot/shops'), (title, null)]),
         const SizedBox(height: Space.m),
         if (!none && !type!.isActive) ...[
           const InfoBanner(icon: AppIcons.visibilityOff, text: S.shopTypeActiveHelp),
@@ -368,7 +359,7 @@ class ShopTypePage extends ConsumerWidget {
                 message: S.noShopsInType(title),
                 actionLabel: addLabel,
                 actionIcon: AppIcons.add,
-                onAction: () => context.go('/admin/shops/$typeId/new'),
+                onAction: () => context.go('$adminRoot/shops/$typeId/new'),
               );
             }
             return Spaced(
@@ -392,7 +383,7 @@ class _ShopRow extends ConsumerWidget {
     final r = shop;
     final repo = ref.read(adminRepoProvider);
     return AppCard(
-      onTap: () => context.go('/admin/shops/$typeId/${r.id}'),
+      onTap: () => context.go('$adminRoot/shops/$typeId/${r.id}'),
       semanticLabel: r.name,
       child: LayoutBuilder(
         builder: (context, c) {
@@ -497,7 +488,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> with SingleTick
     super.dispose();
   }
 
-  String get _base => '/admin/shops/${widget.typeId}';
+  String get _base => '$adminRoot/shops/${widget.typeId}';
 
   @override
   Widget build(BuildContext context) {
@@ -538,10 +529,10 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> with SingleTick
       } else if (isNew) {
         // Back on this shop's type page, then the new shop's Details.
         final saved = shops.where((r) => r.id == id).firstOrNull;
-        context.go('/admin/shops/${saved?.storeTypeId ?? widget.typeId}/$id?tab=details&saved=1');
+        context.go('$adminRoot/shops/${saved?.storeTypeId ?? widget.typeId}/$id?tab=details&saved=1');
       } else {
         final t = ref.read(adminRestaurantsProvider).value?.where((r) => r.id == id).firstOrNull?.storeTypeId;
-        if (t != null && t != widget.typeId) context.go('/admin/shops/$t/$id?tab=details');
+        if (t != null && t != widget.typeId) context.go('$adminRoot/shops/$t/$id?tab=details');
       }
     }
 
@@ -575,7 +566,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> with SingleTick
     return AdminPage(
       title: title,
       children: [
-        Breadcrumbs(parts: [(S.shopsTitle, '/admin/shops'), (typeName, _base), (title, null)]),
+        Breadcrumbs(parts: [(S.shopsTitle, '$adminRoot/shops'), (typeName, _base), (title, null)]),
         const SizedBox(height: Space.s),
         if (isNew)
           details
@@ -686,22 +677,16 @@ class TypeFormState extends ConsumerState<TypeForm> {
 
   Future<void> _delete() async {
     final t = widget.type!;
-    final yes = await AppDialog.confirm(
+    final ok = await deleteShopType(
       context,
-      title: S.deleteShopType,
-      body: S.deleteShopTypeBody(t.name),
-      confirmLabel: S.delete,
-      destructive: true,
+      ref,
+      t,
+      onSeeShops: () {
+        Navigator.of(context).pop(false);
+        context.go('$adminRoot/shops/${t.id}');
+      },
     );
-    if (!yes || !mounted) return;
-    try {
-      await ref.read(adminRepoProvider).deleteStoreType(t.id);
-      if (mounted) Navigator.of(context).pop(true);
-    } on PostgrestException catch (e) {
-      if (mounted) AppSnackbar.show(context, e.code == '23503' ? S.shopTypeInUse : S.somethingWrong);
-    } catch (_) {
-      if (mounted) AppSnackbar.show(context, S.somethingWrong);
-    }
+    if (ok && mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -753,7 +738,8 @@ class TypeFormState extends ConsumerState<TypeForm> {
         spacing: Space.s,
         runSpacing: Space.s,
         children: [
-          if (widget.type != null) AppButton.text(label: S.deleteShopType, icon: AppIcons.delete, onPressed: _delete),
+          if (widget.type != null)
+            AppButton.text(label: S.deleteNamed(widget.type!.name), icon: AppIcons.delete, onPressed: _delete),
           Wrap(
             spacing: Space.s,
             children: [
@@ -873,35 +859,17 @@ class ShopFormState extends ConsumerState<ShopForm> {
   }
 
   Future<void> _delete() async {
-    final repo = ref.read(adminRepoProvider);
-    final hasOrders = await repo.restaurantHasOrders(r!.id);
-    if (!mounted) return;
-    if (hasOrders) {
-      final hide = await AppDialog.confirm(
-        context,
-        title: S.deleteRestaurant,
-        body: S.hasOrdersCantDelete,
-        confirmLabel: S.hideFromApp,
-      );
-      if (hide && mounted) {
-        final ok = await runSave(context, () => repo.saveRestaurant(r!.id, {'is_active': false}));
-        if (ok && mounted) widget.onDone(null);
-      }
-      return;
+    final result = await deleteShop(context, r!);
+    if (!mounted || result == null) return;
+    switch (result) {
+      case ShopDeleteResult.deleted:
+        AppSnackbar.show(context, S.wasDeleted(r!.name));
+        widget.onDone(null);
+      case ShopDeleteResult.hidden:
+        widget.onDone(null);
+      case ShopDeleteResult.seeOrders:
+        context.go('$adminRoot/orders?shop=${r!.id}');
     }
-    final yes = await AppDialog.confirm(
-      context,
-      title: S.deleteRestaurant,
-      body: S.deleteRestaurantBody(r!.name),
-      confirmLabel: S.delete,
-      destructive: true,
-    );
-    if (!yes || !mounted) return;
-    final ok = await runSave(context, () async {
-      await repo.deleteRestaurant(r!.id);
-      await repo.deleteImageByUrl(r!.imageUrl);
-    });
-    if (ok && mounted) widget.onDone(null);
   }
 
   @override
@@ -1017,7 +985,7 @@ class ShopFormState extends ConsumerState<ShopForm> {
           spacing: Space.s,
           runSpacing: Space.s,
           children: [
-            if (r != null) AppButton.text(label: S.deleteRestaurant, icon: AppIcons.delete, onPressed: _delete),
+            if (r != null) AppButton.text(label: S.deleteNamed(r!.name), icon: AppIcons.delete, onPressed: _delete),
             Wrap(
               spacing: Space.s,
               children: [

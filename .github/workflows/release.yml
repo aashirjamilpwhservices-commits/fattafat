@@ -44,13 +44,31 @@ jobs:
           flutter-version: 3.50.4
           cache: true
 
+      # The admin address is chosen by the owner and never shown in the logs.
+      # A secret named ADMIN_PATH is used first: GitHub hides secrets
+      # everywhere. A plain variable is hidden from here on.
+      - name: Admin address
+        if: steps.version.outputs.new == 'true'
+        env:
+          FROM_SECRET: ${{ secrets.ADMIN_PATH }}
+          FROM_VARIABLE: ${{ vars.ADMIN_PATH }}
+        run: |
+          P="${FROM_SECRET:-$FROM_VARIABLE}"
+          if [ -n "$P" ]; then
+            echo "::add-mask::$P"
+            echo "ADMIN_PATH=$P" >> "$GITHUB_ENV"
+            echo "The admin address is set."
+          else
+            echo "::warning::ADMIN_PATH is not set, so the admin panel stays at /admin."
+          fi
+
       - name: Test and build
         if: steps.version.outputs.new == 'true'
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           test -n "$SUPABASE_URL" && test -n "$SUPABASE_ANON_KEY" || { echo "Add the two repository variables first"; exit 1; }
-          jq -n '{SUPABASE_URL: env.SUPABASE_URL, SUPABASE_ANON_KEY: env.SUPABASE_ANON_KEY}' > env.json
+          jq -n '{SUPABASE_URL: env.SUPABASE_URL, SUPABASE_ANON_KEY: env.SUPABASE_ANON_KEY, ADMIN_PATH: (env.ADMIN_PATH // "")}' > env.json
           flutter pub get
           flutter analyze
           flutter test

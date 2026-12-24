@@ -12,7 +12,6 @@ class Tone {
   static final Tone instance = Tone._();
 
   web.AudioContext? _ctx;
-  web.AudioBufferSourceNode? _loop;
 
   /// True once a tap has allowed sound in this page.
   bool get unlocked => _ctx?.state == 'running';
@@ -74,24 +73,23 @@ class Tone {
     src.start();
   }
 
-  /// A looping buffer keeps ringing even when the tab is in the background,
-  /// because it doesn't depend on timers.
-  void startLoop() {
+  /// The order tone: two sets of three beeps, about 3 seconds, played once.
+  /// Nothing in the app repeats a sound by itself.
+  void playOrder() {
     final ctx = _ctx;
-    if (ctx == null || _loop != null) return;
-    final src = ctx.createBufferSource()
-      ..buffer = _pattern(ctx, 3, const [0, 0.3, 0.6])
-      ..loop = true;
+    if (ctx == null || !unlocked) return;
+    final src = ctx.createBufferSource()..buffer = _pattern(ctx, 3, const [0, 0.3, 0.6, 1.4, 1.7, 2.0]);
     src.connect(ctx.destination);
     src.start();
-    _loop = src;
   }
 
-  void stopLoop() {
-    try {
-      _loop?.stop();
-    } catch (_) {}
-    _loop = null;
+  /// Three short beeps, then silence: the store was just opened.
+  void playOpened() {
+    final ctx = _ctx;
+    if (ctx == null || !unlocked) return;
+    final src = ctx.createBufferSource()..buffer = _pattern(ctx, 0.9, const [0, 0.25, 0.5]);
+    src.connect(ctx.destination);
+    src.start();
   }
 
   static web.AudioBuffer _pattern(web.AudioContext ctx, double seconds, List<double> beepStarts) {

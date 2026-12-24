@@ -33,12 +33,24 @@ abstract final class AppColors {
   static const placedFg = Color(0xFF6B4A00);
   static const confirmedBg = Color(0xFFE4EEF9);
   static const confirmedFg = Color(0xFF1D4E89);
-  static const outBg = Color(0xFFFDE7E3);
-  static const outFg = Color(0xFF7A1A0D);
+  // Out for delivery is purple, so only a new order is red.
+  static const outBg = Color(0xFFEFE7FA);
+  static const outFg = Color(0xFF4F2E87);
   static const deliveredBg = Color(0xFFE3F4E8);
   static const deliveredFg = Color(0xFF1B6B3A);
   static const cancelledBg = Color(0xFFF6F3F2);
   static const cancelledFg = Color(0xFF5E5653);
+
+  /// Admin: a new order (Placed) is the only red card. Its chip is filled.
+  static const newOrderBg = primaryContainer;
+  static const newOrderFg = primary;
+  static const onNewOrderChip = onPrimary;
+
+  /// Admin: the order open beside the list has a dark outline, not red.
+  static const selectedOutline = text;
+
+  /// Last 7 days: the other days are a soft red, today is [primary].
+  static const chartSoft = Color(0xFFF0B5AB);
 
   /// Filled rating stars: at least 3:1 against white, like other icons.
   static const star = Color(0xFFA86F00);
@@ -156,6 +168,12 @@ abstract final class Sizes {
   static const double adminMaxWidth = 1400;
   static const double cartPanelWidth = 360;
   static const double floatingBarWidth = 400;
+
+  /// The new order banner that floats over admin pages.
+  static const double bannerMaxWidth = 640;
+
+  /// The coloured bar on the left of an admin order card.
+  static const double statusBar = 6;
   static const double adminListWidth = 420;
   static const double railWidth = 80;
   static const double sideNavWidth = 256;

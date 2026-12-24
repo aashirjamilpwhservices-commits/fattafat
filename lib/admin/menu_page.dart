@@ -1,3 +1,5 @@
+import '../core/admin_path.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +18,7 @@ import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_widgets.dart';
+import 'delete_dialogs.dart';
 
 /// Items in the side menu: a shortcut that lists every shop by type and
 /// opens the chosen shop's Items tab. Old /admin/menu?r= links land here and
@@ -41,7 +44,7 @@ class MenuAdminPage extends ConsumerWidget {
                 icon: AppIcons.store,
                 message: S.noShops,
                 actionLabel: S.addShop,
-                onAction: () => context.go('/admin/shops'),
+                onAction: () => context.go('$adminRoot/shops'),
               );
             }
             final wanted = list.where((r) => r.id == restaurantId).firstOrNull;
@@ -96,7 +99,7 @@ class MenuAdminPage extends ConsumerWidget {
 
 /// The admin address of one shop.
 String shopPath(Restaurant r, {String? tab}) =>
-    '/admin/shops/${r.storeTypeId ?? 'none'}/${r.id}${tab == null ? '' : '?tab=$tab'}';
+    '$adminRoot/shops/${r.storeTypeId ?? 'none'}/${r.id}${tab == null ? '' : '?tab=$tab'}';
 
 /// A shop's sections and items: the Items tab of one shop.
 class ShopItemsEditor extends ConsumerStatefulWidget {
@@ -387,21 +390,7 @@ class _CategoryFormState extends ConsumerState<_CategoryForm> {
     final c = widget.category!;
     final menu = await ref.read(adminMenuProvider(widget.restaurantId).future);
     if (!mounted) return;
-    final yes = await AppDialog.confirm(
-      context,
-      title: S.deleteCategory,
-      body: S.deleteCategoryBody(c.name, menu.itemsIn(c.id).length),
-      confirmLabel: S.delete,
-      destructive: true,
-    );
-    if (!yes || !mounted) return;
-    final repo = ref.read(adminRepoProvider);
-    final ok = await runSave(context, () async {
-      await repo.deleteCategory(c.id);
-      for (final i in menu.itemsIn(c.id)) {
-        await repo.deleteImageByUrl(i.imageUrl);
-      }
-    });
+    final ok = await deleteCategory(context, ref, c, menu.itemsIn(c.id));
     if (ok && mounted) Navigator.of(context).pop(true);
   }
 
@@ -424,7 +413,7 @@ class _CategoryFormState extends ConsumerState<_CategoryForm> {
         runSpacing: Space.s,
         children: [
           if (widget.category != null)
-            AppButton.text(label: S.deleteCategory, icon: AppIcons.delete, onPressed: _delete),
+            AppButton.text(label: S.deleteNamed(widget.category!.name), icon: AppIcons.delete, onPressed: _delete),
           Wrap(
             spacing: Space.s,
             children: [
@@ -538,20 +527,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
   }
 
   Future<void> _delete() async {
-    final item = widget.item!;
-    final yes = await AppDialog.confirm(
-      context,
-      title: S.deleteItem,
-      body: S.deleteItemBody(item.name),
-      confirmLabel: S.delete,
-      destructive: true,
-    );
-    if (!yes || !mounted) return;
-    final repo = ref.read(adminRepoProvider);
-    final ok = await runSave(context, () async {
-      await repo.deleteItem(item.id);
-      await repo.deleteImageByUrl(item.imageUrl);
-    });
+    final ok = await deleteItem(context, ref, widget.item!);
     if (ok && mounted) Navigator.of(context).pop(true);
   }
 
@@ -615,7 +591,8 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
           spacing: Space.s,
           runSpacing: Space.s,
           children: [
-            if (!isNew) AppButton.text(label: S.deleteItem, icon: AppIcons.delete, onPressed: _delete),
+            if (!isNew)
+              AppButton.text(label: S.deleteNamed(widget.item!.name), icon: AppIcons.delete, onPressed: _delete),
             Wrap(
               spacing: Space.s,
               runSpacing: Space.s,

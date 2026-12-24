@@ -341,7 +341,16 @@ FattaFat mangwao.</h1>
 
     // Pages other than Home show a skeleton until Flutter's first frame.
     if (!home) root.classList.add('page');
-    if (path.indexOf('/admin') === 0) root.classList.add('admin');
+    // The admin address is set at build time; search engines skip it.
+    var ADM = '%ADMIN_ROOT%';
+    if (ADM.charAt(0) === '%') ADM = '/admin';
+    if (path === ADM || path.indexOf(ADM + '/') === 0) {
+      root.classList.add('admin');
+      var nr = document.createElement('meta');
+      nr.name = 'robots';
+      nr.content = 'noindex, nofollow';
+      document.head.appendChild(nr);
+    }
     if (path === '/' && /[?&]s=/.test(location.search)) root.classList.add('page');
 
     window.ffFirstDone = function () {

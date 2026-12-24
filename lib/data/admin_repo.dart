@@ -3,6 +3,7 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web/web.dart' as web;
 
@@ -98,7 +99,92 @@ class AdminRepo {
     return rows.isNotEmpty;
   }
 
-  Future<void> deleteRestaurant(String id) => supa.from('restaurants').delete().eq('id', id);
+  /// Deletes the shop, its categories and items, then their photos.
+  /// Past orders stay, without the shop. Throws [DeleteBlocked] while an
+  /// order is in progress.
+  Future<void> deleteRestaurant(String id, {String? imageUrl}) async {
+    final items = await supa
+        .from('menu_items')
+        .select('image_url, categories!inner(restaurant_id)')
+        .eq('categories.restaurant_id', id);
+    try {
+      await supa.from('restaurants').delete().eq('id', id);
+    } on PostgrestException catch (e) {
+      if (e.message.contains('SHOP_HAS_ACTIVE_ORDERS')) throw const DeleteBlocked();
+      rethrow;
+    }
+    for (final u in [imageUrl, for (final i in items) i['image_url'] as String?]) {
+      await deleteImageByUrl(u);
+    }
+  }
+
+  /// What deleting a shop would touch: its orders by state, categories, items.
+  Future<ShopSituation> shopSituation(String id) async {
+    final orders = await supa.from('orders').select('status, order_number').eq('restaurant_id', id);
+    final cats = await supa.from('categories').select('id').eq('restaurant_id', id);
+    final items = await supa
+        .from('menu_items')
+        .select('id, categories!inner(restaurant_id)')
+        .eq('categories.restaurant_id', id)
+        .count(CountOption.exact);
+    var delivered = 0, cancelled = 0;
+    final active = <String>[];
+    for (final o in orders) {
+      switch (o['status']) {
+        case 'delivered':
+          delivered++;
+        case 'cancelled':
+          cancelled++;
+        default:
+          active.add(o['order_number'] as String);
+      }
+    }
+    active.sort();
+    return ShopSituation(
+      delivered: delivered,
+      cancelled: cancelled,
+      activeNumbers: active,
+      categories: cats.length,
+      items: items.count,
+    );
+  }
+
+  /// Shops of one type, for its delete dialog.
+  Future<int> shopsOfType(String typeId) async {
+    final r = await supa.from('restaurants').select('id').eq('store_type_id', typeId).count(CountOption.exact);
+    return r.count;
+  }
+
+  /// Deletes finished orders (Delivered or Cancelled) for good. Returns how many.
+  Future<int> deleteOrders(List<String> ids) async {
+    final n = await supa.rpc('delete_orders', params: {'p_ids': ids});
+    return (n as num?)?.toInt() ?? 0;
+  }
+
+  /// A customer's orders, their total, and the ones still in progress.
+  Future<CustomerSituation> customerSituation(String phone) async {
+    final rows = await supa.from('orders').select('status, order_number, total').eq('customer_phone', phone);
+    num total = 0;
+    final active = <String>[];
+    for (final o in rows) {
+      total += (o['total'] as num?) ?? 0;
+      if (!{'delivered', 'cancelled'}.contains(o['status'])) active.add(o['order_number'] as String);
+    }
+    return CustomerSituation(orders: rows.length, total: total, activeNumbers: active);
+  }
+
+  /// Deletes a customer: every order and review of this phone number, and
+  /// with them the name and addresses. Throws [DeleteBlocked] while an
+  /// order is in progress.
+  Future<int> deleteCustomer(String phone) async {
+    try {
+      final n = await supa.rpc('delete_customer', params: {'p_phone': phone});
+      return (n as num?)?.toInt() ?? 0;
+    } on PostgrestException catch (e) {
+      if (e.message.contains('CUSTOMER_HAS_ACTIVE_ORDERS')) throw const DeleteBlocked();
+      rethrow;
+    }
+  }
 
   // ---------- Menu ----------
   Future<List<Category>> categories(String restaurantId) async {
@@ -250,7 +336,15 @@ class AdminRepo {
     final at = since.toIso8601String();
     final received = await supa.from('orders').select('id, customer_received_at').gt('customer_received_at', at);
     final reviews = await supa.from('order_reviews').select('order_id, created_at').gt('created_at', at);
+    final reported = await supa.from('orders').select('id, not_received_at').gt('not_received_at', at);
+    final cancelled = await supa
+        .from('orders')
+        .select('id, cancelled_at')
+        .eq('cancelled_by', 'customer')
+        .gt('cancelled_at', at);
     return [
+      for (final r in reported) ('nr:${r['id']}', r['not_received_at'] as String),
+      for (final r in cancelled) ('cancel:${r['id']}', r['cancelled_at'] as String),
       for (final r in received) ('received:${r['id']}', r['customer_received_at'] as String),
       for (final r in reviews) ('review:${r['order_id']}', r['created_at'] as String),
     ];
@@ -330,6 +424,34 @@ class AdminRepo {
 }
 
 final adminRepoProvider = Provider((ref) => const AdminRepo());
+
+/// The server refused a delete because an order is still in progress.
+class DeleteBlocked implements Exception {
+  const DeleteBlocked();
+}
+
+class ShopSituation {
+  const ShopSituation({
+    required this.delivered,
+    required this.cancelled,
+    required this.activeNumbers,
+    required this.categories,
+    required this.items,
+  });
+  final int delivered;
+  final int cancelled;
+  final List<String> activeNumbers;
+  final int categories;
+  final int items;
+  int get past => delivered + cancelled;
+}
+
+class CustomerSituation {
+  const CustomerSituation({required this.orders, required this.total, required this.activeNumbers});
+  final int orders;
+  final num total;
+  final List<String> activeNumbers;
+}
 
 final adminSetupProvider = FutureProvider<SetupState>((ref) {
   ref.watch(liveCatalogProvider);

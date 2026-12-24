@@ -1,3 +1,5 @@
+import '../core/admin_path.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,16 +18,16 @@ class _Dest {
   final IconData icon;
 }
 
-const _all = [
-  _Dest('/admin', S.navDashboard, AppIcons.dashboard),
-  _Dest('/admin/orders', S.navAdminOrders, AppIcons.orders),
-  _Dest('/admin/shops', S.navShops, AppIcons.store),
-  _Dest('/admin/items', S.navItems, AppIcons.menuBook),
-  _Dest('/admin/delivery', S.navDelivery, AppIcons.areas),
-  _Dest('/admin/settings', S.navSettings, AppIcons.settings),
-  _Dest('/admin/customers', S.navCustomers, AppIcons.people),
-  _Dest('/admin/reviews', S.navReviews, AppIcons.star),
-  _Dest('/admin/reports', S.navReports, AppIcons.reports),
+final _all = [
+  _Dest(adminRoot, S.navDashboard, AppIcons.dashboard),
+  _Dest('$adminRoot/orders', S.navAdminOrders, AppIcons.orders),
+  _Dest('$adminRoot/shops', S.navShops, AppIcons.store),
+  _Dest('$adminRoot/items', S.navItems, AppIcons.menuBook),
+  _Dest('$adminRoot/delivery', S.navDelivery, AppIcons.areas),
+  _Dest('$adminRoot/settings', S.navSettings, AppIcons.settings),
+  _Dest('$adminRoot/customers', S.navCustomers, AppIcons.people),
+  _Dest('$adminRoot/reviews', S.navReviews, AppIcons.star),
+  _Dest('$adminRoot/reports', S.navReports, AppIcons.reports),
 ];
 
 /// Phone bottom bar: Dashboard, Orders, Menu, More.
@@ -39,14 +41,14 @@ class AdminShell extends ConsumerWidget {
   int get _selected {
     for (var i = _all.length - 1; i >= 0; i--) {
       final p = _all[i].path;
-      if (location == p || (p != '/admin' && location.startsWith('$p/'))) return i;
+      if (location == p || (p != adminRoot && location.startsWith('$p/'))) return i;
     }
     return 0;
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     await ref.read(adminRepoProvider).signOut();
-    if (context.mounted) context.go('/admin/login');
+    if (context.mounted) context.go('$adminRoot/login');
   }
 
   @override
@@ -63,10 +65,16 @@ class AdminShell extends ConsumerWidget {
           )
         : Icon(_all[i].icon);
 
-    final body = Column(
+    // The new order banner floats over the page and never pushes it down.
+    final body = Stack(
       children: [
-        const OrderWatchBars(),
-        Expanded(child: child),
+        Column(
+          children: [
+            const OrderWatchBars(),
+            Expanded(child: child),
+          ],
+        ),
+        const Positioned(top: 0, left: 0, right: 0, child: NewOrderBanner()),
       ],
     );
 

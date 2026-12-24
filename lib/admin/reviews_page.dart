@@ -1,3 +1,5 @@
+import '../core/admin_path.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -134,7 +136,7 @@ class _ReviewCard extends StatelessWidget {
     final r = row.review;
     final comment = (r.comment ?? '').trim();
     return AppCard(
-      onTap: () => context.go('/admin/orders/${r.orderId}'),
+      onTap: () => context.go('$adminRoot/orders/${r.orderId}'),
       semanticLabel: '${row.orderNumber}, ${S.starsLabel(r.rating)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

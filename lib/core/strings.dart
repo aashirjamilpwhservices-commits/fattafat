@@ -533,9 +533,9 @@ abstract final class S {
   static const icon = 'Icon';
   static const shopTypeActiveHelp = 'Turning a type off hides its shops.';
   static const noShopTypes = 'No shop types yet';
-  static const shopTypeInUse = 'Shops use this type, so it can\'t be deleted. Turn it off instead.';
-  static const deleteShopType = 'Delete shop type';
-  static String deleteShopTypeBody(String n) => 'Delete $n?';
+  static String typeHasShops(String type, int n) =>
+      '$type has ${n == 1 ? '1 shop' : '$n shops'}. Move or delete ${n == 1 ? 'it' : 'them'} first.';
+  static const typeNoShops = 'No shop uses this type. This can\'t be undone.';
   static const checkShopTypes = 'Check that each shop has the right type.';
   static const unitLabel = 'Size or pack';
   static const unitLabelHelp = 'For example 1 kg, 500 ml or 6 pieces';
@@ -564,6 +564,8 @@ abstract final class S {
   static const showPassword = 'Show password';
   static const hidePassword = 'Hide password';
   static const signInFailed = 'Email or password is wrong.';
+  static String tooManyTries(int seconds) =>
+      'Too many wrong tries. Please wait $seconds ${seconds == 1 ? 'second' : 'seconds'} before you try again.';
   static const notAdmin = "This account isn't an admin. Ask the owner to give it the admin role.";
   static const signOut = 'Sign out';
   static const enterEmail = 'Enter your email';
@@ -612,6 +614,18 @@ abstract final class S {
       'Someone changed this while you were editing. Save your version over theirs, or cancel to see their change.';
   static const saveMine = 'Save mine';
   static String newOrdersTitle(int n) => '($n) New orders';
+
+  // The new order banner: shown once, gone after 8 seconds.
+  static String ordersWaiting(int n) => n == 1 ? '1 order waiting' : '$n orders waiting';
+  static String newOrderBanner(String number, int waiting) =>
+      waiting <= 1 ? 'New order $number' : 'New order $number. ${ordersWaiting(waiting)}';
+  static String newOrdersBanner(int fresh, int waiting) => '$fresh new orders. ${ordersWaiting(waiting)}';
+
+  // Settings: one more tone for a new order nobody opened.
+  static const remindTitle = "Remind me if a new order isn't opened";
+  static const remindHelp = 'Plays the tone one more time for that order, then stops.';
+  static const remindOff = 'Off';
+  static String remindAfter(int m) => '$m minutes';
   static const allStatuses = 'All';
   static const noOrdersAdmin = 'No orders here yet';
   static const allDates = 'All dates';
@@ -753,10 +767,53 @@ abstract final class S {
   static const deliveryMinutesHelp = 'An average. Customers see About 40 min';
   static const orderInList = 'Position on Home';
   static const orderInListHelp = '1 shows first';
-  static const deleteRestaurant = 'Delete shop';
-  static String deleteRestaurantBody(String n) => 'Delete $n and all its items? This cannot be undone.';
-  static const hasOrdersCantDelete = 'This shop has orders, so it can\'t be deleted. Hide it from the app instead.';
   static const hideFromApp = 'Hide from app';
+
+  // Delete: name the exact thing, say what goes with it, then ask.
+  static String _short(String n) => n.length <= 24 ? n : '${n.substring(0, 23).trimRight()}…';
+  static String deleteNamed(String n) => 'Delete ${_short(n)}';
+  static String deleteTitle(String n) => 'Delete "$n"?';
+  static String deleteCustomerTitle(String n) => 'Delete $n?';
+  static String cantDeleteNow(String n) => '"$n" can\'t be deleted now';
+  static String wasDeleted(String n) => '$n was deleted';
+  static const cantUndo = 'This can\'t be undone.';
+  static String _count(int n, String one) => n == 1 ? '1 $one' : '$n ${one == 'category' ? 'categories' : '${one}s'}';
+  static String _catsAndItems(int cats, int items) =>
+      [if (cats > 0) _count(cats, 'category'), if (items > 0) _count(items, 'item')].join(' and ');
+  static String shopNoOrders(int cats, int items) {
+    final what = _catsAndItems(cats, items);
+    return 'This shop has no orders yet. ${what.isEmpty ? '' : 'Its $what will be deleted too. '}$cantUndo';
+  }
+
+  static String shopPastOrders(int delivered, int cancelled, int cats, int items) {
+    final parts = [if (delivered > 0) '$delivered delivered', if (cancelled > 0) '$cancelled cancelled'].join(', ');
+    final what = _catsAndItems(cats, items);
+    final past = delivered + cancelled == 1 ? '1 past order' : '${delivered + cancelled} past orders';
+    final they = delivered + cancelled == 1 ? 'It stays' : 'They stay';
+    return 'This shop has $past: $parts. $they in your reports. '
+        '${what.isEmpty ? '' : 'Its $what will be deleted. '}$cantUndo Do you still want to delete it?';
+  }
+
+  static String shopActiveOrders(List<String> numbers) => numbers.length == 1
+      ? '1 order is in progress: ${numbers.first}. Finish or cancel it first.'
+      : '${numbers.length} orders are in progress: ${numbers.join(', ')}. Finish or cancel them first.';
+  static String categoryDeleteBody(int items) =>
+      items == 0 ? 'It has no items. $cantUndo' : 'Its ${_count(items, 'item')} will be deleted too. $cantUndo';
+  static const itemDeleteBody = 'Past orders keep its name and price. This can\'t be undone.';
+
+  // Orders and customers can be deleted for good.
+  static String deleteOrderTitle(String number) => 'Delete $number for good?';
+  static String deleteOrdersTitle(int n) => 'Delete $n orders for good?';
+  static String deleteDeliveredBody(String total, {bool several = false}) =>
+      '${several ? 'Their' : 'Its'} $total also ${several ? 'leave' : 'leaves'} your sales and profit reports. $cantUndo';
+  static const finishFirst = 'Finish or cancel this order first';
+  static const seeOrders = 'See orders';
+  static String ordersDeleted(int n) => n == 1 ? '1 order was deleted' : '$n orders were deleted';
+  static String deleteCustomerBody(int orders, String total) =>
+      'This removes the phone number, addresses and ${_count(orders, 'order')} ($total) for good, also from your reports.';
+  static String customerActive(String name, int n) => n == 1
+      ? '$name has 1 order in progress. Finish or cancel it first.'
+      : '$name has $n orders in progress. Finish or cancel them first.';
   static const hidden = 'Hidden';
   static String uploading(int pct) => 'Uploading $pct%';
   static const photoTooBig = "This photo couldn't be made small enough. Try another one.";
@@ -778,11 +835,6 @@ abstract final class S {
   static const saveAndAddAnother = 'Save and add another';
   static const noCategories = 'No categories yet. Add one, such as Karahi, Cakes or Shirts.';
   static const noItemsInCategory = 'No items in this category yet';
-  static const deleteCategory = 'Delete category';
-  static String deleteCategoryBody(String n, int items) =>
-      items == 0 ? 'Delete $n?' : 'Delete $n and its $items items? This cannot be undone.';
-  static const deleteItem = 'Delete item';
-  static String deleteItemBody(String n) => 'Delete $n? This cannot be undone.';
   static const moveUp = 'Move up';
   static const moveDown = 'Move down';
   static const section = 'Category';

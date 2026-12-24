@@ -1,3 +1,5 @@
+import '../core/admin_path.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -94,6 +96,7 @@ class DashboardPage extends ConsumerWidget {
                   value: settings.requireValue.isOpen,
                   onChanged: (v) async {
                     final ok = await runSave(context, () => ref.read(adminRepoProvider).updateSettings({'is_open': v}));
+                    if (ok && v) ref.read(orderWatchProvider.notifier).storeTurnedOn();
                     if (ok) ref.invalidate(adminSettingsProvider);
                   },
                 ),
@@ -178,12 +181,12 @@ class DashboardPage extends ConsumerWidget {
             (
               S.setupHub,
               s.hubLat != StoreStatus.defaultHubLat || s.hubLng != StoreStatus.defaultHubLng,
-              '/admin/delivery',
+              '$adminRoot/delivery',
             ),
-            (S.setupFees, setup.fees, '/admin/delivery'),
-            (S.setupShop, setup.shop, '/admin/shops'),
-            (S.setupItem, setup.item, '/admin/items'),
-            (S.setupPhotos, setup.photos, '/admin/shops'),
+            (S.setupFees, setup.fees, '$adminRoot/delivery'),
+            (S.setupShop, setup.shop, '$adminRoot/shops'),
+            (S.setupItem, setup.item, '$adminRoot/items'),
+            (S.setupPhotos, setup.photos, '$adminRoot/shops'),
             (S.setupOpen, setup.hadOrder || s.isOpen, null),
           ];
     final checklist = steps == null || steps.every((x) => x.$2) ? null : _Checklist(steps: steps);
@@ -218,7 +221,7 @@ class DashboardPage extends ConsumerWidget {
               children: [
                 SectionHeader(
                   title: S.liveOrders,
-                  trailing: AppButton.text(label: S.seeAll, onPressed: () => context.go('/admin/orders')),
+                  trailing: AppButton.text(label: S.seeAll, onPressed: () => context.go('$adminRoot/orders')),
                 ),
                 liveOrders,
               ],
@@ -279,7 +282,7 @@ class _AttentionCard extends StatelessWidget {
           action: AppButton(
             label: S.openOrder,
             semanticLabel: '${S.openOrder} ${o.orderNumber}',
-            onPressed: () => context.go('/admin/orders/${o.id}'),
+            onPressed: () => context.go('$adminRoot/orders/${o.id}'),
           ),
         ),
       for (final o in waiting.take(5))
@@ -291,7 +294,7 @@ class _AttentionCard extends StatelessWidget {
           action: AppButton(
             label: S.openOrder,
             semanticLabel: '${S.openOrder} ${o.orderNumber}',
-            onPressed: () => context.go('/admin/orders/${o.id}'),
+            onPressed: () => context.go('$adminRoot/orders/${o.id}'),
           ),
         ),
       if (missing > 0)
@@ -299,14 +302,14 @@ class _AttentionCard extends StatelessWidget {
           icon: AppIcons.warning,
           color: AppColors.placedFg,
           text: S.missingCosts(missing),
-          action: AppButton.tonal(label: S.enterCosts, onPressed: () => context.go('/admin/orders?costs=missing')),
+          action: AppButton.tonal(label: S.enterCosts, onPressed: () => context.go('$adminRoot/orders?costs=missing')),
         ),
       if (lowRatings > 0)
         _AttentionRow(
           icon: AppIcons.star,
           color: AppColors.star,
           text: S.lowRatingsWeek(lowRatings),
-          action: AppButton.tonal(label: S.seeReviews, onPressed: () => context.go('/admin/reviews')),
+          action: AppButton.tonal(label: S.seeReviews, onPressed: () => context.go('$adminRoot/reviews')),
         ),
     ];
     return AppCard(
@@ -558,7 +561,7 @@ class _LiveOrderCardState extends ConsumerState<_LiveOrderCard> {
       _ => S.markDelivered,
     };
     return AppCard(
-      onTap: () => context.go('/admin/orders/${o.id}'),
+      onTap: () => context.go('$adminRoot/orders/${o.id}'),
       semanticLabel: '${o.orderNumber}, ${o.customerName}, ${formatPrice(o.total)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

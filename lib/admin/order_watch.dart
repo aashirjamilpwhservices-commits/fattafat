@@ -1,3 +1,5 @@
+import '../core/admin_path.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
@@ -5,6 +7,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
@@ -20,13 +23,26 @@ import '../widgets/app_button.dart';
 import '../widgets/feedback.dart';
 import '../widgets/layout.dart';
 
+/// The banner that slides in for new orders: shown once, then gone.
+class WatchBanner {
+  const WatchBanner({required this.seq, required this.text, this.orderId});
+
+  /// Goes up with each new message, so the banner restarts its 8 seconds.
+  final int seq;
+  final String text;
+
+  /// Open goes to this order; without one the button is Open orders.
+  final String? orderId;
+}
+
 class OrderWatchState {
   const OrderWatchState({
     this.soundOn = true,
     this.unlocked = false,
     this.storeOpen = false,
-    this.placedIds = const {},
+    this.placed = const {},
     this.acked = const {},
+    this.banner,
   });
 
   /// The bell: the admin's choice, remembered on this device.
@@ -38,16 +54,17 @@ class OrderWatchState {
   /// Customers can order. The live line and the screen stay awake meanwhile.
   final bool storeOpen;
 
-  /// Orders currently in `placed`, and `nr:<id>` for each order the customer
-  /// says didn't arrive. Both ring until the order is opened.
-  final Set<String> placedIds;
+  /// Orders still at Placed (New in admin), with their numbers.
+  final Map<String, String> placed;
 
-  /// Placed orders the admin has opened.
+  /// Orders the admin has opened, on this device.
   final Set<String> acked;
 
-  Set<String> get newIds => placedIds.difference(acked);
-  int get newCount => newIds.length;
-  bool get ringing => soundOn && unlocked && newCount > 0;
+  final WatchBanner? banner;
+
+  /// The red count beside Orders and in the tab title.
+  int get newCount => placed.length;
+  Set<String> get newIds => placed.keys.toSet();
 
   /// Only when sound is wanted, the browser still blocks it, and orders can come in.
   bool get needsTap => soundOn && !unlocked && storeOpen;
@@ -56,32 +73,50 @@ class OrderWatchState {
     bool? soundOn,
     bool? unlocked,
     bool? storeOpen,
-    Set<String>? placedIds,
+    Map<String, String>? placed,
     Set<String>? acked,
+    WatchBanner? banner,
   }) => OrderWatchState(
     soundOn: soundOn ?? this.soundOn,
     unlocked: unlocked ?? this.unlocked,
     storeOpen: storeOpen ?? this.storeOpen,
-    placedIds: placedIds ?? this.placedIds,
+    placed: placed ?? this.placed,
     acked: acked ?? this.acked,
+    banner: banner ?? this.banner,
   );
 }
 
-/// Never miss an order. Follows the shared live service (Realtime plus the
-/// 20 second backup), rings until a new order is opened or muted, and plays
-/// the tone once when a customer confirms delivery or leaves a review.
+/// Never miss an order, never a sound that goes on by itself. Follows the
+/// shared live service (Realtime plus the 20 second backup). Plays the tone
+/// once for each thing that happens after the panel was opened: a new
+/// order, a customer who cancels, says "I didn't get it", confirms delivery
+/// or leaves a review. Several within 5 seconds make one tone.
 class OrderWatch extends Notifier<OrderWatchState> {
   static const _ackKey = 'ff_acked_orders';
   static const _soundKey = 'ff_admin_sound';
+  static const remindKey = 'ff_admin_remind_minutes';
+  static const _together = Duration(seconds: 5);
   late final AdminRepo _repo = ref.read(adminRepoProvider);
   final _tone = Tone.instance;
   JSObject? _wakeLock;
   StreamSubscription<LiveChange>? _changes;
   StreamSubscription<void>? _unlocks;
+  Timer? _remindTimer;
   void Function()? _unlisten;
 
-  /// Customer confirmations and reviews already announced.
+  /// Customer actions already announced.
   final _announced = <String>{};
+
+  /// Placed orders already known, so only new ones make a sound. Null
+  /// until the first load: orders waiting at login make none.
+  Set<String>? _known;
+
+  /// When each new order of this session arrived, for the reminder.
+  final _arrived = <String, DateTime>{};
+  final _reminded = <String>{};
+
+  DateTime? _lastTone;
+  var _seq = 0;
 
   /// Only events after the admin panel opened make a sound.
   final DateTime _since = DateTime.now().toUtc();
@@ -109,10 +144,7 @@ class OrderWatch extends Notifier<OrderWatchState> {
   void _start() {
     _changes = ref.read(liveProvider.notifier).changes.listen(_onChange);
     // The first tap or key press anywhere in admin turns the sound on.
-    _unlocks = _tone.onUnlocked.listen((_) {
-      state = state.copyWith(unlocked: true);
-      _sync();
-    });
+    _unlocks = _tone.onUnlocked.listen((_) => state = state.copyWith(unlocked: true));
     _tone.unlockOnTaps();
     if (_tone.unlocked != state.unlocked) state = state.copyWith(unlocked: _tone.unlocked);
     _unlisten = listenPageEvents(
@@ -123,6 +155,7 @@ class OrderWatch extends Notifier<OrderWatchState> {
     final open = ref.read(adminSettingsProvider).value?.isOpen;
     if (open != null) state = state.copyWith(storeOpen: open);
     _syncShift();
+    _remindTimer = Timer.periodic(const Duration(seconds: 15), (_) => _remind());
     refresh();
   }
 
@@ -137,23 +170,46 @@ class OrderWatch extends Notifier<OrderWatchState> {
     }
   }
 
+  /// The admin turned Store open on: three short beeps, then silence.
+  void storeTurnedOn() {
+    if (state.soundOn && state.unlocked) _tone.playOpened();
+  }
+
   void _onChange(LiveChange c) {
     final r = c.record;
-    if (c.table == 'orders' && r['customer_received_at'] != null) {
-      _announce('received:${r['id']}', r['customer_received_at']);
+    if (c.table == 'orders') {
+      if (r['customer_received_at'] != null) _announce('received:${r['id']}', r['customer_received_at']);
+      if (r['not_received_at'] != null) _announce('nr:${r['id']}', r['not_received_at']);
+      if (r['status'] == 'cancelled' && r['cancelled_by'] == 'customer') {
+        _announce('cancel:${r['id']}', r['cancelled_at']);
+      }
     } else if (c.table == 'order_reviews' && r['created_at'] != null) {
       _announce('review:${r['order_id']}', r['created_at']);
     }
   }
 
-  /// Plays the tone once for a customer action that happened after the panel opened.
+  /// The tone once, for a customer action that happened after the panel opened.
   void _announce(String key, Object? at) {
     final when = DateTime.tryParse('$at');
     if (when == null || when.isBefore(_since) || !_announced.add(key)) return;
-    if (state.soundOn && state.unlocked) _tone.playOnce();
+    _ding();
   }
 
-  /// Backup for missed Realtime messages.
+  /// One tone, unless one played less than 5 seconds ago.
+  void _ding() {
+    final now = DateTime.now();
+    if (_lastTone != null && now.difference(_lastTone!) < _together) return;
+    _lastTone = now;
+    if (state.soundOn && state.unlocked) _tone.playOrder();
+  }
+
+  void _showBanner(String text, {String? orderId}) {
+    state = state.copyWith(
+      banner: WatchBanner(seq: ++_seq, text: text, orderId: orderId),
+    );
+  }
+
+  /// Backup for missed Realtime messages, also after a lost connection.
   Future<void> _checkCustomerEvents() async {
     try {
       final events = await _repo.customerEventsSince(_since);
@@ -170,11 +226,35 @@ class OrderWatch extends Notifier<OrderWatchState> {
     _refreshing = true;
     try {
       final placed = await _repo.placedOrders();
-      final reported = await _repo.reportedOrders();
-      final ids = {...placed.map((o) => o.id), ...reported.map((o) => 'nr:${o.id}')};
+      final now = {for (final o in placed) o.id: o.orderNumber};
+      final known = _known;
+      if (known == null) {
+        // Login or refresh: no sound, one quiet banner for what is waiting.
+        if (now.isNotEmpty) _showBanner(S.ordersWaiting(now.length));
+      } else {
+        final fresh = [
+          for (final o in placed)
+            if (!known.contains(o.id)) o,
+        ];
+        if (fresh.isNotEmpty) {
+          final t = DateTime.now();
+          for (final o in fresh) {
+            _arrived[o.id] = t;
+          }
+          _ding();
+          _showBanner(
+            fresh.length == 1
+                ? S.newOrderBanner(fresh.first.orderNumber, now.length)
+                : S.newOrdersBanner(fresh.length, now.length),
+            orderId: fresh.length == 1 ? fresh.first.id : null,
+          );
+        }
+      }
+      _known = {...?known, ...now.keys};
+      _arrived.removeWhere((id, _) => !now.containsKey(id));
       // Keep acks only for orders still waiting.
-      final acked = state.acked.intersection(ids);
-      state = state.copyWith(placedIds: ids, acked: acked);
+      final acked = state.acked.intersection(now.keys.toSet());
+      state = state.copyWith(placed: now, acked: acked);
       _saveAcks();
       _sync();
     } catch (_) {
@@ -184,13 +264,26 @@ class OrderWatch extends Notifier<OrderWatchState> {
     _checkCustomerEvents();
   }
 
-  /// Opening an order stops its alarm, for a new order and for a report.
+  /// Settings, "Remind me if a new order isn't opened": the tone and the
+  /// banner one more time for that order, then never again.
+  void _remind() {
+    final minutes = prefs.getInt(remindKey) ?? 0;
+    if (minutes <= 0) return;
+    final due = DateTime.now().subtract(Duration(minutes: minutes));
+    for (final MapEntry(key: id, value: at) in _arrived.entries) {
+      if (at.isAfter(due) || state.acked.contains(id) || !_reminded.add(id)) continue;
+      _lastTone = null;
+      _ding();
+      _showBanner(S.newOrderBanner(state.placed[id] ?? '', state.placed.length), orderId: id);
+      return;
+    }
+  }
+
+  /// Opening an order: no reminder for it any more.
   void ack(String orderId) {
-    final keys = {orderId, 'nr:$orderId'}.intersection(state.placedIds).difference(state.acked);
-    if (keys.isEmpty && state.acked.contains(orderId)) return;
-    state = state.copyWith(acked: {...state.acked, orderId, ...keys});
+    if (state.acked.contains(orderId)) return;
+    state = state.copyWith(acked: {...state.acked, orderId});
     _saveAcks();
-    _sync();
   }
 
   void _saveAcks() => prefs.setString(_ackKey, jsonEncode(state.acked.toList()));
@@ -205,18 +298,12 @@ class OrderWatch extends Notifier<OrderWatchState> {
       _tone.test();
       state = state.copyWith(unlocked: _tone.unlocked);
     }
-    _sync();
   }
 
-  /// Title count and alarm loop follow the state.
+  /// "(2) New orders" in the tab title while orders wait.
   void _sync() {
     final n = state.newCount;
     web.document.title = n > 0 ? S.newOrdersTitle(n) : '${S.appName} admin';
-    if (state.ringing) {
-      _tone.startLoop();
-    } else {
-      _tone.stopLoop();
-    }
   }
 
   Future<void> _requestWakeLock() async {
@@ -238,7 +325,7 @@ class OrderWatch extends Notifier<OrderWatchState> {
   }
 
   void _dispose() {
-    _tone.stopLoop();
+    _remindTimer?.cancel();
     _changes?.cancel();
     _unlocks?.cancel();
     _unlisten?.call();
@@ -249,8 +336,8 @@ class OrderWatch extends Notifier<OrderWatchState> {
 
 final orderWatchProvider = NotifierProvider<OrderWatch, OrderWatchState>(OrderWatch.new);
 
-/// Connection lost, "Tap anywhere to hear new orders" (only when sound is
-/// really blocked and the store is open), and the new orders count.
+/// Connection lost (stays until it is back) and "Tap anywhere to hear new
+/// orders" (only when sound is really blocked and the store is open).
 class OrderWatchBars extends ConsumerWidget {
   const OrderWatchBars({super.key});
 
@@ -279,15 +366,6 @@ class OrderWatchBars extends ConsumerWidget {
               style: AppText.label,
             ),
           ),
-        if (s.newCount > 0)
-          Padding(
-            padding: pad,
-            child: InfoBanner.error(
-              text: S.newOrdersTitle(s.newCount),
-              icon: s.soundOn ? AppIcons.volumeOn : AppIcons.volumeOff,
-              action: AppButton.tonal(label: S.openOrders, onPressed: () => context.go('/admin/orders')),
-            ),
-          ),
       ],
     );
   }
@@ -308,6 +386,135 @@ class SoundButton extends ConsumerWidget {
         await ref.read(orderWatchProvider.notifier).setSound(!on);
         if (context.mounted) AppSnackbar.show(context, on ? S.soundTurnedOff : S.soundTurnedOn);
       },
+    );
+  }
+}
+
+/// "New order FF-0016. 4 orders waiting": slides in once over the page,
+/// leaves by itself after 8 seconds, and waits while the pointer or the
+/// keyboard is on it. A newer message replaces the text and starts again.
+class NewOrderBanner extends ConsumerStatefulWidget {
+  const NewOrderBanner({super.key});
+
+  @override
+  ConsumerState<NewOrderBanner> createState() => _NewOrderBannerState();
+}
+
+class _NewOrderBannerState extends ConsumerState<NewOrderBanner> {
+  static const _show = Duration(seconds: 8);
+  WatchBanner? _banner;
+  bool _visible = false;
+  bool _held = false;
+  Timer? _timer;
+  Duration _left = _show;
+  DateTime _startedAt = DateTime.now();
+
+  void _start(Duration d) {
+    _timer?.cancel();
+    _left = d;
+    _startedAt = DateTime.now();
+    if (!_held) _timer = Timer(d, _close);
+  }
+
+  void _hold(bool held) {
+    if (held == _held) return;
+    _held = held;
+    if (held) {
+      _timer?.cancel();
+      _left -= DateTime.now().difference(_startedAt);
+    } else if (_visible) {
+      _start(_left.isNegative ? Duration.zero : _left);
+    }
+  }
+
+  void _close() {
+    _timer?.cancel();
+    if (mounted) setState(() => _visible = false);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(orderWatchProvider.select((s) => s.banner), (_, b) {
+      if (b == null) return;
+      setState(() {
+        _banner = b;
+        _visible = true;
+      });
+      _start(_show);
+      SemanticsService.sendAnnouncement(View.of(context), b.text, TextDirection.ltr);
+    });
+    final b = _banner;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final width = MediaQuery.sizeOf(context).width;
+    return IgnorePointer(
+      ignoring: !_visible,
+      child: AnimatedSlide(
+        offset: _visible ? Offset.zero : const Offset(0, -1.4),
+        duration: reduce ? Duration.zero : Motion.slow,
+        curve: Motion.curve,
+        child: AnimatedOpacity(
+          opacity: _visible ? 1 : 0,
+          duration: reduce ? Duration.zero : Motion.slow,
+          child: b == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: EdgeInsets.symmetric(horizontal: Space.pageMargin(width), vertical: Space.s),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: Sizes.bannerMaxWidth),
+                      child: MouseRegion(
+                        onEnter: (_) => _hold(true),
+                        onExit: (_) => _hold(false),
+                        child: Focus(
+                          skipTraversal: true,
+                          onFocusChange: _hold,
+                          child: Material(
+                            color: AppColors.newOrderBg,
+                            elevation: Shadows.elevation,
+                            shadowColor: AppColors.shadow,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(Radii.card),
+                              side: const BorderSide(color: AppColors.newOrderFg),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.xs, Space.s),
+                              child: Row(
+                                children: [
+                                  const Icon(AppIcons.statusNew, color: AppColors.newOrderFg),
+                                  const SizedBox(width: Space.m),
+                                  Expanded(
+                                    child: Text(b.text, style: AppText.label.copyWith(color: AppColors.text)),
+                                  ),
+                                  const SizedBox(width: Space.s),
+                                  AppButton(
+                                    label: b.orderId != null ? S.open : S.openOrders,
+                                    icon: AppIcons.open,
+                                    size: AppButtonSize.small,
+                                    onPressed: () {
+                                      _close();
+                                      context.go(
+                                        b.orderId != null ? '$adminRoot/orders/${b.orderId}' : '$adminRoot/orders',
+                                      );
+                                    },
+                                  ),
+                                  AppIconButton(icon: AppIcons.close, label: S.close, onPressed: _close),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ),
     );
   }
 }

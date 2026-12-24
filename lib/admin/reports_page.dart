@@ -1,3 +1,5 @@
+import '../core/admin_path.dart';
+
 import 'dart:convert';
 import 'dart:js_interop';
 
@@ -368,7 +370,7 @@ class _ReportedCount extends StatelessWidget {
     final n = count;
     return AppCard(
       semanticLabel: '${S.reportedOrders}: ${n ?? ''}',
-      onTap: n != null && n > 0 ? () => context.go('/admin') : null,
+      onTap: n != null && n > 0 ? () => context.go(adminRoot) : null,
       child: Row(
         children: [
           Icon(AppIcons.warning, color: n != null && n > 0 ? AppColors.primary : AppColors.textMuted, fill: 1),

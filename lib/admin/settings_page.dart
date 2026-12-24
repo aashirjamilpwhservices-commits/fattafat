@@ -5,6 +5,8 @@ import '../core/formatters.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/admin_repo.dart';
+import '../data/cart.dart' show prefs;
+import 'order_watch.dart';
 import '../data/catalog_repo.dart';
 import '../data/models.dart';
 import '../widgets/app_button.dart';
@@ -66,7 +68,8 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   }
 
   Future<void> _setOpen(bool v) async {
-    await runSave(context, () => ref.read(adminRepoProvider).updateSettings({'is_open': v}));
+    final ok = await runSave(context, () => ref.read(adminRepoProvider).updateSettings({'is_open': v}));
+    if (ok && v) ref.read(orderWatchProvider.notifier).storeTurnedOn();
     ref.invalidate(adminSettingsProvider);
     ref.invalidate(storeStatusProvider);
   }
@@ -126,6 +129,20 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
               helper: s.isOpen ? S.storeOpenHelp : S.storeClosedHelp,
               value: s.isOpen,
               onChanged: _setOpen,
+            ),
+          ),
+          const SizedBox(height: Space.betweenSections),
+          const SectionHeader(title: S.remindTitle, subtitle: S.remindHelp),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [
+                const ButtonSegment(value: 0, label: Text(S.remindOff)),
+                for (final m in const [2, 5]) ButtonSegment(value: m, label: Text(S.remindAfter(m))),
+              ],
+              selected: {prefs.getInt(OrderWatch.remindKey) ?? 0},
+              onSelectionChanged: (v) => setState(() => prefs.setInt(OrderWatch.remindKey, v.first)),
             ),
           ),
           const SizedBox(height: Space.betweenSections),

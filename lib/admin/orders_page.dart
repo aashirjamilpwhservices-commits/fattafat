@@ -1,3 +1,5 @@
+import '../core/admin_path.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -107,7 +109,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
   OrderFilter get _filter => (status: _status, date: _date, missingCosts: _missing);
 
-  void _open(String id) => context.go(_missing ? '/admin/orders/$id?costs=missing' : '/admin/orders/$id');
+  void _open(String id) => context.go(_missing ? '$adminRoot/orders/$id?costs=missing' : '$adminRoot/orders/$id');
 
   @override
   Widget build(BuildContext context) {
@@ -431,7 +433,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     final async = ref.watch(adminOrderProvider(widget.orderId));
     final width = MediaQuery.sizeOf(context).width;
     final back = widget.showBack
-        ? [AppIconButton(icon: AppIcons.back, label: S.back, onPressed: () => context.go('/admin/orders'))]
+        ? [AppIconButton(icon: AppIcons.back, label: S.back, onPressed: () => context.go('$adminRoot/orders'))]
         : <Widget>[];
 
     if (!async.hasValue) {

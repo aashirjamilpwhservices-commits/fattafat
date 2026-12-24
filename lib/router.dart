@@ -1,3 +1,5 @@
+import 'core/admin_path.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,13 +53,13 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final path = state.uri.path;
       // Convenience only. Database rules are the real protection.
-      if (path.startsWith('/admin') && path != '/admin/login') {
+      if (isAdminPath(path) && path != '$adminRoot/login') {
         if (!Env.isConfigured || !isAdminSession) {
-          return Uri(path: '/admin/login', queryParameters: {'from': state.uri.toString()}).toString();
+          return Uri(path: '$adminRoot/login', queryParameters: {'from': state.uri.toString()}).toString();
         }
       }
-      if (path == '/admin/login' && Env.isConfigured && isAdminSession) {
-        return state.uri.queryParameters['from'] ?? '/admin';
+      if (path == '$adminRoot/login' && Env.isConfigured && isAdminSession) {
+        return state.uri.queryParameters['from'] ?? adminRoot;
       }
       return null;
     },
@@ -113,22 +115,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
-        path: '/admin/login',
+        path: '$adminRoot/login',
         pageBuilder: (c, s) => _page(s, _admin(() => admin.AdminLoginPage(from: s.uri.queryParameters['from']))),
       ),
       ShellRoute(
         builder: (context, state, child) => _admin(() => admin.AdminShell(location: state.uri.path, child: child)),
         routes: [
-          GoRoute(path: '/admin', pageBuilder: (c, s) => _page(s, _admin(() => admin.dashboardPage()))),
+          GoRoute(path: adminRoot, pageBuilder: (c, s) => _page(s, _admin(() => admin.dashboardPage()))),
           GoRoute(
-            path: '/admin/orders',
+            path: '$adminRoot/orders',
             pageBuilder: (c, s) => _page(
               s,
               _admin(() => admin.ordersPage(null, missingCosts: s.uri.queryParameters['costs'] == 'missing')),
             ),
           ),
           GoRoute(
-            path: '/admin/orders/:id',
+            path: '$adminRoot/orders/:id',
             pageBuilder: (c, s) => _page(
               s,
               _admin(
@@ -138,30 +140,30 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           // v1.2: one Shops section. Old addresses still work.
-          GoRoute(path: '/admin/restaurants', redirect: (c, s) => '/admin/shops'),
-          GoRoute(path: '/admin/shop-types', redirect: (c, s) => '/admin/shops'),
+          GoRoute(path: '$adminRoot/restaurants', redirect: (c, s) => '$adminRoot/shops'),
+          GoRoute(path: '$adminRoot/shop-types', redirect: (c, s) => '$adminRoot/shops'),
           GoRoute(
-            path: '/admin/menu',
+            path: '$adminRoot/menu',
             redirect: (c, s) => Uri(
-              path: '/admin/items',
+              path: '$adminRoot/items',
               queryParameters: s.uri.queryParameters.isEmpty ? null : s.uri.queryParameters,
             ).toString(),
           ),
           GoRoute(
-            path: '/admin/items',
+            path: '$adminRoot/items',
             pageBuilder: (c, s) => _page(s, _admin(() => admin.menuPage(s.uri.queryParameters['r']))),
           ),
-          GoRoute(path: '/admin/shops', pageBuilder: (c, s) => _page(s, _admin(() => admin.shopsPage()))),
+          GoRoute(path: '$adminRoot/shops', pageBuilder: (c, s) => _page(s, _admin(() => admin.shopsPage()))),
           GoRoute(
-            path: '/admin/shops/:type',
+            path: '$adminRoot/shops/:type',
             pageBuilder: (c, s) => _page(s, _admin(() => admin.shopTypePage(s.pathParameters['type']!))),
           ),
           GoRoute(
-            path: '/admin/shops/:type/new',
+            path: '$adminRoot/shops/:type/new',
             pageBuilder: (c, s) => _page(s, _admin(() => admin.shopDetailPage(s.pathParameters['type']!, null))),
           ),
           GoRoute(
-            path: '/admin/shops/:type/:shop',
+            path: '$adminRoot/shops/:type/:shop',
             pageBuilder: (c, s) => _page(
               s,
               _admin(
@@ -175,12 +177,12 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ),
           ),
-          GoRoute(path: '/admin/areas', redirect: (c, s) => '/admin/delivery'),
-          GoRoute(path: '/admin/delivery', pageBuilder: (c, s) => _page(s, _admin(() => admin.deliveryPage()))),
-          GoRoute(path: '/admin/settings', pageBuilder: (c, s) => _page(s, _admin(() => admin.settingsPage()))),
-          GoRoute(path: '/admin/reviews', pageBuilder: (c, s) => _page(s, _admin(() => admin.reviewsPage()))),
-          GoRoute(path: '/admin/customers', pageBuilder: (c, s) => _page(s, _admin(() => admin.customersPage()))),
-          GoRoute(path: '/admin/reports', pageBuilder: (c, s) => _page(s, _admin(() => admin.reportsPage()))),
+          GoRoute(path: '$adminRoot/areas', redirect: (c, s) => '$adminRoot/delivery'),
+          GoRoute(path: '$adminRoot/delivery', pageBuilder: (c, s) => _page(s, _admin(() => admin.deliveryPage()))),
+          GoRoute(path: '$adminRoot/settings', pageBuilder: (c, s) => _page(s, _admin(() => admin.settingsPage()))),
+          GoRoute(path: '$adminRoot/reviews', pageBuilder: (c, s) => _page(s, _admin(() => admin.reviewsPage()))),
+          GoRoute(path: '$adminRoot/customers', pageBuilder: (c, s) => _page(s, _admin(() => admin.customersPage()))),
+          GoRoute(path: '$adminRoot/reports', pageBuilder: (c, s) => _page(s, _admin(() => admin.reportsPage()))),
         ],
       ),
     ],

@@ -59,6 +59,10 @@ key=$(jq -r '.SUPABASE_ANON_KEY // empty' "$root/env.json")
 test -n "$url" && test -n "$key" || { echo "env.json needs SUPABASE_URL and SUPABASE_ANON_KEY"; exit 1; }
 # Escape for sed: the values are a URL and a JWT or publishable key.
 sed -i "s#%SUPABASE_URL%#${url%/}#g; s#%SUPABASE_ANON_KEY%#${key}#g" index.html
+# The admin address (optional, never printed): the same rule as lib/core/admin_path.dart.
+adm=$(jq -r '.ADMIN_PATH // empty' "$root/env.json" | sed -E 's#^/+##; s#/+$##')
+echo "$adm" | grep -qE '^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$' || adm=admin
+sed -i "s#%ADMIN_ROOT%#/${adm}#g" index.html
 ! grep -q 'APP_DIR\|%SUPABASE_' index.html flutter_bootstrap.js check.html || { echo "A placeholder was left in index.html"; exit 1; }
 test -f "$app/main.dart.js" && test -f "$app/canvaskit/canvaskit.wasm" || { echo "App files missing from $app"; exit 1; }
 

@@ -59,12 +59,7 @@ class CartLineTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Items without a photo show the symbol of the shop's type.
     final shopId = ref.watch(cartProvider.select((c) => c.restaurantId));
-    final typeIcon = ref
-        .watch(restaurantsProvider)
-        .value
-        ?.where((r) => r.id == shopId)
-        .firstOrNull
-        ?.storeTypeIcon;
+    final typeIcon = ref.watch(restaurantsProvider).value?.where((r) => r.id == shopId).firstOrNull?.storeTypeIcon;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
