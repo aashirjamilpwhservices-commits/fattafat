@@ -167,37 +167,64 @@ class _FirstSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget step(int n, String text, {required bool done, required bool active, required Widget button}) => Padding(
-      padding: const EdgeInsets.only(top: Space.m),
-      child: Row(
-        children: [
-          Container(
-            width: Sizes.stepDot,
-            height: Sizes.stepDot,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: done ? AppColors.deliveredFg : (active ? AppColors.primary : AppColors.surface),
-              border: Border.all(
-                color: done ? AppColors.deliveredFg : (active ? AppColors.primary : AppColors.disabled),
-              ),
-            ),
-            child: done
-                ? const Icon(AppIcons.check, size: Sizes.iconSmall, color: AppColors.onPrimary)
-                : Text('$n', style: AppText.label.copyWith(color: active ? AppColors.onPrimary : AppColors.textMuted)),
-          ),
-          const SizedBox(width: Space.m),
-          Expanded(
-            child: Text(
-              text,
-              style: AppText.itemTitle.copyWith(color: active || done ? AppColors.text : AppColors.textMuted),
-            ),
-          ),
-          const SizedBox(width: Space.s),
-          button,
-        ],
-      ),
-    );
+    Widget step(int n, String text, {required bool done, required bool active, required Widget button}) {
+      final dot = Container(
+        width: Sizes.stepDot,
+        height: Sizes.stepDot,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: done ? AppColors.deliveredFg : (active ? AppColors.primary : AppColors.surface),
+          border: Border.all(color: done ? AppColors.deliveredFg : (active ? AppColors.primary : AppColors.disabled)),
+        ),
+        child: done
+            ? const Icon(AppIcons.check, size: Sizes.iconSmall, color: AppColors.onPrimary)
+            : Text('$n', style: AppText.label.copyWith(color: active ? AppColors.onPrimary : AppColors.textMuted)),
+      );
+      final label = Text(
+        text,
+        style: AppText.itemTitle.copyWith(color: active || done ? AppColors.text : AppColors.textMuted),
+      );
+      return Padding(
+        padding: const EdgeInsets.only(top: Space.m),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            // Narrow: the button goes under its step, so the words keep one line.
+            if (c.maxWidth < Sizes.formBarStack) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  dot,
+                  const SizedBox(width: Space.m),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: Space.xs),
+                          child: label,
+                        ),
+                        if (button is! SizedBox) ...[const SizedBox(height: Space.s), button],
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                dot,
+                const SizedBox(width: Space.m),
+                Expanded(child: label),
+                const SizedBox(width: Space.s),
+                button,
+              ],
+            );
+          },
+        ),
+      );
+    }
+
     return AppCard(
       color: warning ? AppColors.placedBg : AppColors.deliveredBg,
       child: Column(

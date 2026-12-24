@@ -79,5 +79,12 @@ void main() {
     expect(formatKmAway(7.26, 5), '7.3');
     expect(formatKmAway(2.52, 2.5), '2.52');
   });
-}
 
+  test('same name ignores capitals and spaces', () {
+    expect(sameName('Zaiqa', 'zaiqa '), isTrue);
+    expect(sameName('Zaiqa', 'ZAI QA'), isTrue);
+    expect(sameName('Khan Garments', 'khangarments'), isTrue);
+    expect(sameName('Zaiqa', 'Zaiqa 2'), isFalse);
+    expect(sameName('', '  '), isFalse);
+  });
+}

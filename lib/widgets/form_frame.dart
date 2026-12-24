@@ -32,7 +32,16 @@ Future<bool> askLeave(BuildContext context) =>
 
 /// Brings a field into view and puts the cursor in it.
 void focusField(FocusNode node) {
-  node.requestFocus();
+  // A field that kept its focus while Save was clicked still has to take the
+  // browser's keyboard back, so focus it afresh.
+  if (node.hasFocus) {
+    node.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (node.context?.mounted ?? false) node.requestFocus();
+    });
+  } else {
+    node.requestFocus();
+  }
   final ctx = node.context;
   if (ctx != null && ctx.mounted) {
     Scrollable.ensureVisible(ctx, alignment: 0.2, duration: Motion.fast);
