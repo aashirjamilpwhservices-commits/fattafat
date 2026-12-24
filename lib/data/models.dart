@@ -1,3 +1,4 @@
+import '../core/strings.dart';
 import '../widgets/status_chip.dart';
 
 num _n(Object? v) => v is num ? v : num.parse('$v');
@@ -67,7 +68,11 @@ class StoreStatus {
     closesAt: j['closes_at'] as String,
     minOrder: _n(j['min_order']),
     contactNumber: j['contact_number'] as String,
-    closedMessage: j['closed_message'] as String,
+    // The first default named a fixed time; the app now adds the opening time
+    // itself, so that exact old text reads as the new default.
+    closedMessage: j['closed_message'] == S.closedMessageOldDefault
+        ? S.closedMessageDefault
+        : j['closed_message'] as String,
     openNow: (j['open_now'] as bool?) ?? false,
     hubLat: j['hub_lat'] == null ? defaultHubLat : _d(j['hub_lat']),
     hubLng: j['hub_lng'] == null ? defaultHubLng : _d(j['hub_lng']),

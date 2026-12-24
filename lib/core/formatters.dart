@@ -104,6 +104,18 @@ String formatKm(num km) {
   return r == r.roundToDouble() ? r.toInt().toString() : r.toStringAsFixed(1);
 }
 
+/// How far away a place outside the delivery area is. When the usual rounding
+/// isn't larger than [limitKm] ("You are 5 km away" with a 5 km limit), one
+/// more decimal, rounded up: "5.1".
+String formatKmAway(num km, num limitKm) {
+  final s = formatKm(km);
+  if (double.parse(s) > limitKm) return s;
+  final decimals = (s.contains('.') ? 1 : 0) + 1;
+  final f = decimals == 1 ? 10 : 100;
+  final up = (km * f).ceil() / f;
+  return up.toStringAsFixed(decimals);
+}
+
 /// True for a size or pack that is only a number, such as "8": customers
 /// can't tell what it means, so it is not shown and admin marks it.
 bool isNumberOnlyUnit(String? unit) =>

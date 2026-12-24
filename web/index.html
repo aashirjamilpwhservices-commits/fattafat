@@ -163,15 +163,16 @@
     .ff-grid > p { grid-column: 1 / -1; }
     .ff-h1 { margin: 16px 0 0; font-size: 32px; line-height: 40px; font-weight: 700; white-space: pre-line; }
     .ff-tag { margin: 8px 0 0; font-size: 14px; line-height: 20px; max-width: 512px; }
-    .ff-find { margin-top: 16px; max-width: 536px; min-height: 56px; background: #FFFFFF; border-radius: 999px; padding: 4px;
+    .ff-find { margin-top: 16px; max-width: 536px; min-height: 56px; background: #FFFFFF; border-radius: 999px; padding: 4px 12px 4px 0;
       display: flex; align-items: center; color: #1F1B1A; }
     .ff-loc { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
       border-radius: 999px; text-align: left; }
     .ff-loc .i { color: #C62F1B; font-size: 20px; }
     .ff-loc span:last-child { color: #5E5653; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ff-loc.set span:last-child { color: #1F1B1A; font-size: 14px; line-height: 20px; font-weight: 500; }
-    .ff-btn { height: 48px; padding: 0 24px; border-radius: 999px; background: #C62F1B; color: #FFFFFF;
+    .ff-btn { position: relative; height: 36px; padding: 0 16px; border-radius: 999px; background: #C62F1B; color: #FFFFFF;
       font-size: 14px; font-weight: 600; line-height: 20px; flex: none; }
+    .ff-btn::after { content: ''; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
     .ff-mosaic { margin-top: 16px; display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 12px; }
     .ff-tile { height: 52px; border-radius: 20px; display: flex; align-items: center; justify-content: center; }
     .ff-tile .i { font-size: 28px; }
@@ -254,7 +255,10 @@
       .ff-home .ff-steps-wide { margin-top: 24px; }
       .ff-home .ff-steps-narrow { display: none; }
     }
-    @media (max-width: 839px) { .ff-home .ff-steps-wide { display: none; } }
+    /* No steps on phones; tablets and computers show them under the hero. */
+    .ff-home .ff-steps-narrow { display: none; }
+    @media (max-width: 599px) { .ff-home .ff-steps-wide { display: none; } }
+    @media (min-width: 600px) and (max-width: 839px) { .ff-home .ff-steps-wide { margin-top: 32px; } }
     @media (min-width: 1200px) { .ff-grid { grid-template-columns: 1fr 1fr 1fr 1fr; } }
     @media (prefers-reduced-motion: reduce) { .ff-progress i { animation: none; width: 100%; } }
   </style>

@@ -23,7 +23,8 @@ class StoreBanner extends StatelessWidget {
     final msg = status.closedMessage.trim();
     return InfoBanner(
       icon: AppIcons.schedule,
-      text: [if (msg.isNotEmpty) msg, S.todaysHours(opens, closes)].join('\n'),
+      // The app adds the time itself; the switch being off has no time to add.
+      text: [if (msg.isNotEmpty) msg, if (status.isOpen) S.orderingStartsAt(opens)].join('\n'),
     );
   }
 }

@@ -123,6 +123,9 @@ abstract final class Sizes {
   static const double buttonNormal = 40;
   static const double mainButton = 48;
   static const double buttonPadSmall = 14;
+
+  /// See shops in the hero's white bar: the Small button with a little more room.
+  static const double heroButtonPad = 16;
   static const double buttonPadNormal = 20;
   static const double buttonPadMain = 24;
 

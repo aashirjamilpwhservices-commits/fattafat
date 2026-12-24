@@ -6,7 +6,10 @@ import '../data/models.dart';
 String quoteMessage(DeliveryQuote q, StoreStatus s) {
   if (q.ok) return S.deliveryHere(formatKm(q.distanceKm ?? 0), formatPrice(q.fee ?? 0));
   return switch (q.reason) {
-    'OUT_OF_RANGE' => S.outOfRange(formatKm(q.radiusKm ?? s.radiusKm), formatKm(q.distanceKm ?? 0)),
+    'OUT_OF_RANGE' => S.outOfRange(
+      formatKm(q.radiusKm ?? s.radiusKm),
+      formatKmAway(q.distanceKm ?? 0, q.radiusKm ?? s.radiusKm),
+    ),
     'RIDER_UNAVAILABLE' => s.riderOffMessage.isEmpty ? S.riderOffHelp : s.riderOffMessage,
     _ => S.locationRequired,
   };

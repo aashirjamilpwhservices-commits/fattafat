@@ -142,7 +142,8 @@ class _CustomerCard extends ConsumerWidget {
                 Text(displayPhone(c.phone), style: AppText.tabular(AppText.body)),
                 const SizedBox(height: Space.xs),
                 Text(
-                  '${S.ordersCount(c.orders)} · ${S.deliveredCount(c.deliveredOrders)} · ${S.cancelledCount(c.cancelledOrders)}',
+                  // Every order counts, cancelled ones too.
+                  '${S.ordersCount(c.orders + c.cancelledOrders)} · ${S.deliveredCount(c.deliveredOrders)} · ${S.cancelledCount(c.cancelledOrders)}',
                   style: AppText.bodySmall,
                 ),
                 if (c.staffRating != null)

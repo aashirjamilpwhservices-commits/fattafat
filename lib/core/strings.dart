@@ -50,7 +50,7 @@ abstract final class S {
   // Home
   static String openUntil(String closes) => 'Open now, order until $closes';
   static const openNow = 'Open now';
-  static String todaysHours(String opens, String closes) => 'Today: $opens to $closes';
+  static const open24 = 'Open 24 hours';
   static String aboutMinutes(int m) => 'About $m min';
 
   // Home hero. Change these (and AppIcons.heroTiles) when other shop types launch.
@@ -136,7 +136,7 @@ abstract final class S {
   static const detailsCleared = 'Your details are cleared';
   static const saveDetails = 'Save details';
   static const detailsSaved = 'Details saved';
-  static String dailyHours(String opens, String closes) => 'Daily, $opens to $closes';
+  static String dailyHours(String opens, String closes) => opens == closes ? open24 : 'Daily, $opens to $closes';
   static String copyright(int year) => '© $year FattaFat, Talagang';
   static const builtByPrefix = 'Built by ';
   static const footerShops = 'Shops';
@@ -177,7 +177,7 @@ abstract final class S {
   static const closedBrowseOnly = 'Closed now. You can still look around.';
 
   // Menu
-  static String hours(String opens, String closes) => '$opens to $closes';
+  static String hours(String opens, String closes) => opens == closes ? open24 : '$opens to $closes';
   static const noMenu = 'This shop is still adding its items';
   static const restaurantNotFound = "We couldn't find this shop";
   static String itemsAndTotal(int n, String total) => n == 1 ? '1 item, $total' : '$n items, $total';
@@ -221,6 +221,7 @@ abstract final class S {
   static const note = 'Note';
   static const noteHelp = 'For example: call at the gate';
   static String placeOrder(String total) => 'Place order, $total';
+  static const placeOrderNoTotal = 'Place order';
   static const enterName = 'Enter your name';
   static const enterAddress = 'Enter your address';
   static String tooLong(int max) => 'Keep this under $max characters';
@@ -228,7 +229,7 @@ abstract final class S {
 
   // place_order error messages
   static String errStoreClosed(String opens, String closes) =>
-      "We're closed right now. We take orders from $opens to $closes.";
+      opens == closes ? "We're closed right now." : "We're closed right now. We take orders from $opens to $closes.";
   static const errRestaurantClosed = 'This shop just closed. Please choose another one.';
   static const errItemUnavailable = 'Something in your cart just ran out. Please check your cart.';
   static const errPriceChanged = 'A price has changed. Please check the new total.';
@@ -241,6 +242,7 @@ abstract final class S {
   static const receiverName = "Receiver's name";
   static const receiverPhone = "Receiver's phone";
   static String receiverPays(String total) => 'The receiver pays $total in cash. Please let them know.';
+  static const receiverPaysCash = 'The receiver pays in cash. Please let them know.';
   static const enterReceiverName = "Enter the receiver's name";
   static const errReceiverDetails = "Please add the receiver's name and phone.";
   static const errBadReceiverPhone = "Check the receiver's number. Start with 03, for example 03001234567";
@@ -295,7 +297,7 @@ abstract final class S {
   static const noDidntGet = "No, I didn't get it";
   static const notReceivedTitle = "Didn't get your order?";
   static const notReceivedHelp = 'Tell us anything that helps us find it. You can leave this empty.';
-  static const notReceivedNoteLabel = 'Note (optional)';
+  static const notReceivedNoteLabel = 'Note';
   static const sendReport = 'Send';
   static const checkingWithRider = "We're checking with the rider and will call you";
   static const callAboutOrder = 'Please call us about this order.';
@@ -601,9 +603,7 @@ abstract final class S {
   static const storeClosedHelp = 'Customers see your closed message.';
   static const enterCosts = 'Enter costs';
   static const needsCosts = 'Needs costs';
-  static String missingCosts(int n) => n == 1
-      ? "1 order needs costs. Until then, profit isn't exact."
-      : "$n orders need costs. Until then, profit isn't exact.";
+  static String missingCosts(int n) => n == 1 ? '1 order needs costs' : '$n orders need costs';
 
   // Admin: orders
   static const ordersTitle = 'Orders';
@@ -888,7 +888,10 @@ abstract final class S {
   static const contactNumber = 'Contact number';
   static const contactHelp = 'Shown to customers for calls and WhatsApp';
   static const closedMessage = 'Closed message';
-  static const closedMessageHelp = 'Customers see this when you are closed';
+  static const closedMessageHelp = "Don't write a time here. The app adds it.";
+  static String orderingStartsAt(String opens) => 'Ordering starts at $opens';
+  static const closedMessageDefault = 'Abhi orders band hain.';
+  static const closedMessageOldDefault = 'Abhi orders band hain. Shaam 6 baje se order karein.';
   static const preview = 'What customers see now';
   static const hoursTitle = 'Ordering hours';
   static const sameTime24h = 'Same opening and closing time means open 24 hours.';

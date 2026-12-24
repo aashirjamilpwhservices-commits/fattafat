@@ -41,6 +41,14 @@ class _FindOrderCardState extends ConsumerState<FindOrderCard> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    _number.addListener(() {
+      if (_numberError != null && RegExp(r'[0-9]').hasMatch(_number.text)) setState(() => _numberError = null);
+    });
+  }
+
+  @override
   void dispose() {
     _number.dispose();
     _phone.dispose();

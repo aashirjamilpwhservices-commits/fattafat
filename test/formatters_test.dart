@@ -71,5 +71,13 @@ void main() {
       expect(phoneError('+92 300 1234567'), isNull);
     });
   });
+
+  test('km away beyond the limit never looks equal to it', () {
+    expect(formatKmAway(5.04, 5), '5.1');
+    expect(formatKmAway(5.001, 5), '5.1');
+    expect(formatKmAway(5.3, 5), '5.3');
+    expect(formatKmAway(7.26, 5), '7.3');
+    expect(formatKmAway(2.52, 2.5), '2.52');
+  });
 }
 

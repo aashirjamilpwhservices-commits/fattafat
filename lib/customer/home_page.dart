@@ -203,8 +203,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: _ShopSections(async: restaurants, shops: shops, onRetry: _reload, typeName: types[type]?.name),
     );
 
-    final sections = compact
-        ? <Widget>[hero, search, ?pickRow, shopList, how]
+    // Phones have no steps: the footer says the same. Tablets and computers show them under the hero.
+    final phone = width < Breakpoints.medium;
+    final sections = phone
+        ? <Widget>[hero, search, ?pickRow, shopList]
         : <Widget>[hero, how, search, ?pickRow, shopList];
 
     if (_pending != null && restaurants.hasValue) _scrollToPending();
@@ -331,7 +333,8 @@ class _FindFoodBar extends ConsumerWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: Sizes.touch + Space.s),
       decoration: const BoxDecoration(color: AppColors.surface, borderRadius: Radii.pillAll),
-      padding: const EdgeInsets.all(Space.xs),
+      // 12 px of white before the pin and after See shops (section 9 of v1.4).
+      padding: const EdgeInsets.fromLTRB(0, Space.xs, Space.m, Space.xs),
       child: Row(
         children: [
           Expanded(
@@ -375,7 +378,13 @@ class _FindFoodBar extends ConsumerWidget {
               ),
             ),
           ),
-          AppButton(label: S.seeShops, onPressed: onFindFood),
+          AppButton(
+            label: S.seeShops,
+            size: AppButtonSize.small,
+            padX: Sizes.heroButtonPad,
+            touch48: true,
+            onPressed: onFindFood,
+          ),
         ],
       ),
     );

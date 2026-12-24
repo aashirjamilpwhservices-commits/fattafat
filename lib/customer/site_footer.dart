@@ -24,8 +24,7 @@ class SiteFooter extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeStatusProvider).value ?? StoreStatus.fallback;
     final phone = s.contactNumber;
-    final allDay = s.opensAt == s.closesAt;
-    final hours = allDay ? S.openNow : S.dailyHours(formatTimeOfDay(s.opensAt), formatTimeOfDay(s.closesAt));
+    final hours = S.dailyHours(formatTimeOfDay(s.opensAt), formatTimeOfDay(s.closesAt));
     final shops = ref.watch(restaurantsProvider).value ?? const <RestaurantSummary>[];
     final typeOrder = ref.watch(storeTypesProvider).value ?? const <StoreType>[];
     // Up to 5 types that have a visible shop, in the admin's order.

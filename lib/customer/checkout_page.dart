@@ -86,6 +86,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         }
       });
     }
+    // A message under a field goes away while typing, as soon as the value is right.
+    for (final e in _c.entries) {
+      e.value.addListener(() {
+        if (mounted && _errors[e.key] != null && _validate(e.key) == null) setState(() => _errors[e.key] = null);
+      });
+    }
     // Reload prices and fees when checkout opens.
     Future.microtask(() {
       refreshCart(ref);
@@ -368,7 +374,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       maxWidth: Sizes.formMaxWidth,
       bottomBar: Builder(
         builder: (context) => AppButton(
-          label: _banner?.text == S.networkFail ? S.tryAgain : S.placeOrder(formatPrice(total)),
+          label: _banner?.text == S.networkFail
+              ? S.tryAgain
+              : (fee == null ? S.placeOrderNoTotal : S.placeOrder(formatPrice(total))),
           large: true,
           expand: true,
           loading: _busy,
@@ -441,7 +449,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   onChanged: (_) => _keepDraft(),
                 ),
                 const SizedBox(height: Space.s),
-                IconText(icon: AppIcons.cash, text: S.receiverPays(formatPrice(total))),
+                IconText(
+                  icon: AppIcons.cash,
+                  text: fee == null ? S.receiverPaysCash : S.receiverPays(formatPrice(total)),
+                ),
               ],
               const SizedBox(height: Space.fieldToField),
               const FieldLabel(label: S.deliverTo),
