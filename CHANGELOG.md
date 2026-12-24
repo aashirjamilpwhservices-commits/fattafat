@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.4.0 (25 Dec 2026)
+
+Fixes from using v1.3.0 with real shops: adding the first shop and its items is now a guided path, and every admin form keeps Save in view.
+
+- **"Shop category" instead of "type"** everywhere in admin. The add button is named from the category: Add restaurant, Add bakery, Add garments shop.
+- **A guided start.** After a new shop category, its page opens with "Now add the first … shop". After a new shop, its Items tab opens with two steps: 1. Add an item category, 2. Add an item.
+- **Save always in view.** Every admin form and dialog has Cancel and Save in a bar at the bottom that never scrolls away. A mistake puts the cursor in the first wrong field and shows "Check the marked fields" beside Save.
+- **Nothing typed is lost.** Leaving with unsaved changes asks "Leave without saving?". Save and add another goes back to Item name, and the item list always shows what was saved.
+- **Empty shops are hidden from customers** until they have at least one available item. Admin marks them in amber: "No items yet. Customers can't see it."
+- **Smaller fixes:** a moved shop opens under its new category, a warning for the same name twice, prices must be above 0, arrows that can't move look greyed out, a small "Saved" message that never covers the menu, and Shops in the phone bottom bar.
+- **Customers:** phone numbers take digits only, exactly 11, in every field. Find my order also works with the receiver's number. No more "Reconnecting" bar. The location search keeps the keyboard open. "(optional)" shows once. Phones no longer show the how-it-works steps on Home, and the Home location bar has equal space at both ends.
+- **Clearer words while ordering:** "Place order" shows no amount until the location is set, "You are 5.1 km away", "Open 24 hours" when a shop opens and closes at the same time, and the closed message adds the opening time by itself.
+
+**For the owner**
+
+- The database update for this version (`supabase/migrations/20261230000000_v1_4.sql`) has already been run.
+- Your shops have no items yet, so customers won't see them until you add at least one available item to each.
+- The admin address needs a repository **secret** named `ADMIN_PATH` (Settings, Secrets and variables, Actions, Secrets), not a variable.
+- After uploading, open `/check.html` on the site. It should say everything works.
+
 ## 1.3.0 (24 Dec 2026)
 
 The launch release: everything the owner found while testing v1.2.0, so every screen, sentence and button is ready for real customers.
