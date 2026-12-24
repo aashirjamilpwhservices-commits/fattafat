@@ -887,6 +887,12 @@ Options -Indexes
 - **`check.html`** at the site root fetches the main files from both addresses and says whether the server sends the compressed files correctly. Use it after every upload.
 - The zip has no domain in it, except the link preview (`SITE_URL`). The same zip works on any subdomain at its root, such as a test subdomain and the live one.
 
+### Admin address (since v1.3.0)
+
+The admin panel lives at an address the owner chooses, read at build time from a repository **secret** named `ADMIN_PATH` (Settings, Secrets and variables, Actions, Secrets). The release workflow hides it in the logs and passes it to the build in `env.json`; `tool/slim_build.sh` writes it into `index.html`. GitHub shows plain variables in the public logs, so a variable with that name is not used: the workflow warns and keeps `/admin`. Without the secret the panel stays at `/admin`. Never write the value in code, docs, tests, commits or release notes.
+
+To rebuild a release after adding or changing the secret, run the Release workflow by hand with **Replace** turned on: it builds again and replaces the zip of the existing release.
+
 **Quick check after an upload** (replace the address and version):
 
 ```

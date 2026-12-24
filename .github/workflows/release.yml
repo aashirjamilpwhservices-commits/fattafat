@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths: [pubspec.yaml]
   workflow_dispatch:
+    inputs:
+      replace:
+        description: Build again and replace the zip of a release that already exists
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,13 +31,21 @@ jobs:
 
       - name: Check version
         id: version
+        env:
+          REPLACE: ${{ inputs.replace }}
         run: |
           VERSION=$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml)
           test -n "$VERSION" || { echo "No valid version in pubspec.yaml"; exit 1; }
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "Release v$VERSION already exists, nothing to do"
-            echo "new=false" >> "$GITHUB_OUTPUT"
+            if [ "$REPLACE" = "true" ]; then
+              echo "Release v$VERSION exists: building again to replace its zip"
+              echo "new=true" >> "$GITHUB_OUTPUT"
+              echo "replace=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "Release v$VERSION already exists, nothing to do"
+              echo "new=false" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "new=true" >> "$GITHUB_OUTPUT"
           fi
@@ -45,19 +58,20 @@ jobs:
           cache: true
 
       # The admin address is chosen by the owner and never shown in the logs.
-      # A secret named ADMIN_PATH is used first: GitHub hides secrets
-      # everywhere. A plain variable is hidden from here on.
+      # Only a secret named ADMIN_PATH is used: GitHub hides secrets in the
+      # logs, but prints variables in plain text, and the logs are public.
       - name: Admin address
         if: steps.version.outputs.new == 'true'
         env:
           FROM_SECRET: ${{ secrets.ADMIN_PATH }}
-          FROM_VARIABLE: ${{ vars.ADMIN_PATH }}
+          HAS_VARIABLE: ${{ vars.ADMIN_PATH != '' }}
         run: |
-          P="${FROM_SECRET:-$FROM_VARIABLE}"
-          if [ -n "$P" ]; then
-            echo "::add-mask::$P"
-            echo "ADMIN_PATH=$P" >> "$GITHUB_ENV"
+          if [ -n "$FROM_SECRET" ]; then
+            echo "::add-mask::$FROM_SECRET"
+            echo "ADMIN_PATH=$FROM_SECRET" >> "$GITHUB_ENV"
             echo "The admin address is set."
+          elif [ "$HAS_VARIABLE" = "true" ]; then
+            echo "::warning::ADMIN_PATH is saved as a variable. GitHub shows variables in the public logs, so it is not used and the admin panel stays at /admin. Save the same value as a repository secret named ADMIN_PATH, then run this workflow again with Replace."
           else
             echo "::warning::ADMIN_PATH is not set, so the admin panel stays at /admin."
           fi
@@ -101,6 +115,7 @@ jobs:
         if: steps.version.outputs.new == 'true'
         env:
           TAG: ${{ steps.version.outputs.tag }}
+          REPLACE: ${{ steps.version.outputs.replace }}
         run: |
           ZIP="$PWD/fattafat-web-$TAG.zip"
           (cd build/web && zip -qr "$ZIP" .)
@@ -123,4 +138,8 @@ jobs:
           5. Open https://your-subdomain/check.html. It should say "Everything works. All files are sent compressed (Brotli)."
           EOF_NOTES
           sed -i 's/^          //' notes.md
-          gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --title "FattaFat $TAG" --notes-file notes.md
+          if [ "$REPLACE" = "true" ]; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --title "FattaFat $TAG" --notes-file notes.md
+          fi

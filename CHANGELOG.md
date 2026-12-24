@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.0 (24 Dec 2026)
+
+The launch release: everything the owner found while testing v1.2.0, so every screen, sentence and button is ready for real customers.
+
+- **Customers can cancel** an order while it is still Placed, with an optional reason. Once it is confirmed they are asked to call.
+- **Order for someone else.** Checkout can take the receiver's name and phone. The admin sees both people, the rider text has the receiver, and the tracking page shows neither name.
+- **Forgot your order number?** Find my order opens WhatsApp with a ready message, including the phone number when it is known.
+- **Words for every shop.** No "food" or knife and fork for a garments shop: each shop shows the symbol of its type, and every sentence was rewritten in plain words.
+- **Breadcrumbs** on every customer page except Home, always on one line, and a cart panel that never changes height while you scroll.
+- **A calm Home, a clearer My orders and footer,** square photos that are never cut, the same button sizes everywhere, and a shimmer while pages load.
+- **Admin Orders and dashboard** were redrawn: new orders stand out in red, filters fit on one row, and the dashboard shows live orders, what needs attention and the week at a glance.
+- **Short sounds.** Three short beeps when the store opens and one tone for a new order. Nothing repeats, and logging in is silent.
+- **One Items list** of every shop's items, with search, filters, and price and availability changed right in the list.
+- **Delete for good.** Finished orders, customers and shops can be deleted, and every dialog names exactly what goes. Orders in progress are protected.
+- **A private admin address**, set by the owner when the zip is built.
+
+**For the owner**
+
+- The database update for this version (`supabase/migrations/20261228000000_v1_3.sql`) has already been run.
+- The admin address comes from a repository **secret** named `ADMIN_PATH` (Settings, Secrets and variables, Actions, Secrets). GitHub shows plain variables in the public logs, so a variable is not used. Without the secret the panel stays at `/admin`.
+- After uploading, open `/check.html` on the site. It should say everything works.
+
 ## 1.2.0 (23 Dec 2026)
 
 Fixes from the first round of testing on the live site: FattaFat opens much faster, ordering is simpler, and it works for every kind of shop.
