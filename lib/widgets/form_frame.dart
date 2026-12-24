@@ -32,16 +32,20 @@ Future<bool> askLeave(BuildContext context) =>
 
 /// Brings a field into view and puts the cursor in it.
 void focusField(FocusNode node) {
-  // A field that kept its focus while Save was clicked still has to take the
-  // browser's keyboard back, so focus it afresh.
-  if (node.hasFocus) {
+  node.requestFocus();
+  // The pressed button takes the browser's focus just after the tap, so
+  // focus the field once more when the tap has settled.
+  Timer(Motion.fast, () {
+    if (!(node.context?.mounted ?? false)) return;
+    if (!node.hasFocus) return node.requestFocus();
+    // Still focused for the app but not for the browser: focus it afresh.
     node.unfocus();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (node.context?.mounted ?? false) node.requestFocus();
-    });
-  } else {
-    node.requestFocus();
-  }
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (node.context?.mounted ?? false) node.requestFocus();
+      })
+      ..scheduleFrame();
+  });
   final ctx = node.context;
   if (ctx != null && ctx.mounted) {
     Scrollable.ensureVisible(ctx, alignment: 0.2, duration: Motion.fast);
@@ -62,7 +66,9 @@ class FormBar extends StatelessWidget {
     builder: (context, c) {
       final message = error == null
           ? null
+          // Its own node, so screen readers find and announce it.
           : Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
                 error!,
