@@ -5,7 +5,6 @@ import 'formatters.dart';
 
 abstract final class S {
   static const appName = 'FattaFat';
-  static const tagline = 'Local delivery in Talagang';
 
   // Common
   static const call = 'Call';
@@ -32,14 +31,13 @@ abstract final class S {
   static const unavailable = 'Unavailable';
   static const somethingWrong = 'Something went wrong. Please try again.';
   static const loadError = "We couldn't load this. Check your internet and try again.";
-  static const offline = 'No internet connection';
   static const required = 'Required';
 
   // Navigation
   static const navHome = 'Home';
   static const navCart = 'Cart';
   static const navOrders = 'My orders';
-  static String cartWithCount(int n) => n == 0 ? 'Cart' : 'Cart, $n items';
+  static String cartWithCount(int n) => n == 0 ? 'Cart' : 'Cart, $n ${n == 1 ? 'item' : 'items'}';
 
   // Money and bill
   static const subtotal = 'Subtotal';
@@ -47,7 +45,6 @@ abstract final class S {
   static const total = 'Total';
   static const cashOnDelivery = 'Cash on delivery';
   static const cashOnDeliveryHelp = 'Pay the rider in cash when your order arrives.';
-  static String feeFrom(String fee) => 'From $fee, depends on your area';
   static String fromPrice(String p) => 'From $p';
 
   // Home
@@ -55,14 +52,12 @@ abstract final class S {
   static const openNow = 'Open now';
   static String todaysHours(String opens, String closes) => 'Today: $opens to $closes';
   static String aboutMinutes(int m) => 'About $m min';
-  static const restaurants = 'Restaurants';
 
   // Home hero. Change these (and AppIcons.heroTiles) when other shop types launch.
   static const heroTitle = 'Bhook lagi?\nFattaFat mangwao.';
   static const heroText = 'Talagang ki pasandeeda dukanon se, seedha aap ke darwaze par.';
   static String heroOpen(String closes) => 'Open now, until $closes';
   static String heroClosed(String opens) => 'Closed now. Ordering starts at $opens';
-  static String deliverToFee(String place, String fee) => '$place · $fee';
   static const howItWorks = 'How it works';
   static const step1 = 'Pick what you need';
   static const step1Help = 'From shops you know';
@@ -83,7 +78,6 @@ abstract final class S {
   static String opensAtTime(String t) => 'Opens at $t';
   static String deliveryShort(String fee) => '$fee delivery';
   static String fromDelivery(String fee) => 'From $fee delivery';
-  static const activeOrder = 'Your order';
   static String orderBarOne(String number, String status) => '$number, $status';
   static String ordersInProgress(int n) => '$n orders in progress';
   static const viewOrders = 'View';
@@ -102,7 +96,6 @@ abstract final class S {
   static const zoom = 'Zoom';
   static const usePhoto = 'Use photo';
   static const track = 'Track';
-  static String orderAgainFrom(String shop) => 'Order again from $shop';
   static const orderAgain = 'Order again';
   static String orderAgainDone(int n) => n == 1 ? '1 item added to your cart' : '$n items added to your cart';
   static const orderAgainNone = 'These items are not available right now.';
@@ -138,10 +131,8 @@ abstract final class S {
   static const clearDetailsTitle = 'Clear your details?';
   static const clearDetailsBody = 'Your name, phone, address and location will be removed. Your orders stay.';
   static const detailsCleared = 'Your details are cleared';
-  static const locationLabel = 'Location';
   static const saveDetails = 'Save details';
   static const detailsSaved = 'Details saved';
-  static const openAdmin = 'Open the admin panel';
   static String dailyHours(String opens, String closes) => 'Daily, $opens to $closes';
   static String copyright(int year) => '© $year FattaFat, Talagang';
   static const builtByPrefix = 'Built by ';
@@ -210,7 +201,6 @@ abstract final class S {
   static const cartChanged = 'Some items changed since you added them. Please check your cart.';
   static String fromRestaurant(String name) => 'From $name';
   static const restaurantClosedCart = 'This shop is closed now. You can order when it opens.';
-  static const storeClosedCart = "We're closed right now.";
 
   // Checkout
   static const checkoutTitle = 'Checkout';
@@ -225,12 +215,6 @@ abstract final class S {
   static const landmarkHelp = 'Mosque, school or shop nearby';
   static const note = 'Note';
   static const noteHelp = 'For example: call at the gate';
-  static const shareLocation = 'Share my location';
-  static const shareLocationHelp = 'Helps the rider find you.';
-  static const locationAdded = 'Location added';
-  static const removeLocation = 'Remove location';
-  static const locationDenied = "We couldn't get your location. You can continue without it.";
-  static const gettingLocation = 'Getting location';
   static String placeOrder(String total) => 'Place order, $total';
   static const enterName = 'Enter your name';
   static const enterPhone = 'Enter a mobile number like 0300 1234567.';
@@ -277,7 +261,6 @@ abstract final class S {
   static String whatsappSaveText(String number, String link) => 'My FattaFat order $number. Track it here: $link';
 
   // Tracking
-  static const trackingTitle = 'Your order';
   static const statusPlaced = 'Placed';
   static const statusConfirmed = 'Confirmed';
   static const statusOut = 'Out for delivery';
@@ -373,7 +356,6 @@ abstract final class S {
   static const noReviews = 'No reviews yet.';
   static const noReviewsForFilter = 'No reviews with this rating.';
   static const noComment = 'No comment';
-  static const lowRatings = 'Low ratings';
 
   // Admin dashboard
   static const goodMorning = 'Good morning';
@@ -404,11 +386,9 @@ abstract final class S {
   static const enter = 'Enter';
   static const toSeeProfit = 'To see your profit';
   static String starsCount(int n) => n == 1 ? '1 star' : '$n stars';
-  static String waitingOrder(String number, String name) => '$number from $name is waiting';
   static String lowRatingsWeek(int n) => n == 1 ? '1 low rating this week' : '$n low ratings this week';
   static const seeReviews = 'See reviews';
   static const openOrder = 'Open';
-  static const averageToday = 'Average rating today';
   static String moreThanYesterday(int n) => '$n more than yesterday';
   static String fewerThanYesterday(int n) => '$n fewer than yesterday';
   static String moneyMoreThanYesterday(String p) => '$p more than yesterday';
@@ -422,11 +402,7 @@ abstract final class S {
   static String barLabel(String day, int n) => '$day: ${n == 1 ? '1 order' : '$n orders'}';
   static const liveOrders = 'Live orders';
   static const groupNew = 'New';
-  static const groupConfirmed = 'Confirmed';
-  static const groupOut = 'Out for delivery';
-  static String groupCount(String g, int n) => '$g ($n)';
   static const noLiveOrders = 'No live orders';
-  static const nothingHere = 'None';
   static const setupTitle = 'Finish setting up';
   static String setupProgress(int done, int all) => '$done of $all done';
   static const setupHub = 'Set the start point on the map';
@@ -436,8 +412,6 @@ abstract final class S {
   static const setupPhotos = 'Add photos';
   static const setupOpen = 'Open the store once';
   static const doIt = 'Do it';
-  static const switchOn = 'On';
-  static const switchOff = 'Off';
   static const dismiss = 'Dismiss';
   static const tapForSounds = 'Tap anywhere to turn on order sounds';
   static const orderSounds = 'Order sounds';
@@ -460,7 +434,6 @@ abstract final class S {
   static const pageNotFoundHelp = 'The link may be old or mistyped.';
   static const notFoundHelp = 'Check the link, or call or WhatsApp us.';
   static const items = 'Items';
-  static const bill = 'Bill';
   static const needHelp = 'Need help with your order?';
   static String placedAt(String t) => 'Placed at $t';
   static String etaLine(int m) => 'Delivery in about $m min after we confirm';
@@ -509,7 +482,6 @@ abstract final class S {
   static const locationRequired = 'Please set your location on the map.';
   static const locationPermissionHelp = "We couldn't get your location. You can move the map to your home instead.";
   static const mapUnavailable = "The map isn't loading. Use your current location, then type your address.";
-  static const weDeliverHere = 'We deliver here';
   static String deliveryFeeIs(String fee) => 'Delivery $fee';
   static const mapLabel = 'Map';
   static const deliveryPin = 'Delivery pin';
@@ -560,7 +532,6 @@ abstract final class S {
   static String typeHasShops(String type, int n) =>
       '$type has ${n == 1 ? '1 shop' : '$n shops'}. Move or delete ${n == 1 ? 'it' : 'them'} first.';
   static const typeNoShops = 'No shop uses this type. This can\'t be undone.';
-  static const checkShopTypes = 'Check that each shop has the right type.';
   static const unitLabel = 'Size or pack';
   static const unitLabelHelp = 'For example 1 kg, 500 ml or 6 pieces';
   static const unitNumberOnly = 'Add what the number means, such as 8 pieces';
@@ -618,20 +589,12 @@ abstract final class S {
   static const navCustomers = 'Customers';
   static const navReports = 'Reports';
   static const navMore = 'More';
-  static const testCustomerTip =
-      'Test the customer side in another browser. Orders placed here belong to the admin account.';
 
   // Admin: dashboard
   static const today = 'Today';
-  static const ordersToday = 'Orders';
-  static const salesToday = 'Sales';
-  static const profitToday = 'Profit';
-  static const pending = 'Pending';
   static const storeSwitch = 'Store open';
   static const storeOpenHelp = 'Customers can place orders during your hours.';
   static const storeClosedHelp = 'Customers see your closed message.';
-  static const newestOrders = 'Newest orders';
-  static const seeAll = 'See all';
   static const enterCosts = 'Enter costs';
   static const needsCosts = 'Needs costs';
   static String missingCosts(int n) => n == 1
@@ -643,11 +606,9 @@ abstract final class S {
   static const tapToHear = 'Tap anywhere to hear new orders';
   static const soundOnLabel = 'Sound on';
   static const soundOffLabel = 'Sound off';
-  static const orderSound = 'Order sound';
   static const soundTurnedOn = 'Sound is on. You will hear new orders.';
   static const soundTurnedOff = 'Sound is off. New orders will not ring.';
   static const openOrders = 'Open orders';
-  static const connectionLost = 'Connection lost. Trying to reconnect.';
   static const reconnecting = 'Reconnecting…';
   static const changedElsewhereTitle = 'Changed on another device';
   static const changedElsewhereBody =
@@ -666,7 +627,6 @@ abstract final class S {
   static const remindHelp = 'Plays the tone one more time for that order, then stops.';
   static const remindOff = 'Off';
   static String remindAfter(int m) => '$m minutes';
-  static const allStatuses = 'All';
   static const noOrdersAdmin = 'No orders here yet';
   static const allDates = 'All dates';
   static const todayOnly = 'Today';
@@ -676,7 +636,6 @@ abstract final class S {
   static const selectOrder = 'Select an order to see it here';
   static const customer = 'Customer';
   static const delivery = 'Delivery';
-  static const openMap = 'Open map';
   static const sendTracking = 'Send tracking link';
   static const sendTrackingAgain = 'Send tracking link again';
   static const trackingNotSent = 'Tracking link not sent';
@@ -746,7 +705,6 @@ abstract final class S {
   static const typeNotFound = "We couldn't find this shop type. It may have been deleted.";
   static const noteLabel = 'Note';
   static const landmarkLabel = 'Landmark';
-  static const cashToCollect = 'Cash to collect';
   static String riderText({
     required String number,
     required String name,
@@ -791,9 +749,6 @@ abstract final class S {
   static const shopSaved = 'Shop saved. Now add what it sells.';
   static const addFirstItem = 'Add the first item';
   static const addShop = 'Add shop';
-  static const editShop = 'Edit shop';
-  static const noShops = 'No shops yet';
-  static const chooseShopForItems = 'Choose a shop to edit its items.';
   static const editType = 'Edit type';
   static const moveEarlier = 'Move earlier';
   static const moveLater = 'Move later';
@@ -901,8 +856,6 @@ abstract final class S {
   static const enterNumber = 'Enter a number';
 
   // Admin: menu
-  static const menuTitle = 'Items';
-  static const chooseRestaurant = 'Choose a shop';
   static const addCategory = 'Add category';
   static const editCategory = 'Edit category';
   static const categoryName = 'Category name';
@@ -957,7 +910,6 @@ abstract final class S {
   static const resultNoReturn = "People try it but don't return, find out why";
   static const resultWeak = 'Weak demand, study areas, items and times';
   static const resultStop = 'Under 10 delivered orders: stop';
-  static const dateRange = 'Date range';
   static const ordersPerDay = 'Orders per day';
   static const topItems = 'Top items';
   static const topAreas = 'Top areas';
