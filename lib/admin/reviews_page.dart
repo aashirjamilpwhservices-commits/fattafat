@@ -15,6 +15,7 @@ import '../widgets/layout.dart';
 import '../widgets/stars.dart';
 import '../widgets/states.dart';
 import 'admin_widgets.dart';
+import 'menu_chip.dart';
 
 final adminReviewSummaryProvider = FutureProvider<ReviewSummary>((ref) {
   ref.watch(liveReviewsProvider);
@@ -88,20 +89,19 @@ class _ReviewsPageState extends ConsumerState<ReviewsPage> {
         Wrap(
           spacing: Space.s,
           runSpacing: Space.s,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            ChoiceChip(
-              label: const Text(S.allStars),
-              selected: _stars == null,
-              onSelected: (_) => setState(() => _stars = null),
+            MenuChip<int?>(
+              icon: AppIcons.star,
+              value: _stars,
+              isDefault: _stars == null,
+              choices: [
+                const MenuChoice(null, S.allStars, icon: AppIcons.star),
+                for (var i = 5; i >= 1; i--) MenuChoice(i, S.starsLabel(i), icon: AppIcons.star),
+              ],
+              onSelected: (v) => setState(() => _stars = v),
             ),
-            for (var i = 5; i >= 1; i--)
-              ChoiceChip(
-                avatar: const Icon(AppIcons.star, fill: 1, color: AppColors.star, size: Sizes.iconSmall),
-                label: Text('$i'),
-                tooltip: S.starsLabel(i),
-                selected: _stars == i,
-                onSelected: (_) => setState(() => _stars = i),
-              ),
+            if (_stars != null) ClearFiltersButton(onPressed: () => setState(() => _stars = null)),
           ],
         ),
         const SizedBox(height: Space.xl),

@@ -20,6 +20,7 @@ import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import 'admin_logic.dart';
 import 'admin_widgets.dart';
+import 'menu_chip.dart';
 import 'orders_page.dart' show reportedOrdersProvider;
 import '../data/live.dart';
 
@@ -138,27 +139,29 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     final async = ref.watch(reportProvider(range));
     final width = MediaQuery.sizeOf(context).width;
 
-    final rangeChips = Wrap(
-      spacing: Space.s,
-      runSpacing: Space.s,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final p in RangePreset.values)
-          ChoiceChip(
-            label: Text(p.label),
-            selected: _preset == p,
-            onSelected: (_) => setState(() {
-              _preset = p;
-              _custom = null;
-            }),
-          ),
-        ChoiceChip(
-          avatar: const Icon(AppIcons.calendar, size: Sizes.iconInButton),
-          label: Text(_custom == null ? S.dateRange : _rangeLabel),
-          selected: _custom != null,
-          onSelected: (_) => _pickRange(),
-        ),
-      ],
+    // The same date menu as Orders; Choose dates opens the range picker.
+    final rangeChips = Align(
+      alignment: Alignment.centerLeft,
+      child: MenuChip<RangePreset?>(
+        icon: AppIcons.today,
+        value: _custom != null ? null : _preset,
+        isDefault: _custom == null && _preset == RangePreset.last30,
+        label: _custom == null ? null : _rangeLabel,
+        choices: [
+          for (final p in RangePreset.values) MenuChoice(p, p.label, icon: AppIcons.today),
+          const MenuChoice(null, S.chooseDates, icon: AppIcons.chooseDates, dividerBefore: true),
+        ],
+        onSelected: (p) {
+          if (p == null) {
+            _pickRange();
+            return;
+          }
+          setState(() {
+            _preset = p;
+            _custom = null;
+          });
+        },
+      ),
     );
 
     final List<Widget> content;

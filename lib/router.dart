@@ -124,20 +124,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: adminRoot, pageBuilder: (c, s) => _page(s, _admin(() => admin.dashboardPage()))),
           GoRoute(
             path: '$adminRoot/orders',
-            pageBuilder: (c, s) => _page(
-              s,
-              _admin(() => admin.ordersPage(null, missingCosts: s.uri.queryParameters['costs'] == 'missing')),
-            ),
+            pageBuilder: (c, s) => _page(s, _admin(() => admin.ordersPage(null, s.uri.queryParameters))),
           ),
           GoRoute(
             path: '$adminRoot/orders/:id',
-            pageBuilder: (c, s) => _page(
-              s,
-              _admin(
-                () =>
-                    admin.ordersPage(s.pathParameters['id'], missingCosts: s.uri.queryParameters['costs'] == 'missing'),
-              ),
-            ),
+            pageBuilder: (c, s) =>
+                _page(s, _admin(() => admin.ordersPage(s.pathParameters['id'], s.uri.queryParameters))),
           ),
           // v1.2: one Shops section. Old addresses still work.
           GoRoute(path: '$adminRoot/restaurants', redirect: (c, s) => '$adminRoot/shops'),
@@ -151,7 +143,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '$adminRoot/items',
-            pageBuilder: (c, s) => _page(s, _admin(() => admin.menuPage(s.uri.queryParameters['r']))),
+            pageBuilder: (c, s) => _page(s, _admin(() => admin.itemsPage(s.uri.queryParameters))),
           ),
           GoRoute(path: '$adminRoot/shops', pageBuilder: (c, s) => _page(s, _admin(() => admin.shopsPage()))),
           GoRoute(

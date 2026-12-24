@@ -1,7 +1,6 @@
 import '../core/admin_path.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/formatters.dart';
@@ -19,83 +18,6 @@ import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_widgets.dart';
 import 'delete_dialogs.dart';
-
-/// Items in the side menu: a shortcut that lists every shop by type and
-/// opens the chosen shop's Items tab. Old /admin/menu?r= links land here and
-/// go straight to that shop.
-class MenuAdminPage extends ConsumerWidget {
-  const MenuAdminPage({super.key, this.restaurantId});
-  final String? restaurantId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final restaurants = ref.watch(adminRestaurantsProvider);
-    final types = ref.watch(adminStoreTypesProvider).value ?? const <StoreType>[];
-    return AdminPage(
-      title: S.menuTitle,
-      children: [
-        AsyncView(
-          value: restaurants,
-          onRetry: () => ref.invalidate(adminRestaurantsProvider),
-          loading: const AdminListSkeleton(rows: 3),
-          data: (list) {
-            if (list.isEmpty) {
-              return EmptyState(
-                icon: AppIcons.store,
-                message: S.noShops,
-                actionLabel: S.addShop,
-                onAction: () => context.go('$adminRoot/shops'),
-              );
-            }
-            final wanted = list.where((r) => r.id == restaurantId).firstOrNull;
-            if (wanted != null) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (context.mounted) context.go(shopPath(wanted, tab: 'items'));
-              });
-              return const AdminListSkeleton(rows: 3);
-            }
-            final byType = <String?, List<Restaurant>>{};
-            for (final r in list) {
-              (byType[r.storeTypeId] ??= []).add(r);
-            }
-            final order = [
-              for (final t in types)
-                if (byType.containsKey(t.id)) t.id,
-              if (byType.containsKey(null)) null,
-            ];
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(S.chooseShopForItems, style: AppText.body),
-                for (final id in order) ...[
-                  SectionHeader(title: types.where((t) => t.id == id).firstOrNull?.name ?? S.noTypeShops),
-                  Spaced(
-                    gap: Space.s,
-                    children: [
-                      for (final r in byType[id]!)
-                        AppCard(
-                          onTap: () => context.go(shopPath(r, tab: 'items')),
-                          semanticLabel: r.name,
-                          padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.s, Space.s),
-                          child: AdminListRow(
-                            leading: AdminThumb(url: r.imageUrl, label: r.name, size: Sizes.touch),
-                            content: Text(r.name, style: AppText.itemTitle),
-                            controls: const [
-                              ExcludeSemantics(child: Icon(AppIcons.chevronRight, color: AppColors.textMuted)),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
 
 /// The admin address of one shop.
 String shopPath(Restaurant r, {String? tab}) =>
@@ -128,7 +50,7 @@ class _ShopItemsEditorState extends ConsumerState<ShopItemsEditor> {
       context,
       title: S.addItemTitle,
       builder: (_) =>
-          _ItemForm(categoryId: cats.first.id, categories: cats, nextSort: menu.itemsIn(cats.first.id).length),
+          ItemForm(categoryId: cats.first.id, categories: cats, nextSort: menu.itemsIn(cats.first.id).length),
     );
     if (saved == true) ref.invalidate(adminMenuProvider(restaurantId));
   }
@@ -203,7 +125,7 @@ class _ShopItemsEditorState extends ConsumerState<ShopItemsEditor> {
     final saved = await AppDialog.show<bool>(
       context,
       title: c == null ? S.addCategory : S.editCategory,
-      builder: (_) => _CategoryForm(restaurantId: restaurantId, category: c, nextSort: count),
+      builder: (_) => CategoryForm(restaurantId: restaurantId, category: c, nextSort: count),
     );
     if (saved == true) ref.invalidate(adminMenuProvider(restaurantId));
   }
@@ -343,23 +265,23 @@ class _CategoryBlock extends ConsumerWidget {
     final saved = await AppDialog.show<bool>(
       context,
       title: item == null ? S.addItemTitle : S.editItem,
-      builder: (_) => _ItemForm(item: item, categoryId: category.id, categories: allCategories, nextSort: items.length),
+      builder: (_) => ItemForm(item: item, categoryId: category.id, categories: allCategories, nextSort: items.length),
     );
     if (saved == true) onChanged();
   }
 }
 
-class _CategoryForm extends ConsumerStatefulWidget {
-  const _CategoryForm({required this.restaurantId, this.category, required this.nextSort});
+class CategoryForm extends ConsumerStatefulWidget {
+  const CategoryForm({super.key, required this.restaurantId, this.category, required this.nextSort});
   final String restaurantId;
   final Category? category;
   final int nextSort;
 
   @override
-  ConsumerState<_CategoryForm> createState() => _CategoryFormState();
+  ConsumerState<CategoryForm> createState() => CategoryFormState();
 }
 
-class _CategoryFormState extends ConsumerState<_CategoryForm> {
+class CategoryFormState extends ConsumerState<CategoryForm> {
   late final _name = TextEditingController(text: widget.category?.name ?? '');
   String? _err;
   bool _busy = false;
@@ -427,18 +349,18 @@ class _CategoryFormState extends ConsumerState<_CategoryForm> {
   );
 }
 
-class _ItemForm extends ConsumerStatefulWidget {
-  const _ItemForm({this.item, required this.categoryId, required this.categories, required this.nextSort});
+class ItemForm extends ConsumerStatefulWidget {
+  const ItemForm({super.key, this.item, required this.categoryId, required this.categories, required this.nextSort});
   final MenuItem? item;
   final String categoryId;
   final List<Category> categories;
   final int nextSort;
 
   @override
-  ConsumerState<_ItemForm> createState() => _ItemFormState();
+  ConsumerState<ItemForm> createState() => ItemFormState();
 }
 
-class _ItemFormState extends ConsumerState<_ItemForm> {
+class ItemFormState extends ConsumerState<ItemForm> {
   late final _name = TextEditingController(text: widget.item?.name ?? '');
   late final _price = TextEditingController(text: widget.item == null ? '' : _plain(widget.item!.price));
   late final _desc = TextEditingController(text: widget.item?.description ?? '');

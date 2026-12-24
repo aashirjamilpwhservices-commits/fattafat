@@ -285,9 +285,19 @@ class AdminRepo {
   }
 
   // ---------- Orders ----------
-  Future<List<Order>> orders({OrderStatus? status, DateTime? fromUtc, DateTime? toUtc, int limit = 200}) async {
+  Future<List<Order>> orders({
+    OrderStatus? status,
+    DateTime? fromUtc,
+    DateTime? toUtc,
+    int limit = 200,
+    String? search,
+    String? shopId,
+  }) async {
     var q = supa.from('orders').select(_orderSelect);
     if (status != null) q = q.eq('status', status.db);
+    if (shopId != null) q = q.eq('restaurant_id', shopId);
+    final f = search == null ? null : orderSearchFilter(search);
+    if (f != null) q = q.or(f);
     if (fromUtc != null) q = q.gte('created_at', fromUtc.toIso8601String());
     if (toUtc != null) q = q.lt('created_at', toUtc.toIso8601String());
     final rows = await q.order('created_at', ascending: false).limit(limit);
@@ -295,6 +305,26 @@ class AdminRepo {
   }
 
   Future<List<Order>> placedOrders() => orders(status: OrderStatus.placed);
+
+  /// Orders per status and those that need costs, between two times,
+  /// counted in the database and not from a loaded page.
+  Future<Map<String, int>> orderCounts({DateTime? fromUtc, DateTime? toUtc}) async {
+    var q = supa.from('orders').select('status, order_admin(cost_paid, rider_cost)');
+    if (fromUtc != null) q = q.gte('created_at', fromUtc.toIso8601String());
+    if (toUtc != null) q = q.lt('created_at', toUtc.toIso8601String());
+    final rows = await q.limit(100000);
+    final counts = <String, int>{'all': rows.length};
+    for (final r in rows) {
+      final st = r['status'] as String;
+      counts[st] = (counts[st] ?? 0) + 1;
+      final a = r['order_admin'];
+      final m = a is List ? (a.isEmpty ? null : a.first) : a;
+      if (st == 'delivered' && (m == null || m['cost_paid'] == null || m['rider_cost'] == null)) {
+        counts['costs'] = (counts['costs'] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
 
   /// Orders the customer says didn't arrive, oldest report first.
   Future<List<Order>> reportedOrders() async {
@@ -425,6 +455,28 @@ class AdminRepo {
 
 final adminRepoProvider = Provider((ref) => const AdminRepo());
 
+/// A PostgREST `or` filter for the Orders search: an order number, a
+/// phone number (spaces, dashes and +92 are fine) or a name. Null when
+/// there is nothing to search for.
+String? orderSearchFilter(String input) {
+  final text = input.trim().replaceAll(RegExp(r'[,()*%\\"]'), ' ').trim();
+  if (text.isEmpty) return null;
+  final parts = <String>['customer_name.ilike.*$text*', 'receiver_name.ilike.*$text*'];
+  var digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+  final looksLikeNumber = RegExp(r'^(ff)?[\s-]*\d+$', caseSensitive: false).hasMatch(text);
+  if (looksLikeNumber && digits.length <= 6) {
+    parts.add('order_number.ilike.*${digits.padLeft(4, '0')}*');
+  }
+  if (text.toLowerCase().startsWith('ff')) parts.add('order_number.ilike.*$text*');
+  if (digits.length >= 4 && RegExp(r'^[+\d\s-]+$').hasMatch(text)) {
+    if (digits.startsWith('92')) digits = '0${digits.substring(2)}';
+    final local = digits.startsWith('0') ? digits.substring(1) : digits;
+    parts.add('customer_phone.ilike.*$local*');
+    parts.add('receiver_phone.ilike.*$local*');
+  }
+  return parts.join(',');
+}
+
 /// The server refused a delete because an order is still in progress.
 class DeleteBlocked implements Exception {
   const DeleteBlocked();
@@ -471,6 +523,15 @@ final adminStoreTypesProvider = FutureProvider<List<StoreType>>((ref) {
   ref.watch(liveCatalogProvider);
   return ref.watch(adminRepoProvider).storeTypes();
 });
+
+/// Every category and item of every shop, for the Items list.
+final adminAllItemsProvider = FutureProvider<AdminMenu>((ref) async {
+  ref.watch(liveCatalogProvider);
+  final cats = await supa.from('categories').select().order('sort_order').limit(10000);
+  final items = await supa.from('menu_items').select().order('sort_order').limit(50000);
+  return AdminMenu(cats.map(Category.fromJson).toList(), items.map(MenuItem.fromJson).toList());
+});
+
 final adminRestaurantsProvider = FutureProvider<List<Restaurant>>((ref) {
   ref.watch(liveCatalogProvider);
   return ref.watch(adminRepoProvider).restaurants();

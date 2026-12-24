@@ -111,31 +111,60 @@ class AdminShell extends ConsumerWidget {
 
     final Widget nav;
     if (width >= Breakpoints.large) {
+      // Rows of 44 px with 20 px symbols; the count of new orders sits at
+      // the right of Orders.
+      final theme = Theme.of(context);
       nav = SizedBox(
         width: Sizes.sideNavWidth,
-        child: NavigationDrawer(
-          selectedIndex: sel,
-          backgroundColor: AppColors.surface,
-          elevation: 0,
-          tilePadding: const EdgeInsets.symmetric(horizontal: Space.m),
-          onDestinationSelected: (i) => context.go(_all[i].path),
-          header: const Padding(
-            padding: EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.l),
-            child: Row(children: [Wordmark(), Spacer(), SoundButton()]),
-          ),
-          footer: Padding(
-            padding: const EdgeInsets.all(Space.m),
-            child: ListTile(
-              leading: const Icon(AppIcons.logout),
-              title: const Text(S.signOut, style: AppText.label),
-              shape: const StadiumBorder(),
-              onTap: () => _signOut(context, ref),
+        child: Theme(
+          data: theme.copyWith(
+            navigationDrawerTheme: theme.navigationDrawerTheme.copyWith(
+              tileHeight: Sizes.sideNavRow,
+              iconTheme: const WidgetStatePropertyAll(IconThemeData(size: Sizes.iconSmall)),
             ),
           ),
-          children: [
-            for (var i = 0; i < _all.length; i++)
-              NavigationDrawerDestination(icon: icon(i), label: Text(_all[i].label)),
-          ],
+          child: NavigationDrawer(
+            selectedIndex: sel,
+            backgroundColor: AppColors.surface,
+            elevation: 0,
+            tilePadding: const EdgeInsets.symmetric(horizontal: Space.m),
+            onDestinationSelected: (i) => context.go(_all[i].path),
+            header: const Padding(
+              padding: EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.l),
+              child: Row(children: [Wordmark(), Spacer(), SoundButton()]),
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.all(Space.m),
+              child: ListTile(
+                leading: const Icon(AppIcons.logout),
+                title: const Text(S.signOut, style: AppText.label),
+                shape: const StadiumBorder(),
+                onTap: () => _signOut(context, ref),
+              ),
+            ),
+            children: [
+              for (var i = 0; i < _all.length; i++)
+                NavigationDrawerDestination(
+                  icon: Icon(_all[i].icon),
+                  selectedIcon: Icon(_all[i].icon, fill: 1),
+                  label: i == 1 && pending > 0
+                      ? SizedBox(
+                          width: Sizes.sideNavLabel,
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(_all[i].label)),
+                              Badge(
+                                label: Text('$pending'),
+                                backgroundColor: AppColors.primary,
+                                textColor: AppColors.onPrimary,
+                              ),
+                            ],
+                          ),
+                        )
+                      : Text(_all[i].label),
+                ),
+            ],
+          ),
         ),
       );
     } else {

@@ -43,7 +43,11 @@ class OrderWatchState {
     this.placed = const {},
     this.acked = const {},
     this.banner,
+    this.arrivedIds = const {},
   });
+
+  /// Orders that arrived while the panel was open: their card pulses once.
+  final Set<String> arrivedIds;
 
   /// The bell: the admin's choice, remembered on this device.
   final bool soundOn;
@@ -76,6 +80,7 @@ class OrderWatchState {
     Map<String, String>? placed,
     Set<String>? acked,
     WatchBanner? banner,
+    Set<String>? arrivedIds,
   }) => OrderWatchState(
     soundOn: soundOn ?? this.soundOn,
     unlocked: unlocked ?? this.unlocked,
@@ -83,6 +88,7 @@ class OrderWatchState {
     placed: placed ?? this.placed,
     acked: acked ?? this.acked,
     banner: banner ?? this.banner,
+    arrivedIds: arrivedIds ?? this.arrivedIds,
   );
 }
 
@@ -254,7 +260,7 @@ class OrderWatch extends Notifier<OrderWatchState> {
       _arrived.removeWhere((id, _) => !now.containsKey(id));
       // Keep acks only for orders still waiting.
       final acked = state.acked.intersection(now.keys.toSet());
-      state = state.copyWith(placed: now, acked: acked);
+      state = state.copyWith(placed: now, acked: acked, arrivedIds: _arrived.keys.toSet());
       _saveAcks();
       _sync();
     } catch (_) {
@@ -451,70 +457,82 @@ class _NewOrderBannerState extends ConsumerState<NewOrderBanner> {
     });
     final b = _banner;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final width = MediaQuery.sizeOf(context).width;
-    return IgnorePointer(
-      ignoring: !_visible,
-      child: AnimatedSlide(
-        offset: _visible ? Offset.zero : const Offset(0, -1.4),
-        duration: reduce ? Duration.zero : Motion.slow,
-        curve: Motion.curve,
-        child: AnimatedOpacity(
-          opacity: _visible ? 1 : 0,
-          duration: reduce ? Duration.zero : Motion.slow,
-          child: b == null
-              ? const SizedBox.shrink()
-              : Padding(
-                  padding: EdgeInsets.symmetric(horizontal: Space.pageMargin(width), vertical: Space.s),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: Sizes.bannerMaxWidth),
-                      child: MouseRegion(
-                        onEnter: (_) => _hold(true),
-                        onExit: (_) => _hold(false),
-                        child: Focus(
-                          skipTraversal: true,
-                          onFocusChange: _hold,
-                          child: Material(
-                            color: AppColors.newOrderBg,
-                            elevation: Shadows.elevation,
-                            shadowColor: AppColors.shadow,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(Radii.card),
-                              side: const BorderSide(color: AppColors.newOrderFg),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.xs, Space.s),
-                              child: Row(
-                                children: [
-                                  const Icon(AppIcons.statusNew, color: AppColors.newOrderFg),
-                                  const SizedBox(width: Space.m),
-                                  Expanded(
-                                    child: Text(b.text, style: AppText.label.copyWith(color: AppColors.text)),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final bodyWidth = c.maxWidth;
+        return IgnorePointer(
+          ignoring: !_visible,
+          child: AnimatedSlide(
+            offset: _visible ? Offset.zero : const Offset(0, -1.4),
+            duration: reduce ? Duration.zero : Motion.slow,
+            curve: Motion.curve,
+            child: AnimatedOpacity(
+              opacity: _visible ? 1 : 0,
+              duration: reduce ? Duration.zero : Motion.slow,
+              child: b == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      // The same side margins as the page, so it lines up with
+                      // the page title at every width.
+                      padding: EdgeInsets.symmetric(
+                        horizontal: pageInsets(bodyWidth, Sizes.adminMaxWidth).left,
+                        vertical: Space.s,
+                      ),
+                      // Lined up with the page title, so it never covers the
+                      // buttons on the right of a page (such as the switches).
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: Sizes.bannerMaxWidth),
+                          child: MouseRegion(
+                            onEnter: (_) => _hold(true),
+                            onExit: (_) => _hold(false),
+                            child: Focus(
+                              skipTraversal: true,
+                              onFocusChange: _hold,
+                              child: Material(
+                                color: AppColors.newOrderBg,
+                                elevation: Shadows.elevation,
+                                shadowColor: AppColors.shadow,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(Radii.card),
+                                  side: const BorderSide(color: AppColors.newOrderFg),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.xs, Space.s),
+                                  child: Row(
+                                    children: [
+                                      const Icon(AppIcons.statusNew, color: AppColors.newOrderFg),
+                                      const SizedBox(width: Space.m),
+                                      Expanded(
+                                        child: Text(b.text, style: AppText.label.copyWith(color: AppColors.text)),
+                                      ),
+                                      const SizedBox(width: Space.s),
+                                      AppButton(
+                                        label: b.orderId != null ? S.open : S.openOrders,
+                                        icon: AppIcons.open,
+                                        size: AppButtonSize.small,
+                                        onPressed: () {
+                                          _close();
+                                          context.go(
+                                            b.orderId != null ? '$adminRoot/orders/${b.orderId}' : '$adminRoot/orders',
+                                          );
+                                        },
+                                      ),
+                                      AppIconButton(icon: AppIcons.close, label: S.close, onPressed: _close),
+                                    ],
                                   ),
-                                  const SizedBox(width: Space.s),
-                                  AppButton(
-                                    label: b.orderId != null ? S.open : S.openOrders,
-                                    icon: AppIcons.open,
-                                    size: AppButtonSize.small,
-                                    onPressed: () {
-                                      _close();
-                                      context.go(
-                                        b.orderId != null ? '$adminRoot/orders/${b.orderId}' : '$adminRoot/orders',
-                                      );
-                                    },
-                                  ),
-                                  AppIconButton(icon: AppIcons.close, label: S.close, onPressed: _close),
-                                ],
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

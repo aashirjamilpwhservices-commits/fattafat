@@ -172,11 +172,41 @@ abstract final class Sizes {
   /// The new order banner that floats over admin pages.
   static const double bannerMaxWidth = 640;
 
+  /// The menu of an admin filter chip.
+  static const double menuChipWidth = 280;
+
+  /// Dashboard: the two-column layout from this content width, the right
+  /// column, the switches, a live order row and the small count badges.
+  static const double dashboardWide = 960;
+  static const double dashboardSide = 320;
+  static const double dashboardSwitches = 460;
+  static const double liveRowLead = 124;
+  static const double liveRowButton = 180;
+  static const double liveRowMin = 560;
+  static const double countBadge = 20;
+  static const double chip = 36;
+  static const double chartBar = 28;
+
+  /// The item form beside the Items list on computers.
+  static const double sideSheetWidth = 480;
+  static const double addItemDialog = 400;
+
+  /// The price edited in place in the Items list.
+  static const double priceField = 140;
+  static const double menuChipMaxHeight = 480;
+
+  /// The dark outline of the admin order that is open beside the list.
+  static const double selectedOutline = 2;
+
   /// The coloured bar on the left of an admin order card.
   static const double statusBar = 6;
   static const double adminListWidth = 420;
   static const double railWidth = 80;
   static const double sideNavWidth = 256;
+  static const double sideNavRow = 44;
+
+  /// The label of a side menu row: the width less the padding and symbol.
+  static const double sideNavLabel = sideNavWidth - 2 * 12 - 2 * 16 - 20 - 12;
   static const double timelineDot = 24;
   static const double timelineLine = 2;
   static const double skeletonLine = 12;
@@ -235,6 +265,12 @@ abstract final class Motion {
   static const normal = Duration(milliseconds: 200);
   static const slow = Duration(milliseconds: 250);
   static const snackbar = Duration(seconds: 4);
+
+  /// Send out and Mark delivered can be undone this long.
+  static const undoWindow = Duration(seconds: 8);
+
+  /// One beat of a new order card's border; it beats 3 times, then stays.
+  static const pulse = Duration(milliseconds: 450);
 
   /// Loading shimmer: one sweep every 1.4 s, shown only after 200 ms.
   static const shimmer = Duration(milliseconds: 1400);

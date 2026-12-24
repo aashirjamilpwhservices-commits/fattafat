@@ -32,7 +32,8 @@ class AdminPage extends StatelessWidget {
     this.onRefresh,
   });
 
-  final String title;
+  /// Null when the page draws its own heading, as the dashboard does.
+  final String? title;
   final String? subtitle;
   final List<Widget> actions;
   final List<Widget> children;
@@ -245,10 +246,23 @@ Future<bool> okToSaveOver(BuildContext context, List<Object?> before, List<Objec
   );
 }
 
-Future<bool> runSave(BuildContext context, Future<void> Function() action, {String done = S.saved}) async {
+Future<bool> runSave(
+  BuildContext context,
+  Future<void> Function() action, {
+  String done = S.saved,
+  VoidCallback? undo,
+}) async {
   try {
     await action();
-    if (context.mounted) AppSnackbar.show(context, done);
+    if (context.mounted) {
+      AppSnackbar.show(
+        context,
+        done,
+        actionLabel: undo == null ? null : S.undo,
+        onAction: undo,
+        duration: undo == null ? Motion.snackbar : Motion.undoWindow,
+      );
+    }
     return true;
   } catch (e) {
     if (context.mounted) AppSnackbar.show(context, S.somethingWrong);

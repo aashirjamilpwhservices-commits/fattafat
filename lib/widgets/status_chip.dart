@@ -35,6 +35,13 @@ enum OrderStatus {
   };
 
   bool get isFinished => this == delivered || this == cancelled;
+
+  /// The admin button that moves an order to this status.
+  String get actionLabel => switch (this) {
+    confirmed => S.confirmOrder,
+    outForDelivery => S.markOut,
+    _ => S.markDelivered,
+  };
 }
 
 /// Status color, icon and word together. Never color alone.
@@ -45,6 +52,29 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       _Pill(label: status.label, icon: status.icon, bg: status.background, fg: status.foreground);
+}
+
+/// Admin calls a Placed order New, the only red, filled chip. The other
+/// states keep their pairs; each card has a bar on the left in [bar].
+extension AdminStatus on OrderStatus {
+  String get adminLabel => this == OrderStatus.placed ? S.newBadge : label;
+  IconData get adminIcon => this == OrderStatus.placed ? AppIcons.statusNew : icon;
+  Color get bar => switch (this) {
+    OrderStatus.placed => AppColors.newOrderFg,
+    OrderStatus.cancelled => AppColors.outline,
+    _ => foreground,
+  };
+}
+
+/// The admin's status chip: "New" filled red, the others as [StatusChip].
+class AdminStatusChip extends StatelessWidget {
+  const AdminStatusChip({super.key, required this.status});
+  final OrderStatus status;
+
+  @override
+  Widget build(BuildContext context) => status == OrderStatus.placed
+      ? const _Pill(label: S.newBadge, icon: AppIcons.statusNew, bg: AppColors.newOrderFg, fg: AppColors.onNewOrderChip)
+      : StatusChip(status: status);
 }
 
 /// Open or Closed chip using the Delivered / Cancelled pairs.

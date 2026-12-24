@@ -20,6 +20,7 @@ abstract final class S {
   static const edit = 'Edit';
   static const add = 'Add';
   static const close = 'Close';
+  static const clear = 'Clear';
   static const back = 'Back';
   static const done = 'Done';
   static const undo = 'Undo';
@@ -368,7 +369,7 @@ abstract final class S {
   static const reviewsTitle = 'Reviews';
   static const averageRating = 'Average rating';
   static const reviewsTotal = 'Reviews';
-  static const allStars = 'All';
+  static const allStars = 'All ratings';
   static const noReviews = 'No reviews yet.';
   static const noReviewsForFilter = 'No reviews with this rating.';
   static const noComment = 'No comment';
@@ -379,7 +380,30 @@ abstract final class S {
   static const goodAfternoon = 'Good afternoon';
   static const goodEvening = 'Good evening';
   static const needsAttention = 'Needs attention';
-  static const allClear = 'All clear. Nothing needs you right now.';
+  static const allClear = 'All clear';
+  static const allCustomers = 'All customers';
+  static const storeShort = 'Store';
+  static const riderShort = 'Rider';
+  static const ordersTodayLabel = 'Orders today';
+  static const salesTodayLabel = 'Sales today';
+  static const profitTodayLabel = 'Profit today';
+  static const ratingTodayLabel = 'Rating today';
+  static const chipAll = 'All';
+  static const seeAllOrders = 'See all orders';
+  static String seeAllNOrders(int n) => 'See all $n orders';
+  static const noNewOrders = 'No new orders';
+  static const noConfirmedOrders = 'No confirmed orders';
+  static const noOutOrders = 'No orders out for delivery';
+  static String stillOpenYesterday(int n) =>
+      n == 1 ? '1 order still open from yesterday' : '$n orders still open from yesterday';
+  static String stillOpenBefore(int n) =>
+      n == 1 ? '1 order still open from before today' : '$n orders still open from before today';
+  static const sinceYesterday = 'Since yesterday';
+  static String sinceDay(String day) => 'Since $day';
+  static const see = 'See';
+  static const enter = 'Enter';
+  static const toSeeProfit = 'To see your profit';
+  static String starsCount(int n) => n == 1 ? '1 star' : '$n stars';
   static String waitingOrder(String number, String name) => '$number from $name is waiting';
   static String lowRatingsWeek(int n) => n == 1 ? '1 low rating this week' : '$n low ratings this week';
   static const seeReviews = 'See reviews';
@@ -394,14 +418,14 @@ abstract final class S {
   static const sameAsYesterday = 'Same as yesterday';
   static const noneYesterday = 'Nothing yesterday to compare';
   static const noReviewsToday = 'No reviews today';
-  static const last7Days = 'Orders, last 7 days';
+  static const lastSevenDays = 'Last 7 days';
   static String barLabel(String day, int n) => '$day: ${n == 1 ? '1 order' : '$n orders'}';
   static const liveOrders = 'Live orders';
   static const groupNew = 'New';
   static const groupConfirmed = 'Confirmed';
   static const groupOut = 'Out for delivery';
   static String groupCount(String g, int n) => '$g ($n)';
-  static const noLiveOrders = 'No orders in progress.';
+  static const noLiveOrders = 'No live orders';
   static const nothingHere = 'None';
   static const setupTitle = 'Finish setting up';
   static String setupProgress(int done, int all) => '$done of $all done';
@@ -552,7 +576,23 @@ abstract final class S {
   static const allCategories = 'All';
   static String inCartCount(String name, int n) => n == 0 ? name : '$name, $n in your cart';
   static const featured = 'Show in FattaFat picks';
-  static const featuredHelp = 'Shown on Home';
+  static const featuredHelp = 'Shown on Home when at least 3 items are picked';
+
+  // Items: one list of every item.
+  static const itemsTitle = 'Items';
+  static const searchItemsHint = 'Search items';
+  static const allAvailability = 'Available or not';
+  static const availabilityFilter = 'Availability';
+  static const noItemsYet = 'No items yet';
+  static const noItemsMatch = 'No items match';
+  static const hiddenShop = 'Hidden shop';
+  static String changePriceOf(String name) => 'Change the price of $name';
+  static const noCategoriesYet = 'This shop has no categories yet.';
+  static const shopField = 'Shop';
+  static const categoryField = 'Category';
+  static const chooseShop = 'Choose a shop';
+  static const chooseCategory = 'Choose a category';
+  static const continueLabel = 'Continue';
   static const addPhotoHint = 'Add photo';
   static const nameTaken = 'That name is already used.';
 
@@ -638,13 +678,28 @@ abstract final class S {
   static const delivery = 'Delivery';
   static const openMap = 'Open map';
   static const sendTracking = 'Send tracking link';
+  static const sendTrackingAgain = 'Send tracking link again';
+  static const trackingNotSent = 'Tracking link not sent';
+  static String trackingSent(String when) => 'Tracking link sent $when';
+  static String statusNow(String number, String status) => '$number is now $status';
+  static const orderedBy = 'Ordered by';
+  static const receiver = 'Receiver';
+  static String callName(String name) => 'Call $name';
+  static const adminCancelReasons = [
+    'Customer changed their mind',
+    'No answer',
+    'Shop closed',
+    'Item not available',
+    'Too far',
+    'Test order',
+  ];
   static String trackingMessage(String name, String number, String link) =>
       'Hi $name, your FattaFat order $number is confirmed. Track it here: $link';
   static const copyForRider = 'Copy for rider';
   static const copied = 'Copied for rider';
   static const confirmOrder = 'Confirm';
-  static const markOut = 'Out for delivery';
-  static const markDelivered = 'Delivered';
+  static const markOut = 'Send out';
+  static const markDelivered = 'Mark delivered';
   static const goBackStep = 'Go back one step';
   static const cancelOrder = 'Cancel order';
   static const cancelOrderTitle = 'Cancel this order?';
@@ -653,6 +708,27 @@ abstract final class S {
   static const keepOrder = 'Keep order';
   static const enterReason = 'Enter a reason';
   static const newBadge = 'New';
+  static const forSomeoneElseBadge = 'For someone else';
+  static const cancelledByCustomerBadge = 'Cancelled by customer';
+
+  // Orders: one row of filters, three groups.
+  static const searchOrdersHint = 'Name, phone or order number';
+  static const allOrders = 'All orders';
+  static const chooseDates = 'Choose dates';
+  static const groupInProgress = 'In progress';
+  static const groupFinished = 'Finished';
+  static const groupNotArrived = "Customer didn't get it";
+  static String newOutsideFilter(int n) => n == 1 ? '1 new order' : '$n new orders';
+  static const show = 'Show';
+  static const clearFilters = 'Clear filters';
+  static const select = 'Select';
+  static String selectedCount(int n) => '$n selected';
+  static String noOrdersMatch(String? status, String? date) {
+    final what = status == null ? 'orders' : '${status.toLowerCase()} orders';
+    return 'No $what${date == null ? '' : ' ${date.toLowerCase()}'}';
+  }
+
+  static String ordersNoMatch(String q) => 'No orders match "$q"';
   static const moreActions = 'More actions';
   static const statusUpdated = 'Status updated';
   static const costsAndFeedback = 'Costs and feedback';
@@ -671,6 +747,7 @@ abstract final class S {
   static const cashToCollect = 'Cash to collect';
   static String riderText({
     required String number,
+    required String name,
     required String restaurant,
     required String items,
     required String area,
@@ -683,6 +760,7 @@ abstract final class S {
   }) => [
     'FattaFat $number',
     'Shop: $restaurant',
+    'Give to: $name',
     'Items:\n$items',
     'Deliver to: $address, $area',
     if (landmark != null) 'Landmark: $landmark',

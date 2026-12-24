@@ -4,14 +4,20 @@ import '../core/strings.dart';
 import '../core/tokens.dart';
 
 abstract final class AppSnackbar {
-  static void show(BuildContext context, String message, {String? actionLabel, VoidCallback? onAction}) {
+  static void show(
+    BuildContext context,
+    String message, {
+    String? actionLabel,
+    VoidCallback? onAction,
+    Duration duration = Motion.snackbar,
+  }) {
     final m = ScaffoldMessenger.maybeOf(context);
     if (m == null) return;
     m.hideCurrentSnackBar();
     m.showSnackBar(
       SnackBar(
         content: Text(message),
-        duration: Motion.snackbar,
+        duration: duration,
         persist: false,
         action: actionLabel == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
       ),

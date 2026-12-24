@@ -12,17 +12,18 @@ import '../core/icons.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/admin_repo.dart';
+import '../data/catalog_repo.dart' show storeStatusProvider;
 import '../data/live.dart';
 import '../data/models.dart';
 import '../widgets/app_button.dart';
-import '../widgets/app_text_field.dart';
+import '../data/cart.dart' show prefs;
 import '../widgets/layout.dart';
 import '../widgets/money.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_logic.dart';
 import 'admin_widgets.dart';
-import 'delivery_page.dart' show RiderSwitch;
+import 'order_card.dart';
 import 'order_watch.dart';
 import 'orders_page.dart';
 
@@ -62,7 +63,9 @@ final _liveOrdersListProvider = FutureProvider<List<Order>>((ref) async {
   ];
 });
 
-/// "What needs me now?" in one look.
+/// "What needs me now?" in one look. On computers (content 960 px or wider):
+/// greeting with the switches, four figures, then Live orders beside Needs
+/// attention and the last 7 days. On phones Live orders comes first.
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
 
@@ -73,7 +76,6 @@ class DashboardPage extends ConsumerWidget {
     final reviews = ref.watch(_recentReviewsProvider).value ?? const <OrderReview>[];
     final live = ref.watch(_liveOrdersListProvider);
     final setup = ref.watch(adminSetupProvider).value;
-    final width = MediaQuery.sizeOf(context).width;
 
     final now = pkNow();
     final greeting = now.hour < 12
@@ -81,99 +83,72 @@ class DashboardPage extends ConsumerWidget {
         : now.hour < 17
         ? S.goodAfternoon
         : S.goodEvening;
+    final today = isoDay(now);
 
-    // 1. Store and rider switches side by side.
-    final switches = settings.hasValue
-        ? ResponsiveGrid(
-            columns: width >= Breakpoints.medium ? 2 : 1,
-            gap: Space.betweenCards(width),
-            children: [
-              _SwitchCard(
-                on: settings.requireValue.isOpen,
-                child: SwitchRow(
-                  label: S.storeSwitch,
-                  helper: settings.requireValue.isOpen ? S.storeOpenHelp : S.storeClosedHelp,
-                  value: settings.requireValue.isOpen,
-                  onChanged: (v) async {
-                    final ok = await runSave(context, () => ref.read(adminRepoProvider).updateSettings({'is_open': v}));
-                    if (ok && v) ref.read(orderWatchProvider.notifier).storeTurnedOn();
-                    if (ok) ref.invalidate(adminSettingsProvider);
-                  },
-                ),
-              ),
-              _SwitchCard(
-                on: settings.requireValue.riderAvailable,
-                child: RiderSwitch(settings: settings.requireValue),
-              ),
-            ],
-          )
-        : settings.hasError
-        ? ErrorState(onRetry: () => ref.invalidate(adminSettingsProvider))
-        : const AdminListSkeleton(rows: 1);
-
-    // 2. Needs attention.
-    final waiting = [
-      for (final o in live.value ?? const <Order>[])
-        if (o.status == OrderStatus.placed) o,
+    // Needs attention: everything but new orders, which are the red rows.
+    final open = live.value ?? const <Order>[];
+    final forgotten = [
+      for (final o in open)
+        if (isoDay(toPk(o.createdAt)) != today) o,
     ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final weekAgo = DateTime.now().subtract(const Duration(days: 7));
-    final low = reviews.where((r) => r.rating <= 2 && r.createdAt.isAfter(weekAgo)).length;
+    final low = reviews.where((r) => r.rating <= 2 && r.createdAt.isAfter(weekAgo)).toList();
     final missing = stats.value?.missing ?? 0;
     final reported = ref.watch(reportedOrdersProvider).value ?? const <Order>[];
-    final attention = _AttentionCard(reported: reported, waiting: waiting, missing: missing, lowRatings: low);
+    final attention = _AttentionCard(reported: reported, forgotten: forgotten, missing: missing, lowRatings: low);
 
-    // 3. Today's figures compared with yesterday, in words.
+    // Today's figures compared with yesterday.
     final t = stats.value?.today;
     final y = stats.value?.yesterday;
     final known = stats.hasValue;
-    final todayRating = averageOn(reviews, isoDay(now));
+    final todayRating = averageOn(reviews, today);
     final yesterdayRating = averageOn(reviews, isoDay(now.subtract(const Duration(days: 1))));
-    final figures = stats.hasValue
-        ? ResponsiveGrid(
-            columns: width >= Breakpoints.expanded ? 4 : 2,
-            gap: Space.betweenCards(width),
-            children: [
-              _Figure(
-                label: S.ordersToday,
-                value: '${t?.orders ?? 0}',
-                icon: AppIcons.orders,
-                compare: compareCount(t?.orders ?? 0, known ? (y?.orders ?? 0) : null),
-              ),
-              _Figure(
-                label: S.salesToday,
-                value: formatPrice(t?.sales ?? 0),
-                icon: AppIcons.cash,
-                compare: compareMoney(t?.sales ?? 0, known ? (y?.sales ?? 0) : null),
-              ),
-              _Figure(
-                label: S.profitToday,
-                value: formatPrice(t?.profit ?? 0),
-                icon: AppIcons.reports,
-                compare: compareMoney(t?.profit ?? 0, known ? (y?.profit ?? 0) : null),
-              ),
-              _Figure(
-                label: S.averageToday,
-                value: todayRating == null ? '—' : formatRating(todayRating),
-                icon: AppIcons.star,
-                compare: compareRating(todayRating, yesterdayRating),
-              ),
-            ],
-          )
+    int sign(num a, num? b) => b == null ? 0 : (a - b).sign.toInt();
+    List<Widget> figures() => [
+      _Figure(
+        label: S.ordersTodayLabel,
+        value: '${t?.orders ?? 0}',
+        icon: AppIcons.orders,
+        compare: compareCount(t?.orders ?? 0, known ? (y?.orders ?? 0) : null),
+        trend: sign(t?.orders ?? 0, known ? (y?.orders ?? 0) : null),
+      ),
+      _Figure(
+        label: S.salesTodayLabel,
+        value: formatPrice(t?.sales ?? 0),
+        icon: AppIcons.cash,
+        compare: compareMoney(t?.sales ?? 0, known ? (y?.sales ?? 0) : null),
+        trend: sign(t?.sales ?? 0, known ? (y?.sales ?? 0) : null),
+      ),
+      _Figure(
+        label: S.profitTodayLabel,
+        value: formatPrice(t?.profit ?? 0),
+        icon: AppIcons.reports,
+        compare: compareMoney(t?.profit ?? 0, known ? (y?.profit ?? 0) : null),
+        trend: sign(t?.profit ?? 0, known ? (y?.profit ?? 0) : null),
+      ),
+      _Figure(
+        label: S.ratingTodayLabel,
+        value: todayRating == null ? '—' : formatRating(todayRating),
+        icon: AppIcons.star,
+        compare: compareRating(todayRating, yesterdayRating),
+        trend: todayRating == null ? 0 : sign(todayRating, yesterdayRating),
+      ),
+    ];
+    Widget figureGrid(int columns) => stats.hasValue
+        ? ResponsiveGrid(columns: columns, gap: Space.m, children: figures())
         : stats.hasError
         ? ErrorState(onRetry: () => ref.invalidate(_dashboardProvider))
         : const AdminListSkeleton(rows: 1);
 
-    // 4. Orders per day, last 7 days.
     final chart = stats.hasValue ? _WeekChart(week: stats.requireValue.week) : null;
 
-    // 5. Live orders grouped by status.
     final liveOrders = live.hasValue
-        ? _LiveOrders(orders: live.requireValue)
+        ? _LiveOrders(orders: live.requireValue, today: today)
         : live.hasError
-        ? ErrorState(onRetry: () => ref.invalidate(_liveOrdersListProvider))
-        : const AdminListSkeleton(rows: 2);
+        ? AppCard(child: ErrorState(onRetry: () => ref.invalidate(_liveOrdersListProvider)))
+        : const AppCard(child: AdminListSkeleton(rows: 2));
 
-    // 6. Setup checklist until it is complete.
+    // The setup checklist until it is complete, above Live orders.
     final s = settings.value;
     final steps = setup == null || s == null
         ? null
@@ -191,9 +166,22 @@ class DashboardPage extends ConsumerWidget {
           ];
     final checklist = steps == null || steps.every((x) => x.$2) ? null : _Checklist(steps: steps);
 
+    Widget switches({required bool short}) => settings.hasValue
+        ? _Switches(settings: settings.requireValue, short: short)
+        : settings.hasError
+        ? ErrorState(onRetry: () => ref.invalidate(adminSettingsProvider))
+        : const SizedBox(height: Sizes.touch);
+
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(header: true, child: Text(greeting, style: AppText.headline)),
+        Text(DateFormat('EEEE d MMMM').format(now), style: AppText.bodySmall),
+      ],
+    );
+
     return AdminPage(
-      title: greeting,
-      subtitle: DateFormat('EEEE d MMMM').format(now),
+      title: null,
       onRefresh: () async {
         ref.invalidate(adminSettingsProvider);
         ref.invalidate(_dashboardProvider);
@@ -203,126 +191,282 @@ class DashboardPage extends ConsumerWidget {
         await ref.read(orderWatchProvider.notifier).refresh();
       },
       children: [
-        Spaced(
-          gap: Space.betweenSections,
-          children: [
-            switches,
-            attention,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        LayoutBuilder(
+          builder: (context, c) {
+            if (c.maxWidth >= Sizes.dashboardWide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: header),
+                      const SizedBox(width: Space.l),
+                      switches(short: false),
+                    ],
+                  ),
+                  const SizedBox(height: Space.xl),
+                  figureGrid(4),
+                  const SizedBox(height: Space.xl),
+                  if (checklist != null) ...[checklist, const SizedBox(height: Space.xl)],
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: liveOrders),
+                      const SizedBox(width: Space.xl),
+                      SizedBox(
+                        width: Sizes.dashboardSide,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            attention,
+                            if (chart != null) ...[const SizedBox(height: Space.xl), chart],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Spaced(
+              gap: Space.xl,
               children: [
-                const SectionHeader(title: S.today),
-                figures,
-              ],
-            ),
-            ?chart,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SectionHeader(
-                  title: S.liveOrders,
-                  trailing: AppButton.text(label: S.seeAll, onPressed: () => context.go('$adminRoot/orders')),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    const SizedBox(height: Space.l),
+                    switches(short: true),
+                  ],
                 ),
+                ?checklist,
                 liveOrders,
+                attention,
+                figureGrid(2),
+                ?chart,
               ],
-            ),
-            ?checklist,
-          ],
+            );
+          },
         ),
       ],
     );
   }
 }
 
-class _SwitchCard extends StatelessWidget {
-  const _SwitchCard({required this.on, required this.child});
-  final bool on;
-  final Widget child;
+/// Store and rider as two small pills: symbol, name, switch. Green when on,
+/// grey when off; when off, a line below says what customers see.
+class _Switches extends ConsumerWidget {
+  const _Switches({required this.settings, required this.short});
+  final StoreStatus settings;
+  final bool short;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    color: on ? AppColors.deliveredBg : AppColors.surfaceDim,
-    borderColor: on ? AppColors.deliveredBg : AppColors.divider,
-    child: Column(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.read(adminRepoProvider);
+    final store = _SwitchPill(
+      icon: AppIcons.store,
+      label: short ? S.storeShort : S.storeSwitch,
+      semanticLabel: S.storeSwitch,
+      value: settings.isOpen,
+      offText: S.storeClosedHelp,
+      onChanged: (v) async {
+        final ok = await runSave(context, () => repo.updateSettings({'is_open': v}));
+        if (ok && v) ref.read(orderWatchProvider.notifier).storeTurnedOn();
+        if (ok) ref.invalidate(adminSettingsProvider);
+      },
+    );
+    final rider = _SwitchPill(
+      icon: AppIcons.rider,
+      label: short ? S.riderShort : S.riderAvailable,
+      semanticLabel: S.riderAvailable,
+      value: settings.riderAvailable,
+      offText: S.riderOffHelp,
+      onChanged: (v) async {
+        await runSave(context, () => repo.updateSettings({'rider_available': v}));
+        ref.invalidate(adminSettingsProvider);
+        ref.invalidate(storeStatusProvider);
+      },
+    );
+    if (short) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: store),
+          const SizedBox(width: Space.m),
+          Expanded(child: rider),
+        ],
+      );
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: Sizes.dashboardSwitches),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Flexible(child: store),
+          const SizedBox(width: Space.m),
+          Flexible(child: rider),
+        ],
+      ),
+    );
+  }
+}
+
+class _SwitchPill extends StatelessWidget {
+  const _SwitchPill({
+    required this.icon,
+    required this.label,
+    required this.semanticLabel,
+    required this.value,
+    required this.offText,
+    required this.onChanged,
+  });
+  final IconData icon;
+  final String label;
+  final String semanticLabel;
+  final bool value;
+  final String offText;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = value ? AppColors.deliveredFg : AppColors.textMuted;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        AppBadge(
-          label: on ? S.switchOn : S.switchOff,
-          icon: on ? AppIcons.delivered : AppIcons.cancelled,
-          accent: false,
+        Semantics(
+          toggled: value,
+          label: semanticLabel,
+          excludeSemantics: true,
+          onTap: () => onChanged(!value),
+          child: Material(
+            color: value ? AppColors.deliveredBg : AppColors.surfaceDim,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onChanged(!value),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Space.l, Space.xs, Space.s, Space.xs),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, color: fg, size: Sizes.iconSmall),
+                    const SizedBox(width: Space.s),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: AppText.label.copyWith(color: fg),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: Space.s),
+                    Switch(
+                      value: value,
+                      onChanged: onChanged,
+                      activeTrackColor: AppColors.deliveredFg,
+                      activeThumbColor: AppColors.onPrimary,
+                      trackOutlineColor: WidgetStateProperty.resolveWith(
+                        (st) => st.contains(WidgetState.selected) ? AppColors.deliveredFg : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-        const SizedBox(height: Space.s),
-        child,
+        if (!value)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.l, Space.xs, Space.s, 0),
+            child: Text(offText, style: AppText.caption),
+          ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _AttentionCard extends StatelessWidget {
   const _AttentionCard({
     required this.reported,
-    required this.waiting,
+    required this.forgotten,
     required this.missing,
     required this.lowRatings,
   });
   final List<Order> reported;
-  final List<Order> waiting;
+  final List<Order> forgotten;
   final int missing;
-  final int lowRatings;
+  final List<OrderReview> lowRatings;
 
   @override
   Widget build(BuildContext context) {
+    final yesterday = isoDay(pkNow().subtract(const Duration(days: 1)));
+    final allYesterday = forgotten.every((o) => isoDay(toPk(o.createdAt)) == yesterday);
     final rows = <Widget>[
-      // A customer who says the order didn't arrive comes first.
+      // A customer who says the order didn't arrive comes first, in red.
       for (final o in reported.take(5))
         _AttentionRow(
           icon: AppIcons.warning,
           color: AppColors.primary,
           text: S.notArrivedAttention(o.orderNumber),
-          action: AppButton(
-            label: S.openOrder,
-            semanticLabel: '${S.openOrder} ${o.orderNumber}',
-            onPressed: () => context.go('$adminRoot/orders/${o.id}'),
-          ),
+          action: S.openOrder,
+          semanticAction: '${S.openOrder} ${o.orderNumber}',
+          onTap: () => context.go('$adminRoot/orders/${o.id}'),
         ),
-      for (final o in waiting.take(5))
+      if (forgotten.isNotEmpty)
         _AttentionRow(
-          icon: AppIcons.timer,
-          color: AppColors.primary,
-          text: S.waitingOrder(o.orderNumber, o.customerName),
-          extra: WaitingTimer(since: o.createdAt),
-          action: AppButton(
-            label: S.openOrder,
-            semanticLabel: '${S.openOrder} ${o.orderNumber}',
-            onPressed: () => context.go('$adminRoot/orders/${o.id}'),
-          ),
+          icon: AppIcons.history,
+          color: AppColors.placedFg,
+          text: allYesterday ? S.stillOpenYesterday(forgotten.length) : S.stillOpenBefore(forgotten.length),
+          detail: forgotten.take(3).map((o) => o.orderNumber).join(', '),
+          action: S.see,
+          onTap: () => forgotten.length == 1
+              ? context.go('$adminRoot/orders/${forgotten.first.id}')
+              : context.go('$adminRoot/orders'),
         ),
       if (missing > 0)
         _AttentionRow(
-          icon: AppIcons.warning,
-          color: AppColors.placedFg,
+          icon: AppIcons.cash,
+          color: AppColors.text,
           text: S.missingCosts(missing),
-          action: AppButton.tonal(label: S.enterCosts, onPressed: () => context.go('$adminRoot/orders?costs=missing')),
+          detail: S.toSeeProfit,
+          action: S.enter,
+          semanticAction: S.enterCosts,
+          onTap: () => context.go('$adminRoot/orders?status=costs'),
         ),
-      if (lowRatings > 0)
+      if (lowRatings.isNotEmpty)
         _AttentionRow(
           icon: AppIcons.star,
-          color: AppColors.star,
-          text: S.lowRatingsWeek(lowRatings),
-          action: AppButton.tonal(label: S.seeReviews, onPressed: () => context.go('$adminRoot/reviews')),
+          color: AppColors.text,
+          text: S.lowRatingsWeek(lowRatings.length),
+          detail: lowRatings.length == 1 ? S.starsCount(lowRatings.first.rating) : null,
+          action: S.see,
+          semanticAction: S.seeReviews,
+          onTap: () => context.go('$adminRoot/reviews'),
         ),
     ];
+    if (rows.isEmpty) {
+      return const AppCard(
+        color: AppColors.deliveredBg,
+        borderColor: AppColors.deliveredBg,
+        child: IconText(icon: AppIcons.delivered, text: S.allClear, color: AppColors.deliveredFg),
+      );
+    }
     return AppCard(
-      color: rows.isEmpty ? AppColors.deliveredBg : AppColors.surface,
-      borderColor: rows.isEmpty ? AppColors.deliveredBg : AppColors.primary,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(title: S.needsAttention),
-          if (rows.isEmpty)
-            const IconText(icon: AppIcons.delivered, text: S.allClear)
-          else
-            for (final (i, r) in rows.indexed) ...[if (i > 0) const Divider(height: Space.l), r],
+          Row(
+            children: [
+              Semantics(header: true, child: const Text(S.needsAttention, style: AppText.title)),
+              const SizedBox(width: Space.s),
+              _CountBadge(count: rows.length, color: AppColors.placedBg, fg: AppColors.placedFg),
+            ],
+          ),
+          const SizedBox(height: Space.s),
+          for (final (i, r) in rows.indexed) ...[if (i > 0) const Divider(height: Space.s), r],
         ],
       ),
     );
@@ -330,89 +474,125 @@ class _AttentionCard extends StatelessWidget {
 }
 
 class _AttentionRow extends StatelessWidget {
-  const _AttentionRow({required this.icon, required this.color, required this.text, required this.action, this.extra});
+  const _AttentionRow({
+    required this.icon,
+    required this.color,
+    required this.text,
+    required this.action,
+    required this.onTap,
+    this.detail,
+    this.semanticAction,
+  });
   final IconData icon;
   final Color color;
   final String text;
-  final Widget action;
-  final Widget? extra;
+  final String? detail;
+  final String action;
+  final String? semanticAction;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final label = Row(
-      children: [
-        Icon(icon, color: color, fill: 1),
-        const SizedBox(width: Space.m),
-        Expanded(
-          child: Wrap(
-            spacing: Space.s,
-            runSpacing: Space.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(text, style: AppText.itemTitle),
-              ?extra,
-            ],
-          ),
-        ),
-      ],
-    );
-    return LayoutBuilder(
-      builder: (context, c) => c.maxWidth < Breakpoints.compactRow
-          ? Column(
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: Sizes.touch),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.s),
+      child: Row(
+        children: [
+          Icon(icon, color: color, fill: 1),
+          const SizedBox(width: Space.m),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                label,
-                const SizedBox(height: Space.s),
-                Padding(
-                  padding: const EdgeInsets.only(left: Sizes.icon + Space.m),
-                  child: action,
-                ),
-              ],
-            )
-          : Row(
-              children: [
-                Expanded(child: label),
-                const SizedBox(width: Space.m),
-                action,
+                Text(text, style: AppText.body.copyWith(color: color == AppColors.primary ? color : AppColors.text)),
+                if (detail != null) Text(detail!, style: AppText.caption),
               ],
             ),
-    );
-  }
+          ),
+          const SizedBox(width: Space.s),
+          AppButton.text(label: action, semanticLabel: semanticAction, onPressed: onTap),
+        ],
+      ),
+    ),
+  );
+}
+
+class _CountBadge extends StatelessWidget {
+  const _CountBadge({required this.count, required this.color, required this.fg});
+  final int count;
+  final Color color;
+  final Color fg;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: Sizes.countBadge),
+    height: Sizes.countBadge,
+    padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: color, borderRadius: Radii.pillAll),
+    child: Text(
+      '$count',
+      style: AppText.tabular(AppText.caption.copyWith(color: fg, fontWeight: FontWeight.w700)),
+    ),
+  );
 }
 
 class _Figure extends StatelessWidget {
-  const _Figure({required this.label, required this.value, required this.icon, required this.compare});
+  const _Figure({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.compare,
+    required this.trend,
+  });
   final String label;
   final String value;
   final IconData icon;
   final String compare;
 
+  /// 1 better than yesterday, -1 less, 0 the same or unknown.
+  final int trend;
+
   @override
-  Widget build(BuildContext context) => AppCard(
-    semanticLabel: '$label: $value. $compare',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        IconText(icon: icon, text: label),
-        const SizedBox(height: Space.s),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(value, style: AppText.tabular(AppText.headline), maxLines: 1),
+  Widget build(BuildContext context) {
+    final color = trend > 0 ? AppColors.deliveredFg : AppColors.textMuted;
+    return AppCard(
+      semanticLabel: '$label: $value. $compare',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            IconText(icon: icon, text: label, style: AppText.bodySmall),
+            const SizedBox(height: Space.s),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, style: AppText.tabular(AppText.headline), maxLines: 1),
+            ),
+            const SizedBox(height: Space.xs),
+            if (trend == 0)
+              Text(compare, style: AppText.caption)
+            else
+              IconText(
+                icon: trend > 0 ? AppIcons.trendingUp : AppIcons.trendingDown,
+                text: compare,
+                color: color,
+                style: AppText.caption.copyWith(color: color),
+              ),
+          ],
         ),
-        const SizedBox(height: Space.xs),
-        Text(compare, style: AppText.bodySmall),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
-/// Simple bars in primary, one per day, with the count above and the day below.
+/// One bar per day. Today is the strong red and named "Today", the other
+/// days soft; a day with 0 orders has no bar, only the 0.
 class _WeekChart extends StatelessWidget {
   const _WeekChart({required this.week});
   final List<({DateTime day, int orders})> week;
 
-  static const _height = 140.0;
+  static const _height = 110.0;
 
   @override
   Widget build(BuildContext context) {
@@ -421,7 +601,8 @@ class _WeekChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(title: S.last7Days),
+          Semantics(header: true, child: const Text(S.lastSevenDays, style: AppText.title)),
+          const SizedBox(height: Space.l),
           SizedBox(
             height: _height + Space.xxxl + Space.l,
             child: Row(
@@ -430,25 +611,34 @@ class _WeekChart extends StatelessWidget {
                 for (final (i, d) in week.indexed) ...[
                   if (i > 0) const SizedBox(width: Space.s),
                   Expanded(
-                    child: Semantics(
-                      label: S.barLabel(DateFormat('EEEE').format(d.day), d.orders),
-                      excludeSemantics: true,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text('${d.orders}', style: AppText.tabular(AppText.label)),
-                          const SizedBox(height: Space.xs),
-                          Container(
-                            constraints: const BoxConstraints(maxWidth: Sizes.touch),
-                            height: most == 0 ? Space.xs : math.max(Space.xs, _height * d.orders / most),
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.input / 2)),
+                    child: Tooltip(
+                      message: S.barLabel(DateFormat('EEE d MMM').format(d.day), d.orders),
+                      triggerMode: TooltipTriggerMode.tap,
+                      child: Semantics(
+                        label: S.barLabel(DateFormat('EEEE d MMMM').format(d.day), d.orders),
+                        excludeSemantics: true,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text('${d.orders}', style: AppText.tabular(AppText.caption)),
+                            const SizedBox(height: Space.xs),
+                            if (d.orders > 0)
+                              Container(
+                                constraints: const BoxConstraints(maxWidth: Sizes.chartBar),
+                                height: math.max(Space.xs, _height * d.orders / most),
+                                decoration: BoxDecoration(
+                                  color: i == week.length - 1 ? AppColors.primary : AppColors.chartSoft,
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.input / 2)),
+                                ),
+                              ),
+                            const SizedBox(height: Space.s),
+                            Text(
+                              i == week.length - 1 ? S.today : DateFormat('EEE').format(d.day),
+                              style: AppText.caption,
+                              maxLines: 1,
                             ),
-                          ),
-                          const SizedBox(height: Space.s),
-                          Text(DateFormat('EEE').format(d.day), style: AppText.caption),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -462,176 +652,441 @@ class _WeekChart extends StatelessWidget {
   }
 }
 
-/// New, Confirmed and Out for delivery: columns from 840 px, a list on phones.
-class _LiveOrders extends StatelessWidget {
-  const _LiveOrders({required this.orders});
+enum _LiveFilter { all, placed, confirmed, out }
+
+/// One list with filter chips: All, New, Confirmed, Out for delivery. All
+/// is chosen every time the dashboard opens.
+class _LiveOrders extends StatefulWidget {
+  const _LiveOrders({required this.orders, required this.today});
   final List<Order> orders;
+  final String today;
+
+  @override
+  State<_LiveOrders> createState() => _LiveOrdersState();
+}
+
+class _LiveOrdersState extends State<_LiveOrders> {
+  static const _max = 8;
+  var _filter = _LiveFilter.all;
+
+  static OrderStatus? _status(_LiveFilter f) => switch (f) {
+    _LiveFilter.all => null,
+    _LiveFilter.placed => OrderStatus.placed,
+    _LiveFilter.confirmed => OrderStatus.confirmed,
+    _LiveFilter.out => OrderStatus.outForDelivery,
+  };
+
+  static String _label(_LiveFilter f) => switch (f) {
+    _LiveFilter.all => S.chipAll,
+    _LiveFilter.placed => S.groupNew,
+    _LiveFilter.confirmed => OrderStatus.confirmed.label,
+    _LiveFilter.out => OrderStatus.outForDelivery.label,
+  };
+
+  /// New (longest waiting first), then Out for delivery, then Confirmed.
+  static int _rank(OrderStatus s) => switch (s) {
+    OrderStatus.placed => 0,
+    OrderStatus.outForDelivery => 1,
+    _ => 2,
+  };
 
   @override
   Widget build(BuildContext context) {
-    if (orders.isEmpty) return const Text(S.noLiveOrders, style: AppText.body);
-    const groups = [OrderStatus.placed, OrderStatus.confirmed, OrderStatus.outForDelivery];
-    Widget group(OrderStatus status) {
-      final list = [
-        for (final o in orders)
-          if (o.status == status) o,
-      ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final all = [...widget.orders]
+      ..sort((a, b) {
+        final r = _rank(a.status).compareTo(_rank(b.status));
+        return r != 0 ? r : a.createdAt.compareTo(b.createdAt);
+      });
+    int count(_LiveFilter f) => f == _LiveFilter.all ? all.length : all.where((o) => o.status == _status(f)).length;
+    final list = _filter == _LiveFilter.all ? all : all.where((o) => o.status == _status(_filter)).toList();
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.medium;
+
+    final chips = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
         children: [
-          Semantics(
-            header: true,
-            container: true,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: Space.s),
-              child: Row(
-                children: [
-                  StatusChip(status: status),
-                  const SizedBox(width: Space.s),
-                  Text('${list.length}', style: AppText.tabular(AppText.label)),
-                ],
-              ),
+          for (final (i, f) in _LiveFilter.values.indexed) ...[
+            if (i > 0) const SizedBox(width: Space.s),
+            _LiveChip(
+              label: _label(f),
+              count: count(f),
+              selected: _filter == f,
+              alert: f == _LiveFilter.placed && count(f) > 0,
+              onTap: () => setState(() => _filter = f),
             ),
-          ),
-          if (list.isEmpty)
-            const Text(S.nothingHere, style: AppText.bodySmall)
-          else
-            Spaced(
-              gap: Space.m,
-              children: [for (final o in list) _LiveOrderCard(order: o)],
+          ],
+        ],
+      ),
+    );
+
+    final Widget body;
+    if (list.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.l),
+        child: Text(switch (_filter) {
+          _LiveFilter.all => S.noLiveOrders,
+          _LiveFilter.placed => S.noNewOrders,
+          _LiveFilter.confirmed => S.noConfirmedOrders,
+          _LiveFilter.out => S.noOutOrders,
+        }, style: AppText.body),
+      );
+    } else {
+      body = Spaced(
+        gap: Space.s,
+        children: [
+          for (final o in list.take(_max))
+            LayoutBuilder(
+              builder: (context, c) =>
+                  _LiveRow(order: o, phone: phone || c.maxWidth < Sizes.liveRowMin, today: widget.today),
+            ),
+          if (list.length > _max)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppButton.text(
+                label: S.seeAllNOrders(list.length),
+                onPressed: () => context.go(
+                  _filter == _LiveFilter.all
+                      ? '$adminRoot/orders'
+                      : '$adminRoot/orders?status=${switch (_filter) {
+                          _LiveFilter.placed => 'new',
+                          _LiveFilter.confirmed => 'confirmed',
+                          _ => 'out',
+                        }}',
+                ),
+              ),
             ),
         ],
       );
     }
 
-    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.expanded;
-    if (wide) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final (i, g) in groups.indexed) ...[
-            if (i > 0) const SizedBox(width: Space.l),
-            Expanded(child: group(g)),
-          ],
-        ],
-      );
-    }
-    return Spaced(
-      gap: Space.xl,
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final g in groups)
-          if (orders.any((o) => o.status == g)) group(g),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(header: true, child: const Text(S.liveOrders, style: AppText.title)),
+            ),
+            AppButton.text(label: S.seeAllOrders, onPressed: () => context.go('$adminRoot/orders')),
+          ],
+        ),
+        const SizedBox(height: Space.s),
+        chips,
+        const SizedBox(height: Space.l),
+        body,
       ],
     );
+    // On phones the rows are cards of their own, not inside another card.
+    return phone ? content : AppCard(child: content);
   }
 }
 
-class _LiveOrderCard extends ConsumerStatefulWidget {
-  const _LiveOrderCard({required this.order});
-  final Order order;
+class _LiveChip extends StatelessWidget {
+  const _LiveChip({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.alert,
+    required this.onTap,
+  });
+  final String label;
+  final int count;
+  final bool selected;
+  final bool alert;
+  final VoidCallback onTap;
 
   @override
-  ConsumerState<_LiveOrderCard> createState() => _LiveOrderCardState();
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: '$label, $count',
+    excludeSemantics: true,
+    child: Material(
+      color: selected ? AppColors.primaryContainer : AppColors.surface,
+      shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.primaryContainer : AppColors.outline)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Sizes.chip),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.l),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, style: AppText.label.copyWith(color: selected ? AppColors.primary : AppColors.text)),
+                const SizedBox(width: Space.s),
+                _CountBadge(
+                  count: count,
+                  color: alert ? AppColors.primary : AppColors.surfaceDim,
+                  fg: alert ? AppColors.onPrimary : AppColors.text,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
-class _LiveOrderCardState extends ConsumerState<_LiveOrderCard> {
+/// One order: number and status, customer and shop, total and time, and
+/// one button for the next step. A card with a full width button on phones.
+class _LiveRow extends ConsumerStatefulWidget {
+  const _LiveRow({required this.order, required this.phone, required this.today});
+  final Order order;
+  final bool phone;
+  final String today;
+
+  @override
+  ConsumerState<_LiveRow> createState() => _LiveRowState();
+}
+
+class _LiveRowState extends ConsumerState<_LiveRow> {
   bool _busy = false;
 
+  void _refresh() {
+    ref.invalidate(_liveOrdersListProvider);
+    ref.read(liveProvider.notifier).catchUp();
+  }
+
   Future<void> _next(OrderStatus next) async {
+    final o = widget.order;
     setState(() => _busy = true);
+    final before = o.status;
+    final repo = ref.read(adminRepoProvider);
     final ok = await runSave(
       context,
-      () => ref.read(adminRepoProvider).setStatus(widget.order.id, next),
-      done: S.statusUpdated,
+      () => repo.setStatus(o.id, next),
+      done: S.statusNow(o.orderNumber, next.label),
+      undo: () async {
+        await repo.setStatus(o.id, before).catchError((_) {});
+        _refresh();
+      },
     );
-    if (ok) {
-      ref.invalidate(_liveOrdersListProvider);
-      ref.read(liveProvider.notifier).catchUp();
-    }
+    if (ok) _refresh();
     if (mounted) setState(() => _busy = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final o = widget.order;
+    final isNew = o.status == OrderStatus.placed;
+    final open = '$adminRoot/orders/${o.id}';
     final next = o.status.next;
-    final nextLabel = switch (next) {
-      OrderStatus.confirmed => S.confirmOrder,
-      OrderStatus.outForDelivery => S.markOut,
-      _ => S.markDelivered,
-    };
-    return AppCard(
-      onTap: () => context.go('$adminRoot/orders/${o.id}'),
-      semanticLabel: '${o.orderNumber}, ${o.customerName}, ${formatPrice(o.total)}',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(o.orderNumber, style: AppText.itemTitle)),
-              PriceText(o.total, style: AppText.itemTitle),
-            ],
-          ),
-          Text(
-            '${o.customerName} · ${o.restaurantName}',
-            style: AppText.bodySmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: Space.s),
-          if (o.status == OrderStatus.placed)
-            WaitingTimer(since: o.createdAt)
-          else
-            Text(formatDateTime(o.createdAt), style: AppText.tabular(AppText.bodySmall)),
-          if (next != null) ...[
-            const SizedBox(height: Space.m),
-            AppButton.tonal(
-              label: nextLabel,
-              icon: next.icon,
-              loading: _busy,
-              semanticLabel: '${o.orderNumber}: $nextLabel',
-              onPressed: () => _next(next),
+    final day = isoDay(toPk(o.createdAt));
+    final yesterday = isoDay(pkNow().subtract(const Duration(days: 1)));
+
+    final Widget button;
+    if (isNew) {
+      button = AppButton(
+        label: S.open,
+        icon: AppIcons.open,
+        size: widget.phone ? AppButtonSize.main : AppButtonSize.normal,
+        expand: widget.phone,
+        semanticLabel: '${S.open} ${o.orderNumber}',
+        onPressed: () => context.go(open),
+      );
+    } else {
+      button = AppButton.outlined(
+        label: (next ?? o.status).actionLabel,
+        icon: next?.icon,
+        loading: _busy,
+        size: widget.phone ? AppButtonSize.main : AppButtonSize.normal,
+        expand: widget.phone,
+        semanticLabel: '${o.orderNumber}: ${(next ?? o.status).actionLabel}',
+        onPressed: next == null ? null : () => _next(next),
+      );
+    }
+
+    final Widget when = isNew
+        ? WaitingTimer(since: o.createdAt)
+        : day != widget.today
+        ? IconText(
+            icon: AppIcons.schedule,
+            text: day == yesterday ? S.sinceYesterday : S.sinceDay(DateFormat('d MMM').format(toPk(o.createdAt))),
+            color: AppColors.placedFg,
+            style: AppText.caption.copyWith(color: AppColors.placedFg),
+          )
+        : Text(formatClock(o.createdAt), style: AppText.tabular(AppText.caption));
+
+    final number = Text(o.orderNumber, style: AppText.itemTitle.copyWith(fontWeight: FontWeight.w700));
+    final total = PriceText(o.total, style: AppText.label.copyWith(fontWeight: FontWeight.w700));
+    final who = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(o.customerName, style: AppText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(
+          '${o.restaurantName} · ${S.itemsCount(o.itemCount)}',
+          style: AppText.caption,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+
+    final Widget content = widget.phone
+        ? Padding(
+            padding: const EdgeInsets.all(Space.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          number,
+                          const SizedBox(height: Space.xs),
+                          AdminStatusChip(status: o.status),
+                        ],
+                      ),
+                    ),
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [total, when]),
+                  ],
+                ),
+                const SizedBox(height: Space.m),
+                who,
+                const SizedBox(height: Space.m),
+                button,
+              ],
             ),
-          ],
-        ],
+          )
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.m, Space.m),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: Sizes.liveRowLead,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      number,
+                      const SizedBox(height: Space.xs),
+                      AdminStatusChip(status: o.status),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: Space.m),
+                Expanded(child: who),
+                const SizedBox(width: Space.m),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [total, when]),
+                const SizedBox(width: Space.l),
+                SizedBox(width: Sizes.liveRowButton, child: button),
+              ],
+            ),
+          );
+
+    return Semantics(
+      container: true,
+      child: Material(
+        color: isNew ? AppColors.newOrderBg : AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: Radii.cardAll,
+          side: BorderSide(color: isNew ? AppColors.newOrderFg : AppColors.divider),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.go(open),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ColoredBox(
+                  color: o.status.bar,
+                  child: const SizedBox(width: Sizes.statusBar),
+                ),
+                Expanded(child: content),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-class _Checklist extends StatelessWidget {
+/// The setup checklist while it isn't complete. It can be folded.
+class _Checklist extends StatefulWidget {
   const _Checklist({required this.steps});
   final List<(String, bool, String?)> steps;
 
   @override
+  State<_Checklist> createState() => _ChecklistState();
+}
+
+class _ChecklistState extends State<_Checklist> {
+  static const _key = 'ff_admin_setup_folded';
+  late bool _folded = prefs.getBool(_key) ?? true;
+
+  @override
   Widget build(BuildContext context) {
+    final steps = widget.steps;
     final done = steps.where((s) => s.$2).length;
     return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(title: S.setupTitle, subtitle: S.setupProgress(done, steps.length)),
-          for (final (label, ok, to) in steps)
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: Sizes.touch),
-              child: Row(
-                children: [
-                  Icon(
-                    ok ? AppIcons.delivered : AppIcons.radioOff,
-                    fill: ok ? 1 : 0,
-                    color: ok ? AppColors.deliveredFg : AppColors.outline,
-                  ),
-                  const SizedBox(width: Space.m),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: AppText.body.copyWith(
-                        color: ok ? AppColors.textMuted : AppColors.text,
-                        decoration: ok ? TextDecoration.lineThrough : null,
+          Semantics(
+            button: true,
+            expanded: !_folded,
+            child: InkWell(
+              onTap: () {
+                setState(() => _folded = !_folded);
+                prefs.setBool(_key, _folded);
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.m, Space.m),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(S.setupTitle, style: AppText.title),
+                          Text(S.setupProgress(done, steps.length), style: AppText.bodySmall),
+                        ],
                       ),
                     ),
-                  ),
-                  if (!ok && to != null) AppButton.text(label: S.doIt, onPressed: () => context.go(to)),
+                    Icon(_folded ? AppIcons.dropDown : AppIcons.dropUp, color: AppColors.textMuted),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (!_folded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.m, Space.m),
+              child: Column(
+                children: [
+                  for (final (label, ok, to) in steps)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: Sizes.touch),
+                      child: Row(
+                        children: [
+                          Icon(
+                            ok ? AppIcons.delivered : AppIcons.radioOff,
+                            fill: ok ? 1 : 0,
+                            color: ok ? AppColors.deliveredFg : AppColors.outline,
+                          ),
+                          const SizedBox(width: Space.m),
+                          Expanded(
+                            child: Text(
+                              label,
+                              style: AppText.body.copyWith(
+                                color: ok ? AppColors.textMuted : AppColors.text,
+                                decoration: ok ? TextDecoration.lineThrough : null,
+                              ),
+                            ),
+                          ),
+                          if (!ok && to != null) AppButton.text(label: S.doIt, onPressed: () => context.go(to)),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
