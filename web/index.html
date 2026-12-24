@@ -501,8 +501,15 @@ FattaFat mangwao.</h1>
     ]).then(function () { draw(); });
     get('store_types', 'select=id,name,icon,is_active,sort_order&is_active=eq.true&order=sort_order.asc,name.asc', 'types')
       .then(function (rows) { if (rows) { typeList = rows; draw(); } });
-    get('restaurant_list', 'select=*&order=sort_order.asc,name.asc', 'restaurants').then(function (rows) {
-      if (!rows) return;
+    // Customers see only shops with at least one available item (v1.4).
+    Promise.all([
+      get('restaurant_list', 'select=*&order=sort_order.asc,name.asc', 'restaurants'),
+      get('categories', 'select=restaurant_id,menu_items!inner(id)&menu_items.is_available=eq.true&menu_items.limit=1', 'shopsWithItems'),
+    ]).then(function (r) {
+      var rows = r[0], withItems = {};
+      if (!rows || !r[1]) return;
+      r[1].forEach(function (c) { withItems[c.restaurant_id] = true; });
+      rows = rows.filter(function (s) { return withItems[s.id]; });
       shops = rows.slice().sort(function (a, b) { return a.open_now === b.open_now ? a.sort_order - b.sort_order : (a.open_now ? -1 : 1); });
       draw();
     });

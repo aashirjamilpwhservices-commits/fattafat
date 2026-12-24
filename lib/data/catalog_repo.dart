@@ -34,16 +34,35 @@ class CatalogRepo {
     return rows.map(StoreType.fromJson).where((t) => t.isActive).toList();
   }
 
-  Future<List<RestaurantSummary>> restaurants() async {
-    final boot = await takeBootData('restaurants');
+  /// Shops with at least one available item: customers see only these
+  /// (v1.4), on Home, in search and in the category chips. One row per item
+  /// category that has an available item.
+  Future<Set<String>> shopsWithItems() async {
+    final boot = await takeBootData('shopsWithItems');
     final rows = boot is List
         ? boot.whereType<Map<String, dynamic>>().toList()
         : await supa
-              .from('restaurant_list')
-              .select()
-              .order('sort_order', ascending: true)
-              .order('name', ascending: true);
-    final list = rows.map(RestaurantSummary.fromJson).toList();
+              .from('categories')
+              .select('restaurant_id, menu_items!inner(id)')
+              .eq('menu_items.is_available', true)
+              .limit(1, referencedTable: 'menu_items');
+    return {for (final r in rows) r['restaurant_id'] as String};
+  }
+
+  Future<List<RestaurantSummary>> restaurants() async {
+    Future<List<Map<String, dynamic>>> fetch() async {
+      final boot = await takeBootData('restaurants');
+      return boot is List
+          ? boot.whereType<Map<String, dynamic>>().toList()
+          : await supa
+                .from('restaurant_list')
+                .select()
+                .order('sort_order', ascending: true)
+                .order('name', ascending: true);
+    }
+
+    final (rows, withItems) = await (fetch(), shopsWithItems()).wait;
+    final list = rows.map(RestaurantSummary.fromJson).where((r) => withItems.contains(r.id)).toList();
     // Open ones first, then sort_order.
     list.sort((a, b) {
       if (a.openNow != b.openNow) return a.openNow ? -1 : 1;
@@ -52,9 +71,19 @@ class CatalogRepo {
     return list;
   }
 
+  /// One shop for its page; null when customers can't see it (hidden, or no available item yet).
   Future<RestaurantSummary?> restaurant(String id) async {
-    final row = await supa.from('restaurant_list').select().eq('id', id).maybeSingle();
-    return row == null ? null : RestaurantSummary.fromJson(row);
+    final (row, items) = await (
+      supa.from('restaurant_list').select().eq('id', id).maybeSingle(),
+      supa
+          .from('categories')
+          .select('restaurant_id, menu_items!inner(id)')
+          .eq('restaurant_id', id)
+          .eq('menu_items.is_available', true)
+          .limit(1)
+          .limit(1, referencedTable: 'menu_items'),
+    ).wait;
+    return row == null || items.isEmpty ? null : RestaurantSummary.fromJson(row);
   }
 
   Future<List<Category>> categories(String restaurantId) async {

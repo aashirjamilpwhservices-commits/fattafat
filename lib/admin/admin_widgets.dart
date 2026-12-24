@@ -11,6 +11,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/feedback.dart';
 import '../widgets/food_image.dart';
+import '../widgets/form_frame.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import 'image_tools.dart';
@@ -30,7 +31,11 @@ class AdminPage extends StatelessWidget {
     this.children = const [],
     this.slivers,
     this.onRefresh,
+    this.bottomBar,
   });
+
+  /// A form's [FormBar]: fixed at the bottom, never scrolled away.
+  final Widget? bottomBar;
 
   /// Null when the page draws its own heading, as the dashboard does.
   final String? title;
@@ -41,15 +46,19 @@ class AdminPage extends StatelessWidget {
   final Future<void> Function()? onRefresh;
 
   @override
-  Widget build(BuildContext context) => PageScaffold(
-    title: title,
-    subtitle: subtitle,
-    actions: actions,
-    maxWidth: Sizes.adminMaxWidth,
-    slivers: slivers,
-    onRefresh: onRefresh,
-    children: children,
-  );
+  Widget build(BuildContext context) {
+    final page = PageScaffold(
+      title: title,
+      subtitle: subtitle,
+      actions: actions,
+      maxWidth: Sizes.adminMaxWidth,
+      slivers: slivers,
+      onRefresh: onRefresh,
+      bottomBar: bottomBar,
+      children: children,
+    );
+    return bottomBar == null ? page : ToastInset(height: Sizes.formBarHeight, child: page);
+  }
 }
 
 /// Skeleton list for admin pages.

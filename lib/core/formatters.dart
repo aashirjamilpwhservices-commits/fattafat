@@ -126,3 +126,10 @@ String? shownUnit(String? unit) {
   final u = unit?.trim() ?? '';
   return u.isEmpty || isNumberOnlyUnit(u) ? null : u;
 }
+
+/// Two names count as the same when they match without capitals and spaces:
+/// "Zaiqa", "zaiqa " and "ZAI QA".
+bool sameName(String a, String b) {
+  String n(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+  return n(a).isNotEmpty && n(a) == n(b);
+}

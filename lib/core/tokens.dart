@@ -19,6 +19,9 @@ abstract final class AppColors {
   static const outline = Color(0xFF857B78);
   static const divider = Color(0xFFE7E1DF);
 
+  /// An arrow or button that can't be used right now.
+  static const disabled = Color(0xFFBDB4B1);
+
   /// The light band of the loading shimmer. The only gradient in the app.
   static const shimmerLight = Color(0xFFFFFFFF);
 
@@ -126,6 +129,12 @@ abstract final class Sizes {
 
   /// See shops in the hero's white bar: the Small button with a little more room.
   static const double heroButtonPad = 16;
+
+  /// Below this width a form's bar puts Delete under the other buttons.
+  static const double formBarStack = 480;
+
+  /// Height of a page's bar of buttons, kept free for the "Saved" message.
+  static const double formBarHeight = buttonNormal + Space.m * 2;
   static const double buttonPadNormal = 20;
   static const double buttonPadMain = 24;
 

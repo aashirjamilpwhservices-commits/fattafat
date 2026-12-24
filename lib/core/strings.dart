@@ -525,19 +525,23 @@ abstract final class S {
   static String distanceKm(String km) => '$km km from the start point';
   static const openInGoogleMaps = 'Open in Google Maps';
 
-  // Admin: shop types
-  static const shopType = 'Shop type';
-  static const chooseShopType = 'Choose a shop type';
-  static const addShopType = 'Add type';
-  static const editShopType = 'Edit shop type';
-  static const shopTypeName = 'Name';
-  static const shopTypeNameHint = 'Grocery, Crockery, Garments';
+  // Admin: shop categories (Garments) hold shops (Khan Garments), which hold
+  // item categories (Shirts), which hold items (Blue shirt). Database names
+  // still say "store type".
+  static const shopType = 'Shop category';
+  static const chooseShopType = 'Choose a shop category';
+  static const addShopType = 'Add shop category';
+  static const editShopType = 'Edit shop category';
+  static const shopTypeName = 'Category name';
+  static const shopTypeNameHint = 'For example: Restaurants, Garments, Grocery';
   static const icon = 'Icon';
-  static const shopTypeActiveHelp = 'Turning a type off hides its shops.';
-  static const noShopTypes = 'No shop types yet';
+  static const shopTypeActiveHelp = 'Turn off to hide this category and its shops';
+  static const shopsPageHelp = 'Choose a category to see its shops.';
+  static const typeHiddenBanner = "This category is hidden. Customers can't see its shops.";
+  static const noShopTypes = 'No shop categories yet';
   static String typeHasShops(String type, int n) =>
       '$type has ${n == 1 ? '1 shop' : '$n shops'}. Move or delete ${n == 1 ? 'it' : 'them'} first.';
-  static const typeNoShops = 'No shop uses this type. This can\'t be undone.';
+  static const typeNoShops = 'No shop is in this category. This can\'t be undone.';
   static const unitLabel = 'Size or pack';
   static const unitLabelHelp = 'For example 1 kg, 500 ml or 6 pieces';
   static const unitNumberOnly = 'Add what the number means, such as 8 pieces';
@@ -564,11 +568,11 @@ abstract final class S {
   static const noItemsMatch = 'No items match';
   static const hiddenShop = 'Hidden shop';
   static String changePriceOf(String name) => 'Change the price of $name';
-  static const noCategoriesYet = 'This shop has no categories yet.';
+  static const noCategoriesYet = 'This shop has no item categories yet.';
   static const shopField = 'Shop';
-  static const categoryField = 'Category';
+  static const categoryField = 'Item category';
   static const chooseShop = 'Choose a shop';
-  static const chooseCategory = 'Choose a category';
+  static const chooseCategory = 'Choose an item category';
   static const continueLabel = 'Continue';
   static const addPhotoHint = 'Add photo';
   static const nameTaken = 'That name is already used.';
@@ -707,7 +711,7 @@ abstract final class S {
       "Items can't be edited. If something ran out, cancel and ask the customer to order again.";
   static const orderNotFound = "We couldn't find this order";
   static const shopNotFound = "We couldn't find this shop. It may have been deleted.";
-  static const typeNotFound = "We couldn't find this shop type. It may have been deleted.";
+  static const typeNotFound = "We couldn't find this shop category. It may have been deleted.";
   static const noteLabel = 'Note';
   static const landmarkLabel = 'Landmark';
   static String riderText({
@@ -741,55 +745,70 @@ abstract final class S {
   static const findShopByName = 'Find a shop by name';
   static const noShopFound = 'No shop with that name';
   static String shopCount(int n) => n == 1 ? '1 shop' : '$n shops';
-  static const typeOn = 'On';
-  static const typeOff = 'Off';
-  static const turnOffType = 'Turn off';
-  static const turnOnType = 'Turn on';
   static const breadcrumbs = 'You are here';
   static const tabItems = 'Items';
   static const tabDetails = 'Details';
-  static const newShop = 'New shop';
-  static const noTypeShops = 'Shops without a type';
-  static String noShopsInType(String type) => 'No shops in $type yet';
-  static const shopSaved = 'Shop saved. Now add what it sells.';
-  static const addFirstItem = 'Add the first item';
+  static const noTypeShops = 'Shops without a category';
   static const addShop = 'Add shop';
-  static const editType = 'Edit type';
+  static const editType = 'Edit category';
+  static const shopName = 'Shop name';
+  static const shopNameHint = 'For example: Khan Garments';
   static const moveEarlier = 'Move earlier';
   static const moveLater = 'Move later';
 
-  /// "Add restaurant", "Add bakery" from the type's name; "Add shop" otherwise.
-  static String addOfType(String typeName) {
-    final n = typeName.trim().toLowerCase();
-    const known = {
-      'restaurants': 'restaurant',
-      'bakeries': 'bakery',
-      'supermarkets': 'supermarket',
-      'marts': 'mart',
-      'pharmacies': 'pharmacy',
-      'groceries': 'grocery shop',
-      'grocery': 'grocery shop',
-      'sweets': 'sweet shop',
-      'cafes': 'cafe',
-      'cafés': 'café',
-      'butchers': 'butcher',
-      'general stores': 'general store',
-      'medical stores': 'medical store',
-      'fruit and vegetables': 'fruit shop',
-      'shops': 'shop',
-    };
-    var one = known[n];
-    if (one == null && RegExp(r'^[a-z]+$').hasMatch(n) && n.length > 3) {
-      if (n.endsWith('ies')) {
-        one = '${n.substring(0, n.length - 3)}y';
-      } else if (RegExp(r'(s|sh|ch|x)es$').hasMatch(n)) {
-        one = n.substring(0, n.length - 2);
-      } else if (n.endsWith('s') && !n.endsWith('ss')) {
-        one = n.substring(0, n.length - 1);
-      }
-    }
-    return one == null ? addShop : 'Add $one';
+  /// Words that already name a place, such as Restaurants or Super stores.
+  static const _places = {
+    'restaurant',
+    'hotel',
+    'bakery',
+    'cafe',
+    'café',
+    'store',
+    'shop',
+    'mart',
+    'supermarket',
+    'pharmacy',
+    'dhaba',
+    'salon',
+  };
+  static String _plural(String w) => w.length > 1 && w.endsWith('y') && !'aeiou'.contains(w[w.length - 2])
+      ? '${w.substring(0, w.length - 1)}ies'
+      : '${w}s';
+
+  /// A word in capitals (ABC) stays; every other word in small letters.
+  static String _small(String w) => w.length > 1 && w == w.toUpperCase() && w != w.toLowerCase() ? w : w.toLowerCase();
+
+  /// What one shop of a shop category is called, and many of them, decided
+  /// by the category's last word: Restaurants → (restaurant, restaurants),
+  /// Super stores → (super store, super stores), Garments → (garments shop,
+  /// garments shops).
+  static (String, String) shopNoun(String category) {
+    final words = category.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map(_small).toList();
+    if (words.isEmpty) return ('shop', 'shops');
+    final last = words.last.toLowerCase();
+    final place = _places.contains(last) ? last : _places.where((p) => _plural(p) == last).firstOrNull;
+    final head = words.sublist(0, words.length - 1);
+    if (place != null) return ([...head, place].join(' '), [...head, _plural(place)].join(' '));
+    final name = words.join(' ');
+    return ('$name shop', '$name shops');
   }
+
+  /// The add button and the adding page's title: "Add restaurant", "Add garments shop".
+  static String addOfType(String category) => 'Add ${shopNoun(category).$1}';
+  static String noShopsInType(String category) => 'No ${shopNoun(category).$2} yet';
+  static String shopTypeAdded(String category) => '$category was added. Now add the first ${shopNoun(category).$1}.';
+  static String shopAdded(String shop) => '$shop was added. Now add what it sells.';
+  static const stepAddItemCategory = 'Add an item category';
+  static const stepAddItem = 'Add an item';
+  static const noItemsHidden = "No items yet. Customers can't see it.";
+  static String sameNameThere(String name, String place) => 'There is already a $name in $place. Add another one?';
+  static const addAnother = 'Add another';
+  static const changeName = 'Change the name';
+  static const checkMarkedFields = 'Check the marked fields';
+  static const leaveWithoutSaving = 'Leave without saving?';
+  static const keepEditing = 'Keep editing';
+  static const leave = 'Leave';
+  static const priceAbove0 = 'Enter a price above 0';
 
   static const openToday = 'Open today';
   static const openTodayHelp = 'Turn off to pause orders for today';
@@ -817,9 +836,10 @@ abstract final class S {
   static String cantDeleteNow(String n) => '"$n" can\'t be deleted now';
   static String wasDeleted(String n) => '$n was deleted';
   static const cantUndo = 'This can\'t be undone.';
-  static String _count(int n, String one) => n == 1 ? '1 $one' : '$n ${one == 'category' ? 'categories' : '${one}s'}';
+  static String _count(int n, String one) =>
+      n == 1 ? '1 $one' : '$n ${one == 'item category' ? 'item categories' : '${one}s'}';
   static String _catsAndItems(int cats, int items) =>
-      [if (cats > 0) _count(cats, 'category'), if (items > 0) _count(items, 'item')].join(' and ');
+      [if (cats > 0) _count(cats, 'item category'), if (items > 0) _count(items, 'item')].join(' and ');
   static String shopNoOrders(int cats, int items) {
     final what = _catsAndItems(cats, items);
     return 'This shop has no orders yet. ${what.isEmpty ? '' : 'Its $what will be deleted too. '}$cantUndo';
@@ -861,9 +881,10 @@ abstract final class S {
   static const enterNumber = 'Enter a number';
 
   // Admin: menu
-  static const addCategory = 'Add category';
-  static const editCategory = 'Edit category';
-  static const categoryName = 'Category name';
+  static const addCategory = 'Add item category';
+  static const editCategory = 'Edit item category';
+  static const categoryName = 'Item category name';
+  static const categoryNameHint = 'For example: Shirts';
   static const addItemTitle = 'Add item';
   static const editItem = 'Edit item';
   static const itemName = 'Item name';
@@ -871,11 +892,11 @@ abstract final class S {
   static const description = 'Description';
   static const available = 'Available';
   static const saveAndAddAnother = 'Save and add another';
-  static const noCategories = 'No categories yet. Add one, such as Karahi, Cakes or Shirts.';
-  static const noItemsInCategory = 'No items in this category yet';
+  static const noCategories = 'No item categories yet. Add one, such as Karahi, Cakes or Shirts.';
+  static const noItemsInCategory = 'No items here yet';
   static const moveUp = 'Move up';
   static const moveDown = 'Move down';
-  static const section = 'Category';
+  static const section = 'Item category';
   static String itemsCount(int n) => n == 1 ? '1 item' : '$n items';
   static String itemsSaved(int n) => n == 1 ? '1 item saved' : '$n items saved';
 

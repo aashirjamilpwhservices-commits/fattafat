@@ -13,8 +13,8 @@ import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/async_view.dart';
 import '../widgets/feedback.dart';
+import '../widgets/form_frame.dart';
 import '../widgets/layout.dart';
-import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_widgets.dart';
 import 'delete_dialogs.dart';
@@ -23,111 +23,223 @@ import 'delete_dialogs.dart';
 String shopPath(Restaurant r, {String? tab}) =>
     '$adminRoot/shops/${r.storeTypeId ?? 'none'}/${r.id}${tab == null ? '' : '?tab=$tab'}';
 
-/// A shop's sections and items: the Items tab of one shop.
+/// A shop's item categories and items: the Items tab of one shop.
 class ShopItemsEditor extends ConsumerStatefulWidget {
-  const ShopItemsEditor({super.key, required this.restaurantId, this.startAdding = false});
+  const ShopItemsEditor({super.key, required this.restaurantId, required this.shopName, this.justAdded = false});
   final String restaurantId;
+  final String shopName;
 
-  /// "Add the first item": opens Add section (if there is none) and then Add item.
-  final bool startAdding;
+  /// Added in this visit: "… was added. Now add what it sells."
+  final bool justAdded;
 
   @override
   ConsumerState<ShopItemsEditor> createState() => _ShopItemsEditorState();
 }
 
 class _ShopItemsEditorState extends ConsumerState<ShopItemsEditor> {
-  late bool _pendingAdd = widget.startAdding;
   String get restaurantId => widget.restaurantId;
 
-  Future<void> _startAdding(AdminMenu menu) async {
-    var cats = menu.categories;
-    if (cats.isEmpty) {
-      await _editCategory(context, ref, null, 0);
-      cats = (await ref.read(adminMenuProvider(restaurantId).future)).categories;
-      if (cats.isEmpty || !mounted) return;
-    }
-    final saved = await AppDialog.show<bool>(
+  void _reload() {
+    ref.invalidate(adminMenuProvider(restaurantId));
+    ref.invalidate(adminShopsWithItemsProvider);
+    ref.invalidate(adminAllItemsProvider);
+  }
+
+  Future<void> _addItem(AdminMenu menu) async {
+    final cats = menu.categories;
+    if (cats.isEmpty) return;
+    var saved = false;
+    await AppDialog.form<void>(
       context,
       title: S.addItemTitle,
-      builder: (_) =>
-          ItemForm(categoryId: cats.first.id, categories: cats, nextSort: menu.itemsIn(cats.first.id).length),
+      builder: (_) => ItemForm(
+        categoryId: cats.first.id,
+        categories: cats,
+        nextSort: menu.itemsIn(cats.first.id).length,
+        onSaved: () => saved = true,
+      ),
     );
-    if (saved == true) ref.invalidate(adminMenuProvider(restaurantId));
+    // However the dialog was closed, show what was saved.
+    if (saved) _reload();
   }
 
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(adminMenuProvider(restaurantId));
-    if (_pendingAdd && async.hasValue) {
-      _pendingAdd = false;
-      final menu = async.requireValue;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _startAdding(menu);
-      });
-    }
-    void reload() => ref.invalidate(adminMenuProvider(restaurantId));
     final repo = ref.read(adminRepoProvider);
 
     return AsyncView(
       value: async,
-      onRetry: reload,
+      onRetry: _reload,
       loading: const AdminListSkeleton(),
       data: (menu) {
         final cats = menu.categories;
+        final empty = menu.items.isEmpty;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AppButton.tonal(
-                label: S.addCategory,
-                icon: AppIcons.add,
-                onPressed: () => _editCategory(context, ref, null, cats.length),
+            if (empty) ...[
+              _FirstSteps(
+                title: widget.justAdded ? S.shopAdded(widget.shopName) : S.noItemsHidden,
+                warning: !widget.justAdded,
+                hasCategory: cats.isNotEmpty,
+                onAddCategory: () => _editCategory(context, ref, null, cats),
+                onAddItem: () => _addItem(menu),
               ),
-            ),
-            const SizedBox(height: Space.l),
-            if (cats.isEmpty)
-              const EmptyState(icon: AppIcons.menuBook, message: S.noCategories)
-            else
-              for (var ci = 0; ci < cats.length; ci++) ...[
-                if (ci > 0) const SizedBox(height: Space.xl),
-                _CategoryBlock(
-                  category: cats[ci],
-                  items: menu.itemsIn(cats[ci].id),
-                  allCategories: cats,
-                  onUp: ci == 0
-                      ? null
-                      : () async {
-                          final ids = cats.map((c) => c.id).toList();
-                          ids.insert(ci - 1, ids.removeAt(ci));
-                          await runSave(context, () => repo.reorder('categories', ids));
-                          reload();
-                        },
-                  onDown: ci == cats.length - 1
-                      ? null
-                      : () async {
-                          final ids = cats.map((c) => c.id).toList();
-                          ids.insert(ci + 1, ids.removeAt(ci));
-                          await runSave(context, () => repo.reorder('categories', ids));
-                          reload();
-                        },
-                  onEdit: () => _editCategory(context, ref, cats[ci], cats.length),
-                  onChanged: reload,
+              const SizedBox(height: Space.xl),
+            ],
+            if (cats.isNotEmpty) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppButton.tonal(
+                  label: S.addCategory,
+                  icon: AppIcons.add,
+                  onPressed: () => _editCategory(context, ref, null, cats),
                 ),
-              ],
+              ),
+              const SizedBox(height: Space.l),
+            ],
+            for (var ci = 0; ci < cats.length; ci++) ...[
+              if (ci > 0) const SizedBox(height: Space.xl),
+              _CategoryBlock(
+                category: cats[ci],
+                items: menu.itemsIn(cats[ci].id),
+                allCategories: cats,
+                onUp: ci == 0
+                    ? null
+                    : () async {
+                        final ids = cats.map((c) => c.id).toList();
+                        ids.insert(ci - 1, ids.removeAt(ci));
+                        await runSave(context, () => repo.reorder('categories', ids));
+                        _reload();
+                      },
+                onDown: ci == cats.length - 1
+                    ? null
+                    : () async {
+                        final ids = cats.map((c) => c.id).toList();
+                        ids.insert(ci + 1, ids.removeAt(ci));
+                        await runSave(context, () => repo.reorder('categories', ids));
+                        _reload();
+                      },
+                onEdit: () => _editCategory(context, ref, cats[ci], cats),
+                onChanged: _reload,
+              ),
+            ],
           ],
         );
       },
     );
   }
 
-  Future<void> _editCategory(BuildContext context, WidgetRef ref, Category? c, int count) async {
-    final saved = await AppDialog.show<bool>(
+  Future<void> _editCategory(BuildContext context, WidgetRef ref, Category? c, List<Category> all) async {
+    var changed = false;
+    await AppDialog.form<void>(
       context,
       title: c == null ? S.addCategory : S.editCategory,
-      builder: (_) => CategoryForm(restaurantId: restaurantId, category: c, nextSort: count),
+      builder: (_) => CategoryForm(
+        restaurantId: restaurantId,
+        shopName: widget.shopName,
+        category: c,
+        siblings: all,
+        nextSort: all.length,
+        onSaved: () => changed = true,
+      ),
     );
-    if (saved == true) ref.invalidate(adminMenuProvider(restaurantId));
+    if (changed) _reload();
+  }
+}
+
+/// A new or empty shop: the two steps to its first item. Step 2 is active
+/// once there is an item category.
+class _FirstSteps extends StatelessWidget {
+  const _FirstSteps({
+    required this.title,
+    required this.warning,
+    required this.hasCategory,
+    required this.onAddCategory,
+    required this.onAddItem,
+  });
+  final String title;
+  final bool warning;
+  final bool hasCategory;
+  final VoidCallback onAddCategory;
+  final VoidCallback onAddItem;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget step(int n, String text, {required bool done, required bool active, required Widget button}) => Padding(
+      padding: const EdgeInsets.only(top: Space.m),
+      child: Row(
+        children: [
+          Container(
+            width: Sizes.stepDot,
+            height: Sizes.stepDot,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: done ? AppColors.deliveredFg : (active ? AppColors.primary : AppColors.surface),
+              border: Border.all(
+                color: done ? AppColors.deliveredFg : (active ? AppColors.primary : AppColors.disabled),
+              ),
+            ),
+            child: done
+                ? const Icon(AppIcons.check, size: Sizes.iconSmall, color: AppColors.onPrimary)
+                : Text('$n', style: AppText.label.copyWith(color: active ? AppColors.onPrimary : AppColors.textMuted)),
+          ),
+          const SizedBox(width: Space.m),
+          Expanded(
+            child: Text(
+              text,
+              style: AppText.itemTitle.copyWith(color: active || done ? AppColors.text : AppColors.textMuted),
+            ),
+          ),
+          const SizedBox(width: Space.s),
+          button,
+        ],
+      ),
+    );
+    return AppCard(
+      color: warning ? AppColors.placedBg : AppColors.deliveredBg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                warning ? AppIcons.warning : AppIcons.check,
+                color: warning ? AppColors.placedFg : AppColors.deliveredFg,
+              ),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    title,
+                    style: AppText.title.copyWith(color: warning ? AppColors.placedFg : AppColors.deliveredFg),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          step(
+            1,
+            S.stepAddItemCategory,
+            done: hasCategory,
+            active: !hasCategory,
+            button: hasCategory
+                ? const SizedBox.shrink()
+                : AppButton(label: S.addCategory, icon: AppIcons.add, onPressed: onAddCategory),
+          ),
+          step(
+            2,
+            S.stepAddItem,
+            done: false,
+            active: hasCategory,
+            button: AppButton(label: S.addItemTitle, icon: AppIcons.add, onPressed: hasCategory ? onAddItem : null),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -262,20 +374,44 @@ class _CategoryBlock extends ConsumerWidget {
   }
 
   Future<void> _editItem(BuildContext context, WidgetRef ref, MenuItem? item) async {
-    final saved = await AppDialog.show<bool>(
+    var saved = false;
+    await AppDialog.form<void>(
       context,
       title: item == null ? S.addItemTitle : S.editItem,
-      builder: (_) => ItemForm(item: item, categoryId: category.id, categories: allCategories, nextSort: items.length),
+      builder: (_) => ItemForm(
+        item: item,
+        categoryId: category.id,
+        categories: allCategories,
+        nextSort: items.length,
+        onSaved: () => saved = true,
+      ),
     );
-    if (saved == true) onChanged();
+    // However the dialog was closed (Done, Esc or a click outside), show what was saved.
+    if (saved) onChanged();
   }
 }
 
+/// Add or edit an item category of one shop.
 class CategoryForm extends ConsumerStatefulWidget {
-  const CategoryForm({super.key, required this.restaurantId, this.category, required this.nextSort});
+  const CategoryForm({
+    super.key,
+    required this.restaurantId,
+    this.shopName,
+    this.category,
+    this.siblings = const [],
+    required this.nextSort,
+    this.onSaved,
+  });
   final String restaurantId;
+  final String? shopName;
   final Category? category;
+
+  /// The shop's item categories, to warn about the same name twice.
+  final List<Category> siblings;
   final int nextSort;
+
+  /// Called once it is saved or deleted, however the dialog closes.
+  final VoidCallback? onSaved;
 
   @override
   ConsumerState<CategoryForm> createState() => CategoryFormState();
@@ -283,29 +419,60 @@ class CategoryForm extends ConsumerStatefulWidget {
 
 class CategoryFormState extends ConsumerState<CategoryForm> {
   late final _name = TextEditingController(text: widget.category?.name ?? '');
+  final _focus = FocusNode();
   String? _err;
   bool _busy = false;
+
+  bool get _dirty => _name.text.trim() != (widget.category?.name ?? '');
+
+  @override
+  void initState() {
+    super.initState();
+    _name.addListener(() {
+      if (_err != null && _name.text.trim().isNotEmpty) _err = null;
+      setState(() {});
+    });
+  }
 
   @override
   void dispose() {
     _name.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    setState(() => _err = _name.text.trim().isEmpty ? S.required : null);
-    if (_err != null) return;
+    final name = _name.text.trim();
+    setState(() => _err = name.isEmpty ? S.required : null);
+    if (_err != null) return focusField(_focus);
+    final c = widget.category;
+    if (c == null || !sameName(c.name, name)) {
+      final twin = widget.siblings.where((x) => x.id != c?.id && sameName(x.name, name)).firstOrNull;
+      if (twin != null) {
+        final go = await AppDialog.confirm(
+          context,
+          title: S.sameNameThere(twin.name, widget.shopName ?? S.shopField),
+          confirmLabel: S.addAnother,
+          cancelLabel: S.changeName,
+        );
+        if (!mounted) return;
+        if (!go) return focusField(_focus);
+      }
+    }
     setState(() => _busy = true);
     final ok = await runSave(
       context,
       () => ref.read(adminRepoProvider).saveCategory(widget.category?.id, {
-        'name': _name.text.trim(),
+        'name': name,
         if (widget.category == null) ...{'restaurant_id': widget.restaurantId, 'sort_order': widget.nextSort},
       }),
     );
     if (!mounted) return;
     setState(() => _busy = false);
-    if (ok) Navigator.of(context).pop(true);
+    if (ok) {
+      widget.onSaved?.call();
+      Navigator.of(context).pop(true);
+    }
   }
 
   Future<void> _delete() async {
@@ -313,48 +480,58 @@ class CategoryFormState extends ConsumerState<CategoryForm> {
     final menu = await ref.read(adminMenuProvider(widget.restaurantId).future);
     if (!mounted) return;
     final ok = await deleteCategory(context, ref, c, menu.itemsIn(c.id));
-    if (ok && mounted) Navigator.of(context).pop(true);
+    if (ok && mounted) {
+      widget.onSaved?.call();
+      Navigator.of(context).pop(true);
+    }
   }
 
   @override
-  Widget build(BuildContext context) => Spaced(
-    gap: Space.fieldToField,
-    children: [
-      AppTextField(
-        label: S.categoryName,
-        controller: _name,
-        error: _err,
-        maxLength: 60,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        onSubmitted: (_) => _save(),
-      ),
-      Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        spacing: Space.s,
-        runSpacing: Space.s,
-        children: [
-          if (widget.category != null)
-            AppButton.text(label: S.deleteNamed(widget.category!.name), icon: AppIcons.delete, onPressed: _delete),
-          Wrap(
-            spacing: Space.s,
-            children: [
-              AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop(false)),
-              AppButton(label: S.save, loading: _busy, onPressed: _save),
-            ],
-          ),
-        ],
-      ),
-    ],
+  Widget build(BuildContext context) => DialogForm(
+    dirty: _dirty,
+    body: AppTextField(
+      label: S.categoryName,
+      hint: S.categoryNameHint,
+      controller: _name,
+      focusNode: _focus,
+      error: _err,
+      maxLength: 60,
+      autofocus: true,
+      textCapitalization: TextCapitalization.words,
+      onSubmitted: (_) => _save(),
+    ),
+    bar: FormBar(
+      error: _err == null ? null : S.checkMarkedFields,
+      leading: widget.category == null
+          ? null
+          : AppButton.text(label: S.deleteNamed(widget.category!.name), icon: AppIcons.delete, onPressed: _delete),
+      buttons: [
+        AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).maybePop()),
+        AppButton(label: S.save, loading: _busy, onPressed: _save),
+      ],
+    ),
   );
 }
 
+/// Add or edit one item. "Save and add another" keeps the dialog open for
+/// the next item.
 class ItemForm extends ConsumerStatefulWidget {
-  const ItemForm({super.key, this.item, required this.categoryId, required this.categories, required this.nextSort});
+  const ItemForm({
+    super.key,
+    this.item,
+    required this.categoryId,
+    required this.categories,
+    required this.nextSort,
+    this.onSaved,
+  });
   final MenuItem? item;
   final String categoryId;
   final List<Category> categories;
   final int nextSort;
+
+  /// Called after every saved or deleted item, so the list can load again
+  /// however the dialog closes.
+  final VoidCallback? onSaved;
 
   @override
   ConsumerState<ItemForm> createState() => ItemFormState();
@@ -366,7 +543,8 @@ class ItemFormState extends ConsumerState<ItemForm> {
   late final _desc = TextEditingController(text: widget.item?.description ?? '');
   late final _unit = TextEditingController(text: widget.item?.unitLabel ?? '');
   late bool _featured = widget.item?.isFeatured ?? false;
-  final _nameFocus = FocusNode();
+  final _nameFocus = FocusNode(), _priceFocus = FocusNode(), _unitFocus = FocusNode();
+  final _scroll = ScrollController();
   late String _categoryId = widget.item?.categoryId ?? widget.categoryId;
   late bool _available = widget.item?.isAvailable ?? true;
   late String? _image = widget.item?.imageUrl;
@@ -378,6 +556,52 @@ class ItemFormState extends ConsumerState<ItemForm> {
 
   static String _plain(num n) => n == n.roundToDouble() ? '${n.round()}' : '$n';
 
+  List<Object?> get _values => [
+    _name.text.trim(),
+    _price.text.trim(),
+    _desc.text.trim(),
+    _unit.text.trim(),
+    _featured,
+    _categoryId,
+    _available,
+    _image,
+  ];
+
+  /// The values a fresh form starts with (and returns to after "Save and add another").
+  late List<Object?> _start = [..._values];
+
+  bool get _dirty {
+    final now = _values;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i] != _start[i]) return true;
+    }
+    return false;
+  }
+
+  bool get _empty =>
+      _name.text.trim().isEmpty && _price.text.trim().isEmpty && _desc.text.trim().isEmpty && _unit.text.trim().isEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _start;
+    // A field's message goes as soon as its value is right.
+    _name.addListener(() {
+      if (_nameErr != null && _name.text.trim().isNotEmpty) _nameErr = null;
+      setState(() {});
+    });
+    _price.addListener(() {
+      final p = num.tryParse(_price.text);
+      if (_priceErr != null && p != null && p > 0) _priceErr = null;
+      setState(() {});
+    });
+    _unit.addListener(() {
+      if (_unitErr != null && !isNumberOnlyUnit(_unit.text.trim())) _unitErr = null;
+      setState(() {});
+    });
+    _desc.addListener(() => setState(() {}));
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -385,17 +609,30 @@ class ItemFormState extends ConsumerState<ItemForm> {
     _desc.dispose();
     _unit.dispose();
     _nameFocus.dispose();
+    _priceFocus.dispose();
+    _unitFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   Future<void> _save({bool another = false}) async {
+    // After "Save and add another", Save on an empty form just closes.
+    if (!another && widget.item == null && _added > 0 && _empty) {
+      Navigator.of(context).pop(true);
+      return;
+    }
     final price = num.tryParse(_price.text);
     setState(() {
       _nameErr = _name.text.trim().isEmpty ? S.required : null;
-      _priceErr = price == null || price < 0 ? S.enterNumber : null;
+      _priceErr = price == null ? S.enterNumber : (price <= 0 ? S.priceAbove0 : null);
       _unitErr = isNumberOnlyUnit(_unit.text.trim()) ? S.unitNumberOnly : null;
     });
-    if (_nameErr != null || _priceErr != null || _unitErr != null) return;
+    final first = [
+      if (_nameErr != null) _nameFocus,
+      if (_priceErr != null) _priceFocus,
+      if (_unitErr != null) _unitFocus,
+    ].firstOrNull;
+    if (first != null) return focusField(first);
     setState(() => _busy = true);
     final repo = ref.read(adminRepoProvider);
     final item = widget.item;
@@ -429,6 +666,7 @@ class ItemFormState extends ConsumerState<ItemForm> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
+    widget.onSaved?.call();
     if (another) {
       setState(() {
         _added++;
@@ -441,8 +679,14 @@ class ItemFormState extends ConsumerState<ItemForm> {
         _image = null;
         _uploaded.clear();
         _available = true;
+        _start = [..._values];
       });
-      _nameFocus.requestFocus();
+      // Back to the top, ready for the next item's name.
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+      // After the buttons have settled, or the pressed button takes focus back.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _nameFocus.requestFocus();
+      });
     } else {
       Navigator.of(context).pop(true);
     }
@@ -450,87 +694,101 @@ class ItemFormState extends ConsumerState<ItemForm> {
 
   Future<void> _delete() async {
     final ok = await deleteItem(context, ref, widget.item!);
-    if (ok && mounted) Navigator.of(context).pop(true);
+    if (ok && mounted) {
+      widget.onSaved?.call();
+      Navigator.of(context).pop(true);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final isNew = widget.item == null;
-    return Spaced(
-      gap: Space.fieldToField,
-      children: [
-        AppTextField(
-          label: S.itemName,
-          controller: _name,
-          focusNode: _nameFocus,
-          error: _nameErr,
-          maxLength: 80,
-          autofocus: isNew,
-          textCapitalization: TextCapitalization.sentences,
-        ),
-        AppTextField(
-          label: S.price,
-          controller: _price,
-          error: _priceErr,
-          prefixText: 'Rs ',
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: decimalOnly,
-        ),
-        AppTextField(
-          label: S.unitLabel,
-          controller: _unit,
-          optional: true,
-          helper: S.unitLabelHelp,
-          error: _unitErr ?? (isNumberOnlyUnit(widget.item?.unitLabel) ? S.unitNumberOnly : null),
-          maxLength: 30,
-        ),
-        AppTextField(label: S.description, controller: _desc, optional: true, maxLines: 3, minLines: 2, maxLength: 200),
-        if (widget.categories.length > 1)
-          AppDropdown<String>(
-            label: S.section,
-            value: _categoryId,
-            items: [for (final c in widget.categories) DropdownMenuItem(value: c.id, child: Text(c.name))],
-            onChanged: (v) => setState(() => _categoryId = v ?? _categoryId),
+    final hasError = _nameErr != null || _priceErr != null || _unitErr != null;
+    return DialogForm(
+      dirty: _dirty,
+      controller: _scroll,
+      body: Spaced(
+        gap: Space.fieldToField,
+        children: [
+          if (_added > 0) Text(S.itemsSaved(_added), style: AppText.bodySmall),
+          AppTextField(
+            label: S.itemName,
+            controller: _name,
+            focusNode: _nameFocus,
+            error: _nameErr,
+            maxLength: 80,
+            autofocus: isNew,
+            textCapitalization: TextCapitalization.sentences,
           ),
-        PhotoField(
-          url: _image,
-          label: _name.text,
-          onChanged: (u) => setState(() {
-            if (u != null) _uploaded.add(u);
-            _image = u;
-          }),
-        ),
-        SwitchRow(label: S.available, value: _available, onChanged: (v) => setState(() => _available = v)),
-        SwitchRow(
-          label: S.featured,
-          helper: S.featuredHelp,
-          value: _featured,
-          onChanged: (v) => setState(() => _featured = v),
-        ),
-        if (_added > 0) Text(S.itemsSaved(_added), style: AppText.bodySmall),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: Space.s,
-          runSpacing: Space.s,
-          children: [
-            if (!isNew)
-              AppButton.text(label: S.deleteNamed(widget.item!.name), icon: AppIcons.delete, onPressed: _delete),
-            Wrap(
-              spacing: Space.s,
-              runSpacing: Space.s,
-              children: [
-                AppButton.text(
-                  label: _added > 0 ? S.done : S.cancel,
-                  onPressed: () => Navigator.of(context).pop(_added > 0),
-                ),
-                if (isNew)
-                  AppButton.outlined(label: S.saveAndAddAnother, onPressed: _busy ? null : () => _save(another: true)),
-                AppButton(label: S.save, loading: _busy, onPressed: _save),
-              ],
+          AppTextField(
+            label: S.price,
+            controller: _price,
+            focusNode: _priceFocus,
+            error: _priceErr,
+            prefixText: 'Rs ',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: decimalOnly,
+          ),
+          AppTextField(
+            label: S.unitLabel,
+            controller: _unit,
+            focusNode: _unitFocus,
+            optional: true,
+            helper: S.unitLabelHelp,
+            error:
+                _unitErr ??
+                (isNumberOnlyUnit(widget.item?.unitLabel) && _unit.text.trim() == (widget.item?.unitLabel ?? '')
+                    ? S.unitNumberOnly
+                    : null),
+            maxLength: 30,
+          ),
+          AppTextField(
+            label: S.description,
+            controller: _desc,
+            optional: true,
+            maxLines: 3,
+            minLines: 2,
+            maxLength: 200,
+          ),
+          if (widget.categories.length > 1)
+            AppDropdown<String>(
+              label: S.section,
+              value: _categoryId,
+              items: [for (final c in widget.categories) DropdownMenuItem(value: c.id, child: Text(c.name))],
+              onChanged: (v) => setState(() => _categoryId = v ?? _categoryId),
             ),
-          ],
-        ),
-      ],
+          PhotoField(
+            url: _image,
+            label: _name.text,
+            onChanged: (u) => setState(() {
+              if (u != null) _uploaded.add(u);
+              _image = u;
+            }),
+          ),
+          SwitchRow(label: S.available, value: _available, onChanged: (v) => setState(() => _available = v)),
+          SwitchRow(
+            label: S.featured,
+            helper: S.featuredHelp,
+            value: _featured,
+            onChanged: (v) => setState(() => _featured = v),
+          ),
+        ],
+      ),
+      bar: FormBar(
+        error: hasError ? S.checkMarkedFields : null,
+        leading: isNew
+            ? null
+            : AppButton.text(label: S.deleteNamed(widget.item!.name), icon: AppIcons.delete, onPressed: _delete),
+        buttons: [
+          AppButton.text(
+            label: _added > 0 ? S.done : S.cancel,
+            onPressed: () => _added > 0 && !_dirty ? Navigator.of(context).pop(true) : Navigator.of(context).maybePop(),
+          ),
+          if (isNew)
+            AppButton.outlined(label: S.saveAndAddAnother, onPressed: _busy ? null : () => _save(another: true)),
+          AppButton(label: S.save, loading: _busy, onPressed: _save),
+        ],
+      ),
     );
   }
 }

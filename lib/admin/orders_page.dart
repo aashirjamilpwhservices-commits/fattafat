@@ -17,6 +17,7 @@ import '../data/models.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/feedback.dart';
+import '../widgets/form_frame.dart';
 import '../widgets/layout.dart';
 import '../widgets/money.dart';
 import '../widgets/order_timeline.dart';
@@ -662,7 +663,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
   }
 
   Future<void> _cancel(Order o) async {
-    final reason = await AppDialog.show<String>(
+    final reason = await AppDialog.form<String>(
       context,
       title: S.cancelOrderTitle,
       builder: (context) => const _CancelForm(),
@@ -1029,63 +1030,78 @@ class _CancelForm extends StatefulWidget {
 
 class _CancelFormState extends State<_CancelForm> {
   final _c = TextEditingController();
+  final _focus = FocusNode();
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(() {
+      if (_error != null && _c.text.trim().isNotEmpty) _error = null;
+      setState(() {});
+    });
+  }
 
   @override
   void dispose() {
     _c.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
   void _submit() {
     final r = _c.text.trim();
-    if (r.isEmpty) return setState(() => _error = S.enterReason);
+    if (r.isEmpty) {
+      setState(() => _error = S.enterReason);
+      return focusField(_focus);
+    }
     Navigator.of(context).pop(r);
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      // Quick reasons fill the field; it can still be changed.
-      Wrap(
-        spacing: Space.s,
-        runSpacing: Space.s,
-        children: [
-          for (final r in S.adminCancelReasons)
-            ChoiceChip(
-              label: Text(r),
-              selected: _c.text.trim() == r,
-              onSelected: (_) => setState(() {
-                _c.text = r;
-                _error = null;
-              }),
-            ),
-        ],
-      ),
-      const SizedBox(height: Space.l),
-      AppTextField(
-        label: S.cancelReasonLabel,
-        controller: _c,
-        helper: S.cancelReasonHelp,
-        error: _error,
-        autofocus: true,
-        maxLength: 200,
-        maxLines: 3,
-        minLines: 2,
-      ),
-      const SizedBox(height: Space.xl),
-      Wrap(
-        alignment: WrapAlignment.end,
-        spacing: Space.s,
-        runSpacing: Space.s,
-        children: [
-          AppButton.text(label: S.keepOrder, onPressed: () => Navigator.of(context).pop()),
-          AppButton(label: S.cancelOrder, onPressed: _submit),
-        ],
-      ),
-    ],
+  Widget build(BuildContext context) => DialogForm(
+    dirty: _c.text.trim().isNotEmpty,
+    body: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Quick reasons fill the field; it can still be changed.
+        Wrap(
+          spacing: Space.s,
+          runSpacing: Space.s,
+          children: [
+            for (final r in S.adminCancelReasons)
+              ChoiceChip(
+                label: Text(r),
+                selected: _c.text.trim() == r,
+                onSelected: (_) => setState(() {
+                  _c.text = r;
+                  _error = null;
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.l),
+        AppTextField(
+          label: S.cancelReasonLabel,
+          controller: _c,
+          focusNode: _focus,
+          helper: S.cancelReasonHelp,
+          error: _error,
+          autofocus: true,
+          maxLength: 200,
+          maxLines: 3,
+          minLines: 2,
+        ),
+      ],
+    ),
+    bar: FormBar(
+      error: _error == null ? null : S.checkMarkedFields,
+      buttons: [
+        AppButton.text(label: S.keepOrder, onPressed: () => Navigator.of(context).maybePop()),
+        AppButton(label: S.cancelOrder, onPressed: _submit),
+      ],
+    ),
   );
 }
 

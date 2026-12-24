@@ -14,6 +14,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/async_view.dart';
 import '../widgets/feedback.dart';
+import '../widgets/form_frame.dart';
 import '../widgets/layout.dart';
 import '../widgets/osm_map.dart';
 import '../widgets/states.dart';
@@ -42,14 +43,44 @@ class RiderSwitch extends ConsumerWidget {
   );
 }
 
-class DeliveryPage extends ConsumerWidget {
+class DeliveryPage extends ConsumerStatefulWidget {
   const DeliveryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DeliveryPage> createState() => _DeliveryPageState();
+}
+
+class _DeliveryPageState extends ConsumerState<DeliveryPage> {
+  final _form = GlobalKey<_AreaFormState>();
+  final _bar = FormBarController();
+
+  @override
+  void dispose() {
+    _bar.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(adminSettingsProvider);
     return AdminPage(
       title: S.deliveryTitle,
+      bottomBar: settings.hasValue
+          ? ListenableBuilder(
+              listenable: _bar,
+              builder: (context, _) => FormBar(
+                error: _bar.error,
+                buttons: [
+                  AppButton(
+                    label: S.saveDeliveryArea,
+                    icon: AppIcons.check,
+                    loading: _bar.busy,
+                    onPressed: () => _form.currentState?._save(),
+                  ),
+                ],
+              ),
+            )
+          : null,
       onRefresh: () async {
         ref.invalidate(adminBandsProvider);
         ref.invalidate(adminSettingsProvider);
@@ -70,7 +101,8 @@ class DeliveryPage extends ConsumerWidget {
               children: [
                 AppCard(child: RiderSwitch(settings: s)),
                 const SizedBox(height: Space.betweenSections),
-                _AreaForm(key: ValueKey('${s.hubLat},${s.hubLng},${s.radiusKm},${s.riderOffMessage}'), settings: s),
+                // One form for the visit, so the rider switch never wipes what is typed.
+                _AreaForm(key: _form, settings: s, bar: _bar),
                 const SizedBox(height: Space.betweenSections),
                 const _Bands(),
               ],
@@ -83,8 +115,9 @@ class DeliveryPage extends ConsumerWidget {
 }
 
 class _AreaForm extends ConsumerStatefulWidget {
-  const _AreaForm({super.key, required this.settings});
+  const _AreaForm({super.key, required this.settings, required this.bar});
   final StoreStatus settings;
+  final FormBarController bar;
 
   @override
   ConsumerState<_AreaForm> createState() => _AreaFormState();
@@ -97,10 +130,39 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
   late LatLng _hub = LatLng(s.hubLat, s.hubLng);
   late num _radiusValue = s.radiusKm;
   String? _radiusErr, _messageErr;
-  bool _busy = false;
+  final _radiusFocus = FocusNode(), _messageFocus = FocusNode();
+
+  List<Object?> get _values => [_radius.text.trim(), _message.text.trim(), _hub.latitude, _hub.longitude];
+  late List<Object?> _start = [..._values];
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _changed();
+  }
+
+  void _changed() {
+    final now = _values;
+    var dirty = false;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i] != _start[i]) dirty = true;
+    }
+    Unsaved.mark(this, dirty);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _start;
+    _radius.addListener(_changed);
+    _message.addListener(_changed);
+  }
 
   @override
   void dispose() {
+    Unsaved.mark(this, false);
+    _radiusFocus.dispose();
+    _messageFocus.dispose();
     _radius.dispose();
     _message.dispose();
     super.dispose();
@@ -120,13 +182,19 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
       _radiusErr = r == null || r < 0.5 || r > _maxRadius ? S.radiusTooBig(_maxRadius) : null;
       _messageErr = _message.text.trim().isEmpty ? S.required : null;
     });
-    if (_radiusErr != null || _messageErr != null) return;
-    setState(() => _busy = true);
+    final first = [if (_messageErr != null) _messageFocus, if (_radiusErr != null) _radiusFocus].firstOrNull;
+    if (first != null) {
+      widget.bar.error = S.checkMarkedFields;
+      return focusField(first);
+    }
+    widget.bar.error = null;
+    if (widget.bar.busy) return;
+    widget.bar.busy = true;
     final repo = ref.read(adminRepoProvider);
     final now = await repo.settings().then<StoreStatus?>((v) => v, onError: (_) => null);
     if (!mounted) return;
     if (!await okToSaveOver(context, s.areaFields, now?.areaFields)) {
-      setState(() => _busy = false);
+      widget.bar.busy = false;
       return;
     }
     if (!mounted) return;
@@ -140,9 +208,12 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
       }),
     );
     if (!mounted) return;
-    setState(() => _busy = false);
+    widget.bar.busy = false;
     if (ok) {
+      _start = [..._values];
+      Unsaved.mark(this, false);
       s = await repo.settings().catchError((_) => s);
+      if (mounted) setState(() {});
       ref.invalidate(adminSettingsProvider);
       ref.invalidate(storeStatusProvider);
     }
@@ -157,6 +228,7 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
         AppTextField(
           label: S.riderOffMessage,
           controller: _message,
+          focusNode: _messageFocus,
           error: _messageErr,
           maxLines: 3,
           minLines: 2,
@@ -176,6 +248,7 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
         AppTextField(
           label: S.radiusKm,
           controller: _radius,
+          focusNode: _radiusFocus,
           error: _radiusErr,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: decimalOnly,
@@ -241,11 +314,6 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
         ),
         const SizedBox(height: Space.s),
         const IconText(icon: AppIcons.info, text: S.straightLineNote),
-        const SizedBox(height: Space.xl),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppButton(label: S.saveDeliveryArea, icon: AppIcons.check, loading: _busy, onPressed: _save),
-        ),
       ],
     );
   }
@@ -307,7 +375,7 @@ class _Bands extends ConsumerWidget {
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref, DeliveryBand? b, List<DeliveryBand> all) async {
-    final saved = await AppDialog.show<bool>(
+    final saved = await AppDialog.form<bool>(
       context,
       title: b == null ? S.addFee : S.editFee,
       builder: (_) => _BandForm(band: b, others: all.where((x) => x.id != b?.id).toList()),
@@ -351,9 +419,23 @@ class _BandFormState extends ConsumerState<_BandForm> {
   late final _fee = TextEditingController(text: widget.band == null ? '' : formatKm(widget.band!.fee));
   String? _kmErr, _feeErr;
   bool _busy = false;
+  final _kmFocus = FocusNode(), _feeFocus = FocusNode();
+
+  bool get _dirty =>
+      _km.text.trim() != (widget.band == null ? '' : formatKm(widget.band!.upToKm)) ||
+      _fee.text.trim() != (widget.band == null ? '' : formatKm(widget.band!.fee));
+
+  @override
+  void initState() {
+    super.initState();
+    _km.addListener(() => setState(() {}));
+    _fee.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
+    _kmFocus.dispose();
+    _feeFocus.dispose();
     _km.dispose();
     _fee.dispose();
     super.dispose();
@@ -368,7 +450,8 @@ class _BandFormState extends ConsumerState<_BandForm> {
           : (widget.others.any((o) => o.upToKm == km) ? S.bandExists : null);
       _feeErr = fee == null || fee < 0 ? S.enterNumber : null;
     });
-    if (_kmErr != null || _feeErr != null) return;
+    final first = [if (_kmErr != null) _kmFocus, if (_feeErr != null) _feeFocus].firstOrNull;
+    if (first != null) return focusField(first);
     setState(() => _busy = true);
     final b = widget.band;
     if (b?.id != null) {
@@ -390,36 +473,38 @@ class _BandFormState extends ConsumerState<_BandForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Spaced(
-    gap: Space.fieldToField,
-    children: [
-      AppTextField(
-        label: S.upToKm,
-        controller: _km,
-        error: _kmErr,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: decimalOnly,
-        autofocus: true,
-      ),
-      AppTextField(
-        label: S.feeRs,
-        controller: _fee,
-        error: _feeErr,
-        prefixText: 'Rs ',
-        keyboardType: TextInputType.number,
-        inputFormatters: decimalOnly,
-        onSubmitted: (_) => _save(),
-      ),
-      Align(
-        alignment: Alignment.centerRight,
-        child: Wrap(
-          spacing: Space.s,
-          children: [
-            AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop(false)),
-            AppButton(label: S.save, loading: _busy, onPressed: _save),
-          ],
+  Widget build(BuildContext context) => DialogForm(
+    dirty: _dirty,
+    body: Spaced(
+      gap: Space.fieldToField,
+      children: [
+        AppTextField(
+          label: S.upToKm,
+          controller: _km,
+          focusNode: _kmFocus,
+          error: _kmErr,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: decimalOnly,
+          autofocus: true,
         ),
-      ),
-    ],
+        AppTextField(
+          label: S.feeRs,
+          controller: _fee,
+          focusNode: _feeFocus,
+          error: _feeErr,
+          prefixText: 'Rs ',
+          keyboardType: TextInputType.number,
+          inputFormatters: decimalOnly,
+          onSubmitted: (_) => _save(),
+        ),
+      ],
+    ),
+    bar: FormBar(
+      error: _kmErr != null || _feeErr != null ? S.checkMarkedFields : null,
+      buttons: [
+        AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).maybePop()),
+        AppButton(label: S.save, loading: _busy, onPressed: _save),
+      ],
+    ),
   );
 }

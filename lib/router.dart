@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'admin/admin.dart' deferred as admin;
 import 'core/supa.dart';
+import 'widgets/form_frame.dart';
 import 'customer/cart_page.dart';
 import 'customer/checkout_page.dart' deferred as checkout;
 import 'customer/confirmed_page.dart' deferred as confirmed;
@@ -152,10 +153,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '$adminRoot/shops/:type/new',
+            onExit: _askBeforeLeaving,
             pageBuilder: (c, s) => _page(s, _admin(() => admin.shopDetailPage(s.pathParameters['type']!, null))),
           ),
           GoRoute(
             path: '$adminRoot/shops/:type/:shop',
+            onExit: _askBeforeLeaving,
+            // v1.4: old "just saved" addresses must not open messages or dialogs again.
+            redirect: (c, s) => s.uri.queryParameters.containsKey('saved') || s.uri.queryParameters.containsKey('add')
+                ? Uri(
+                    path: s.uri.path,
+                    queryParameters: s.uri.queryParameters['tab'] == null
+                        ? null
+                        : {'tab': s.uri.queryParameters['tab']},
+                  ).toString()
+                : null,
             pageBuilder: (c, s) => _page(
               s,
               _admin(
@@ -163,15 +175,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                   s.pathParameters['type']!,
                   s.pathParameters['shop'],
                   tab: s.uri.queryParameters['tab'],
-                  saved: s.uri.queryParameters['saved'] == '1',
-                  add: s.uri.queryParameters['add'] == '1',
                 ),
               ),
             ),
           ),
           GoRoute(path: '$adminRoot/areas', redirect: (c, s) => '$adminRoot/delivery'),
-          GoRoute(path: '$adminRoot/delivery', pageBuilder: (c, s) => _page(s, _admin(() => admin.deliveryPage()))),
-          GoRoute(path: '$adminRoot/settings', pageBuilder: (c, s) => _page(s, _admin(() => admin.settingsPage()))),
+          GoRoute(
+            path: '$adminRoot/delivery',
+            onExit: _askBeforeLeaving,
+            pageBuilder: (c, s) => _page(s, _admin(() => admin.deliveryPage())),
+          ),
+          GoRoute(
+            path: '$adminRoot/settings',
+            onExit: _askBeforeLeaving,
+            pageBuilder: (c, s) => _page(s, _admin(() => admin.settingsPage())),
+          ),
           GoRoute(path: '$adminRoot/reviews', pageBuilder: (c, s) => _page(s, _admin(() => admin.reviewsPage()))),
           GoRoute(path: '$adminRoot/customers', pageBuilder: (c, s) => _page(s, _admin(() => admin.customersPage()))),
           GoRoute(path: '$adminRoot/reports', pageBuilder: (c, s) => _page(s, _admin(() => admin.reportsPage()))),
@@ -180,3 +198,6 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// Leaving a page whose form has unsaved changes asks first.
+FutureOr<bool> _askBeforeLeaving(BuildContext context, GoRouterState state) => Unsaved.confirmLeave(context);

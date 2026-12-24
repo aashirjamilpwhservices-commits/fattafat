@@ -354,16 +354,13 @@ Future<void> showItemSheet(BuildContext context, {required String title, require
             Expanded(
               child: Semantics(header: true, child: Text(title, style: AppText.title)),
             ),
-            AppIconButton(icon: AppIcons.close, label: S.close, onPressed: () => Navigator.of(context).pop()),
+            // Through the form's unsaved-changes question.
+            AppIconButton(icon: AppIcons.close, label: S.close, onPressed: () => Navigator.of(context).maybePop()),
           ],
         ),
       ),
-      Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Space.xl, Space.s, Space.xl, Space.xl),
-          child: child,
-        ),
-      ),
+      // The form scrolls its own fields and keeps its buttons at the bottom.
+      Expanded(child: child),
     ],
   );
   if (phone) {
@@ -572,10 +569,11 @@ class _AddItemStartState extends ConsumerState<_AddItemStart> {
   Future<void> _newCategory(List<Category> cats) async {
     final shop = _shop;
     if (shop == null) return;
-    final saved = await AppDialog.show<bool>(
+    final shopName = widget.shops.where((s) => s.id == shop).firstOrNull?.name;
+    final saved = await AppDialog.form<bool>(
       context,
       title: S.addCategory,
-      builder: (_) => CategoryForm(restaurantId: shop, nextSort: cats.length),
+      builder: (_) => CategoryForm(restaurantId: shop, shopName: shopName, siblings: cats, nextSort: cats.length),
     );
     if (saved != true || !mounted) return;
     ref.invalidate(adminAllItemsProvider);

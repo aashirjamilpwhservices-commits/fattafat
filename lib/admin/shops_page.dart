@@ -1,7 +1,8 @@
 // Admin Shops: one section with three levels.
-//   /admin/shops                  shop types, Add type, and a search for any shop
-//   /admin/shops/:typeId          that type's shops, Add restaurant / bakery / shop
+//   /admin/shops                  shop categories, Add shop category, and a search for any shop
+//   /admin/shops/:typeId          that category's shops, Add restaurant / garments shop
 //   /admin/shops/:typeId/:shopId  one shop: Items and Details tabs
+// The database still calls a shop category a "store type".
 import '../core/admin_path.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,7 @@ import '../widgets/breadcrumbs.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/async_view.dart';
 import '../widgets/feedback.dart';
+import '../widgets/form_frame.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
@@ -29,22 +31,33 @@ import 'admin_widgets.dart';
 import 'delete_dialogs.dart';
 import 'menu_page.dart';
 
-/// The id used in addresses for shops that have no type.
+/// The id used in addresses for shops that have no category.
 const _noType = 'none';
+
+/// Shop categories and shops added in this visit, for the "was added, now
+/// add …" message. Kept in memory only, so a refresh never shows it again.
+final _justAdded = <String>{};
 
 void _catalogChanged(WidgetRef ref) {
   ref.invalidate(adminStoreTypesProvider);
   ref.invalidate(adminRestaurantsProvider);
+  ref.invalidate(adminShopsWithItemsProvider);
   ref.invalidate(restaurantsProvider);
 }
 
+/// Add or edit a shop category. A new one opens at once, with its next step.
 Future<void> _editType(BuildContext context, WidgetRef ref, StoreType? t, int count) async {
-  final saved = await AppDialog.show<bool>(
+  var changed = false;
+  final id = await AppDialog.form<String>(
     context,
     title: t == null ? S.addShopType : S.editShopType,
-    builder: (_) => TypeForm(type: t, nextSort: count),
+    builder: (_) => TypeForm(type: t, nextSort: count, onChanged: () => changed = true),
   );
-  if (saved == true) _catalogChanged(ref);
+  if (id != null || changed) _catalogChanged(ref);
+  if (t == null && id != null && context.mounted) {
+    _justAdded.add('type:$id');
+    context.go('$adminRoot/shops/$id');
+  }
 }
 
 // ---------------------------------------------------------------- level 1
@@ -156,7 +169,7 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const IconText(icon: AppIcons.info, text: S.shopTypeActiveHelp),
+                  const IconText(icon: AppIcons.info, text: S.shopsPageHelp),
                   const SizedBox(height: Space.l),
                   ResponsiveGrid(
                     columns: cols,
@@ -221,7 +234,7 @@ class _TypeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppCard(
     onTap: () => context.go('$adminRoot/shops/${type.id}'),
-    semanticLabel: '${type.name}, ${S.shopCount(count)}, ${type.isActive ? S.typeOn : S.typeOff}',
+    semanticLabel: '${type.name}, ${S.shopCount(count)}${type.isActive ? '' : ', ${S.hidden}'}',
     padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.s, Space.s),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -239,7 +252,7 @@ class _TypeCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (!type.isActive) const AppBadge(label: S.typeOff, icon: AppIcons.visibilityOff),
+            if (!type.isActive) const AppBadge(label: S.hidden, icon: AppIcons.visibilityOff),
           ],
         ),
         const SizedBox(height: Space.s),
@@ -248,16 +261,7 @@ class _TypeCard extends StatelessWidget {
             AppIconButton(icon: AppIcons.arrowUp, label: S.moveEarlier, onPressed: onUp),
             AppIconButton(icon: AppIcons.arrowDown, label: S.moveLater, onPressed: onDown),
             const Spacer(),
-            MergeSemantics(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(type.isActive ? S.typeOn : S.typeOff, style: AppText.label),
-                  const SizedBox(width: Space.s),
-                  Switch(value: type.isActive, onChanged: onToggle),
-                ],
-              ),
-            ),
+            MiniSwitch(label: S.showInApp, value: type.isActive, onChanged: onToggle),
           ],
         ),
       ],
@@ -267,14 +271,25 @@ class _TypeCard extends StatelessWidget {
 
 // ---------------------------------------------------------------- level 2
 
-class ShopTypePage extends ConsumerWidget {
+class ShopTypePage extends ConsumerStatefulWidget {
   const ShopTypePage({super.key, required this.typeId});
   final String typeId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ShopTypePage> createState() => _ShopTypePageState();
+}
+
+class _ShopTypePageState extends ConsumerState<ShopTypePage> {
+  /// Just added in this visit: show "Garments was added. Now add the first garments shop."
+  late final bool _justAdded0 = _justAdded.remove('type:${widget.typeId}');
+
+  String get typeId => widget.typeId;
+
+  @override
+  Widget build(BuildContext context) {
     final typesAsync = ref.watch(adminStoreTypesProvider);
     final shopsAsync = ref.watch(adminRestaurantsProvider);
+    final withItems = ref.watch(adminShopsWithItemsProvider).value;
     final repo = ref.read(adminRepoProvider);
     final types = typesAsync.value ?? const <StoreType>[];
     final type = types.where((t) => t.id == typeId).firstOrNull;
@@ -297,6 +312,7 @@ class ShopTypePage extends ConsumerWidget {
     }
 
     final addLabel = none ? S.addShop : S.addOfType(type!.name);
+    void add() => context.go('$adminRoot/shops/$typeId/new');
     final allShops = shopsAsync.value ?? const <Restaurant>[];
     Future<void> menuAction(String v) async {
       switch (v) {
@@ -314,15 +330,21 @@ class ShopTypePage extends ConsumerWidget {
       }
     }
 
+    final mine = allShops
+        .where(
+          (r) => none ? (r.storeTypeId == null || !types.any((t) => t.id == r.storeTypeId)) : r.storeTypeId == typeId,
+        )
+        .toList();
+
     return AdminPage(
       title: title,
-      subtitle: none ? null : S.shopCount(allShops.where((r) => r.storeTypeId == typeId).length),
+      subtitle: none ? null : S.shopCount(mine.length),
       onRefresh: () async {
         _catalogChanged(ref);
         await ref.read(adminRestaurantsProvider.future);
       },
       actions: [
-        AppButton(label: addLabel, icon: AppIcons.add, onPressed: () => context.go('$adminRoot/shops/$typeId/new')),
+        AppButton(label: addLabel, icon: AppIcons.add, onPressed: add),
         if (!none)
           PopupMenuButton<String>(
             tooltip: S.moreActions,
@@ -330,7 +352,7 @@ class ShopTypePage extends ConsumerWidget {
             onSelected: menuAction,
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'edit', child: Text(S.editType)),
-              PopupMenuItem(value: 'toggle', child: Text(type!.isActive ? S.turnOffType : S.turnOnType)),
+              PopupMenuItem(value: 'toggle', child: Text(type!.isActive ? S.hideFromApp : S.showInApp)),
               PopupMenuItem(value: 'delete', child: OneLine(S.deleteNamed(type.name))),
             ],
           ),
@@ -338,34 +360,38 @@ class ShopTypePage extends ConsumerWidget {
       children: [
         Breadcrumbs(parts: [(S.shopsTitle, '$adminRoot/shops'), (title, null)]),
         const SizedBox(height: Space.m),
+        if (_justAdded0 && !none && mine.isEmpty) ...[
+          InfoBanner.success(
+            text: S.shopTypeAdded(type!.name),
+            icon: AppIcons.check,
+            action: AppButton(label: addLabel, icon: AppIcons.add, onPressed: add),
+          ),
+          const SizedBox(height: Space.l),
+        ],
         if (!none && !type!.isActive) ...[
-          const InfoBanner(icon: AppIcons.visibilityOff, text: S.shopTypeActiveHelp),
+          const InfoBanner(icon: AppIcons.visibilityOff, text: S.typeHiddenBanner),
           const SizedBox(height: Space.l),
         ],
         AsyncView(
           value: shopsAsync,
           onRetry: () => ref.invalidate(adminRestaurantsProvider),
           loading: const AdminListSkeleton(),
-          data: (all) {
-            final list = all
-                .where(
-                  (r) => none
-                      ? (r.storeTypeId == null || !types.any((t) => t.id == r.storeTypeId))
-                      : r.storeTypeId == typeId,
-                )
-                .toList();
-            if (list.isEmpty) {
+          data: (_) {
+            if (mine.isEmpty) {
+              if (_justAdded0 && !none) return const SizedBox.shrink();
               return EmptyState(
                 icon: AppIcons.store,
-                message: S.noShopsInType(title),
+                message: none ? S.noShopFound : S.noShopsInType(type!.name),
                 actionLabel: addLabel,
                 actionIcon: AppIcons.add,
-                onAction: () => context.go('$adminRoot/shops/$typeId/new'),
+                onAction: add,
               );
             }
             return Spaced(
               gap: Space.betweenCards(MediaQuery.sizeOf(context).width),
-              children: [for (final r in list) _ShopRow(shop: r, typeId: typeId)],
+              children: [
+                for (final r in mine) _ShopRow(shop: r, typeId: typeId, hasItems: withItems?.contains(r.id) ?? true),
+              ],
             );
           },
         ),
@@ -375,9 +401,12 @@ class ShopTypePage extends ConsumerWidget {
 }
 
 class _ShopRow extends ConsumerWidget {
-  const _ShopRow({required this.shop, required this.typeId});
+  const _ShopRow({required this.shop, required this.typeId, required this.hasItems});
   final Restaurant shop;
   final String typeId;
+
+  /// False: no available item, so customers can't see it.
+  final bool hasItems;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -385,7 +414,7 @@ class _ShopRow extends ConsumerWidget {
     final repo = ref.read(adminRepoProvider);
     return AppCard(
       onTap: () => context.go('$adminRoot/shops/$typeId/${r.id}'),
-      semanticLabel: r.name,
+      semanticLabel: [r.name, if (!hasItems) S.noItemsHidden].join(', '),
       child: LayoutBuilder(
         builder: (context, c) {
           final narrow = c.maxWidth < Breakpoints.medium - Space.xxxl;
@@ -421,6 +450,7 @@ class _ShopRow extends ConsumerWidget {
                 runSpacing: Space.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  if (!hasItems) const AppBadge(label: S.noItemsHidden, icon: AppIcons.warning, accent: true),
                   if (!r.isActive) const AppBadge(label: S.hidden, icon: AppIcons.visibilityOff),
                   if ((r.imageUrl ?? '').isEmpty) const AddPhotoBadge(),
                   IconText(
@@ -455,18 +485,12 @@ class _ShopRow extends ConsumerWidget {
 // ---------------------------------------------------------------- level 3
 
 class ShopDetailPage extends ConsumerStatefulWidget {
-  const ShopDetailPage({super.key, required this.typeId, this.shopId, this.tab, this.saved = false, this.add = false});
+  const ShopDetailPage({super.key, required this.typeId, this.shopId, this.tab});
   final String typeId;
 
   /// Null for a new shop.
   final String? shopId;
   final String? tab;
-
-  /// Just created: show "Add the first item".
-  final bool saved;
-
-  /// Open Add item at once (from "Add the first item").
-  final bool add;
 
   @override
   ConsumerState<ShopDetailPage> createState() => _ShopDetailPageState();
@@ -474,6 +498,11 @@ class ShopDetailPage extends ConsumerStatefulWidget {
 
 class _ShopDetailPageState extends ConsumerState<ShopDetailPage> with SingleTickerProviderStateMixin {
   late final _tabs = TabController(length: 2, vsync: this, initialIndex: _index);
+  final _form = GlobalKey<ShopFormState>();
+  final _bar = FormBarController();
+
+  /// Added in this visit: the Items tab shows "… was added. Now add what it sells."
+  late final bool _justAddedShop = widget.shopId != null && _justAdded.remove('shop:${widget.shopId}');
 
   int get _index => widget.shopId == null || widget.tab == 'details' ? 1 : 0;
 
@@ -486,6 +515,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> with SingleTick
   @override
   void dispose() {
     _tabs.dispose();
+    _bar.dispose();
     super.dispose();
   }
 
@@ -518,54 +548,68 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> with SingleTick
       );
     }
 
-    final title = isNew ? S.newShop : shop!.name;
+    final title = isNew ? (type == null ? S.addShop : S.addOfType(type.name)) : shop!.name;
     final nextSort = shops.fold<int>(0, (m, r) => r.sortOrder > m ? r.sortOrder : m) + 1;
 
-    void onDone(String? id, {bool cancelled = false}) {
+    // [typeId] is the category the shop was saved under, which may not be
+    // the one it was opened from.
+    void onDone(String? id, {String? typeId, bool cancelled = false}) {
       _catalogChanged(ref);
+      final t = typeId ?? widget.typeId;
       if (cancelled) {
         context.go(isNew ? _base : '$_base/${widget.shopId}');
       } else if (id == null) {
         context.go(_base);
       } else if (isNew) {
-        // Back on this shop's type page, then the new shop's Details.
-        final saved = shops.where((r) => r.id == id).firstOrNull;
-        context.go('$adminRoot/shops/${saved?.storeTypeId ?? widget.typeId}/$id?tab=details&saved=1');
-      } else {
-        final t = ref.read(adminRestaurantsProvider).value?.where((r) => r.id == id).firstOrNull?.storeTypeId;
-        if (t != null && t != widget.typeId) context.go('$adminRoot/shops/$t/$id?tab=details');
+        // Straight to its Items tab, with the next step.
+        _justAdded.add('shop:$id');
+        context.go('$adminRoot/shops/$t/$id');
+      } else if (t != widget.typeId) {
+        context.go('$adminRoot/shops/$t/$id?tab=details');
       }
     }
 
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.saved && !isNew) ...[
-          InfoBanner.success(
-            text: S.shopSaved,
-            icon: AppIcons.check,
-            action: AppButton(
-              label: S.addFirstItem,
-              icon: AppIcons.add,
-              onPressed: () => context.go('$_base/${widget.shopId}?tab=items&add=1'),
-            ),
-          ),
-          const SizedBox(height: Space.l),
-        ],
-        FormWidth(
-          child: ShopForm(
-            key: ValueKey(widget.shopId ?? 'new'),
-            restaurant: shop,
-            typeId: widget.typeId == _noType ? null : widget.typeId,
-            nextSort: nextSort,
-            onDone: onDone,
-          ),
-        ),
-      ],
+    final details = FormWidth(
+      child: ShopForm(
+        key: _form,
+        restaurant: shop,
+        typeId: widget.typeId == _noType ? null : widget.typeId,
+        nextSort: nextSort,
+        bar: _bar,
+        onDone: onDone,
+      ),
     );
+    final bar = ListenableBuilder(
+      listenable: _bar,
+      builder: (context, _) => FormBar(
+        error: _bar.error,
+        leading: isNew
+            ? null
+            : AppButton.text(
+                label: S.deleteNamed(shop!.name),
+                icon: AppIcons.delete,
+                onPressed: () => _form.currentState?.delete(),
+              ),
+        buttons: [
+          AppButton.text(label: S.cancel, onPressed: () => _form.currentState?.cancel()),
+          AppButton(label: S.save, loading: _bar.busy, onPressed: () => _form.currentState?.save()),
+        ],
+      ),
+    );
+
+    Future<void> openTab(int i) async {
+      if (i == _index) return;
+      // Leaving Details with typed changes asks first.
+      if (!await Unsaved.confirmLeave(context)) {
+        _tabs.index = _index;
+        return;
+      }
+      if (context.mounted) context.go('$_base/${widget.shopId}?tab=${i == 0 ? 'items' : 'details'}');
+    }
 
     return AdminPage(
       title: title,
+      bottomBar: isNew || _index == 1 ? bar : null,
       children: [
         Breadcrumbs(parts: [(S.shopsTitle, '$adminRoot/shops'), (typeName, _base), (title, null)]),
         const SizedBox(height: Space.s),
@@ -578,7 +622,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> with SingleTick
               controller: _tabs,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
-              onTap: (i) => context.go('$_base/${widget.shopId}?tab=${i == 0 ? 'items' : 'details'}'),
+              onTap: openTab,
               tabs: const [
                 Tab(text: S.tabItems),
                 Tab(text: S.tabDetails),
@@ -591,7 +635,8 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> with SingleTick
             ShopItemsEditor(
               key: ValueKey('items-${widget.shopId}'),
               restaurantId: widget.shopId!,
-              startAdding: widget.add,
+              shopName: shop!.name,
+              justAdded: _justAddedShop,
             )
           else
             details,
@@ -614,10 +659,14 @@ class TypeIcon extends StatelessWidget {
   );
 }
 
+/// Add or edit a shop category. Closes with the category's id once saved.
 class TypeForm extends ConsumerStatefulWidget {
-  const TypeForm({super.key, this.type, required this.nextSort});
+  const TypeForm({super.key, this.type, required this.nextSort, this.onChanged});
   final StoreType? type;
   final int nextSort;
+
+  /// Called when it was deleted.
+  final VoidCallback? onChanged;
 
   @override
   ConsumerState<TypeForm> createState() => TypeFormState();
@@ -625,21 +674,37 @@ class TypeForm extends ConsumerStatefulWidget {
 
 class TypeFormState extends ConsumerState<TypeForm> {
   late final _name = TextEditingController(text: widget.type?.name ?? '');
+  final _nameFocus = FocusNode();
   late String _icon = widget.type?.icon ?? 'storefront';
   late bool _active = widget.type?.isActive ?? true;
   String? _nameErr;
   bool _busy = false;
 
+  bool get _dirty =>
+      _name.text.trim() != (widget.type?.name ?? '') ||
+      _icon != (widget.type?.icon ?? 'storefront') ||
+      _active != (widget.type?.isActive ?? true);
+
+  @override
+  void initState() {
+    super.initState();
+    _name.addListener(() {
+      if (_nameErr != null && _name.text.trim().isNotEmpty) _nameErr = null;
+      setState(() {});
+    });
+  }
+
   @override
   void dispose() {
     _name.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final name = _name.text.trim();
     setState(() => _nameErr = name.isEmpty ? S.required : null);
-    if (_nameErr != null) return;
+    if (_nameErr != null) return focusField(_nameFocus);
     setState(() => _busy = true);
     final t = widget.type;
     if (t != null) {
@@ -655,17 +720,18 @@ class TypeFormState extends ConsumerState<TypeForm> {
       if (!mounted) return;
     }
     try {
-      await ref.read(adminRepoProvider).saveStoreType(widget.type?.id, {
+      final id = await ref.read(adminRepoProvider).saveStoreType(widget.type?.id, {
         'name': name,
         'icon': _icon,
         'is_active': _active,
         if (widget.type == null) 'sort_order': widget.nextSort,
       });
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop(id);
     } on PostgrestException catch (e) {
       if (!mounted) return;
       if (e.code == '23505') {
         setState(() => _nameErr = S.nameTaken);
+        focusField(_nameFocus);
       } else {
         AppSnackbar.show(context, S.somethingWrong);
       }
@@ -683,74 +749,77 @@ class TypeFormState extends ConsumerState<TypeForm> {
       ref,
       t,
       onSeeShops: () {
-        Navigator.of(context).pop(false);
+        Navigator.of(context).pop();
         context.go('$adminRoot/shops/${t.id}');
       },
     );
-    if (ok && mounted) Navigator.of(context).pop(true);
+    if (ok && mounted) {
+      widget.onChanged?.call();
+      Navigator.of(context).pop();
+    }
   }
 
   @override
-  Widget build(BuildContext context) => Spaced(
-    gap: Space.fieldToField,
-    children: [
-      AppTextField(
-        label: S.shopTypeName,
-        hint: S.shopTypeNameHint,
-        controller: _name,
-        error: _nameErr,
-        maxLength: 40,
-        textCapitalization: TextCapitalization.words,
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const FieldLabel(label: S.icon),
-          const SizedBox(height: Space.s),
-          Wrap(
-            spacing: Space.s,
-            runSpacing: Space.s,
-            children: [
-              for (final e in AppIcons.shopTypes.entries)
-                IconButton.outlined(
-                  tooltip: e.key.replaceAll('_', ' '),
-                  isSelected: _icon == e.key,
-                  icon: Icon(e.value),
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(Sizes.touch, Sizes.touch),
-                    backgroundColor: _icon == e.key ? AppColors.primaryContainer : null,
-                    foregroundColor: _icon == e.key ? AppColors.onPrimaryContainer : AppColors.text,
-                    side: BorderSide(color: _icon == e.key ? AppColors.primary : AppColors.divider),
+  Widget build(BuildContext context) => DialogForm(
+    dirty: _dirty,
+    body: Spaced(
+      gap: Space.fieldToField,
+      children: [
+        AppTextField(
+          label: S.shopTypeName,
+          hint: S.shopTypeNameHint,
+          controller: _name,
+          focusNode: _nameFocus,
+          error: _nameErr,
+          maxLength: 40,
+          autofocus: widget.type == null,
+          textCapitalization: TextCapitalization.words,
+          onSubmitted: (_) => _save(),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const FieldLabel(label: S.icon),
+            const SizedBox(height: Space.s),
+            Wrap(
+              spacing: Space.s,
+              runSpacing: Space.s,
+              children: [
+                for (final e in AppIcons.shopTypes.entries)
+                  IconButton.outlined(
+                    tooltip: e.key.replaceAll('_', ' '),
+                    isSelected: _icon == e.key,
+                    icon: Icon(e.value),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(Sizes.touch, Sizes.touch),
+                      backgroundColor: _icon == e.key ? AppColors.primaryContainer : null,
+                      foregroundColor: _icon == e.key ? AppColors.onPrimaryContainer : AppColors.text,
+                      side: BorderSide(color: _icon == e.key ? AppColors.primary : AppColors.divider),
+                    ),
+                    onPressed: () => setState(() => _icon = e.key),
                   ),
-                  onPressed: () => setState(() => _icon = e.key),
-                ),
-            ],
-          ),
-        ],
-      ),
-      SwitchRow(
-        label: S.active,
-        helper: S.shopTypeActiveHelp,
-        value: _active,
-        onChanged: (v) => setState(() => _active = v),
-      ),
-      Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        spacing: Space.s,
-        runSpacing: Space.s,
-        children: [
-          if (widget.type != null)
-            AppButton.text(label: S.deleteNamed(widget.type!.name), icon: AppIcons.delete, onPressed: _delete),
-          Wrap(
-            spacing: Space.s,
-            children: [
-              AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).pop(false)),
-              AppButton(label: S.save, loading: _busy, onPressed: _save),
-            ],
-          ),
-        ],
-      ),
-    ],
+              ],
+            ),
+          ],
+        ),
+        SwitchRow(
+          label: S.showInApp,
+          helper: S.shopTypeActiveHelp,
+          value: _active,
+          onChanged: (v) => setState(() => _active = v),
+        ),
+      ],
+    ),
+    bar: FormBar(
+      error: _nameErr == null ? null : S.checkMarkedFields,
+      leading: widget.type == null
+          ? null
+          : AppButton.text(label: S.deleteNamed(widget.type!.name), icon: AppIcons.delete, onPressed: _delete),
+      buttons: [
+        AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).maybePop()),
+        AppButton(label: S.save, loading: _busy, onPressed: _save),
+      ],
+    ),
   );
 }
 
@@ -773,17 +842,20 @@ class MiniSwitch extends StatelessWidget {
   );
 }
 
+/// The shop's details. Its Cancel, Save and Delete live in the page's fixed
+/// bar (see [ShopDetailPage]) and call [cancel], [save] and [delete].
 class ShopForm extends ConsumerStatefulWidget {
-  const ShopForm({super.key, this.restaurant, this.typeId, this.nextSort = 1, required this.onDone});
+  const ShopForm({super.key, this.restaurant, this.typeId, this.nextSort = 1, required this.bar, required this.onDone});
   final Restaurant? restaurant;
 
-  /// The type the new shop belongs to (already chosen from the type's page).
+  /// The category the new shop belongs to (already chosen from the category's page).
   final String? typeId;
   final int nextSort;
+  final FormBarController bar;
 
-  /// Called after saving (with the shop's id), deleting or hiding (null),
-  /// and Cancel (null).
-  final void Function(String? savedId, {bool cancelled}) onDone;
+  /// Called after saving (with the shop's id and the category it was saved
+  /// under), deleting or hiding (null), and Cancel (null).
+  final void Function(String? savedId, {String? typeId, bool cancelled}) onDone;
 
   @override
   ConsumerState<ShopForm> createState() => ShopFormState();
@@ -795,6 +867,7 @@ class ShopFormState extends ConsumerState<ShopForm> {
   late final _phone = TextEditingController(text: r?.phone ?? '');
   late final _eta = TextEditingController(text: '${r?.etaMinutes ?? 40}');
   late final _sort = TextEditingController(text: '${r?.sortOrder ?? widget.nextSort}');
+  final _nameFocus = FocusNode(), _typeFocus = FocusNode(), _phoneFocus = FocusNode(), _etaFocus = FocusNode();
   late String _opens = (r?.opensAt ?? '12:00').substring(0, 5);
   late String _closes = (r?.closesAt ?? '23:00').substring(0, 5);
   late bool _isOpen = r?.isOpen ?? true;
@@ -804,32 +877,126 @@ class ShopFormState extends ConsumerState<ShopForm> {
   String? _typeErr;
   final _uploaded = <String>[];
   String? _nameErr, _etaErr, _phoneErr;
-  bool _busy = false;
+
+  /// What the form held when it opened, to tell whether anything changed.
+  late final List<Object?> _start = [..._values];
+
+  List<Object?> get _values => [
+    _name.text.trim(),
+    _phone.text.trim(),
+    _eta.text.trim(),
+    _sort.text.trim(),
+    _opens,
+    _closes,
+    _isOpen,
+    _isActive,
+    _image,
+    _typeId,
+  ];
+
+  void _changed() {
+    var dirty = false;
+    final now = _values;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i] != _start[i]) dirty = true;
+    }
+    Unsaved.mark(this, dirty);
+  }
+
+  void _setState(VoidCallback f) {
+    setState(f);
+    _changed();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _start;
+    // A field's message goes as soon as its value is right.
+    _name.addListener(() {
+      if (_nameErr != null && _name.text.trim().isNotEmpty) setState(() => _nameErr = null);
+      _clearBarError();
+      _changed();
+    });
+    _eta.addListener(() {
+      final v = int.tryParse(_eta.text);
+      if (_etaErr != null && v != null && v > 0) setState(() => _etaErr = null);
+      _clearBarError();
+      _changed();
+    });
+    _phone.addListener(() {
+      if (_phoneErr != null && phoneError(_phone.text, optional: true) == null) setState(() => _phoneErr = null);
+      _clearBarError();
+      _changed();
+    });
+    _sort.addListener(_changed);
+  }
+
+  void _clearBarError() {
+    if (_nameErr == null && _etaErr == null && _phoneErr == null && _typeErr == null) widget.bar.error = null;
+  }
 
   @override
   void dispose() {
+    Unsaved.mark(this, false);
     for (final c in [_name, _phone, _eta, _sort]) {
       c.dispose();
+    }
+    for (final f in [_nameFocus, _typeFocus, _phoneFocus, _etaFocus]) {
+      f.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _save() async {
+  void cancel() => widget.onDone(null, cancelled: true);
+
+  Future<void> save() async {
+    if (widget.bar.busy) return;
     final eta = int.tryParse(_eta.text);
     setState(() {
       _nameErr = _name.text.trim().isEmpty ? S.required : null;
-      _etaErr = eta == null || eta <= 0 ? S.enterNumber : null;
-      _phoneErr = phoneError(_phone.text, optional: true);
       _typeErr = _typeId == null ? S.chooseShopType : null;
+      _phoneErr = phoneError(_phone.text, optional: true);
+      _etaErr = eta == null || eta <= 0 ? S.enterNumber : null;
     });
-    if (_nameErr != null || _etaErr != null || _phoneErr != null || _typeErr != null) return;
-    setState(() => _busy = true);
+    // The first wrong field, from the top.
+    final first = [
+      if (_nameErr != null) _nameFocus,
+      if (_typeErr != null) _typeFocus,
+      if (_phoneErr != null) _phoneFocus,
+      if (_etaErr != null) _etaFocus,
+    ].firstOrNull;
+    if (first != null) {
+      widget.bar.error = S.checkMarkedFields;
+      focusField(first);
+      return;
+    }
+    widget.bar.error = null;
+    final name = _name.text.trim();
+    // The same name twice in one category asks first.
+    if (r == null || !sameName(r!.name, name) || r!.storeTypeId != _typeId) {
+      final shops = ref.read(adminRestaurantsProvider).value ?? const <Restaurant>[];
+      final twin = shops.where((s) => s.id != r?.id && s.storeTypeId == _typeId && sameName(s.name, name)).firstOrNull;
+      if (twin != null) {
+        final types = ref.read(adminStoreTypesProvider).value ?? const <StoreType>[];
+        final place = types.where((t) => t.id == _typeId).firstOrNull?.name ?? S.shopsTitle;
+        final go = await AppDialog.confirm(
+          context,
+          title: S.sameNameThere(twin.name, place),
+          confirmLabel: S.addAnother,
+          cancelLabel: S.changeName,
+        );
+        if (!mounted) return;
+        if (!go) return focusField(_nameFocus);
+      }
+    }
+    widget.bar.busy = true;
     final repo = ref.read(adminRepoProvider);
     if (r != null) {
       final now = await repo.current('restaurants', r!.id, Restaurant.fromJson).catchError((_) => null);
       if (!mounted) return;
       if (!await okToSaveOver(context, r!.editFields, now?.editFields)) {
-        setState(() => _busy = false);
+        widget.bar.busy = false;
         return;
       }
       if (!mounted) return;
@@ -837,7 +1004,7 @@ class ShopFormState extends ConsumerState<ShopForm> {
     String? id;
     final ok = await runSave(context, () async {
       id = await repo.saveRestaurant(r?.id, {
-        'name': _name.text.trim(),
+        'name': name,
         'store_type_id': _typeId,
         'phone': _phone.text.trim().isEmpty ? null : normalizePhone(_phone.text),
         'image_url': _image,
@@ -855,13 +1022,17 @@ class ShopFormState extends ConsumerState<ShopForm> {
       }
     });
     if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok) widget.onDone(id ?? r?.id);
+    widget.bar.busy = false;
+    if (ok) {
+      Unsaved.mark(this, false);
+      widget.onDone(id ?? r?.id, typeId: _typeId);
+    }
   }
 
-  Future<void> _delete() async {
+  Future<void> delete() async {
     final result = await deleteShop(context, r!);
     if (!mounted || result == null) return;
+    Unsaved.mark(this, false);
     switch (result) {
       case ShopDeleteResult.deleted:
         AppSnackbar.show(context, S.wasDeleted(r!.name));
@@ -879,19 +1050,26 @@ class ShopFormState extends ConsumerState<ShopForm> {
       gap: Space.fieldToField,
       children: [
         AppTextField(
-          label: S.name,
+          label: S.shopName,
+          hint: S.shopNameHint,
           controller: _name,
+          focusNode: _nameFocus,
           error: _nameErr,
           maxLength: 80,
+          autofocus: r == null,
           textCapitalization: TextCapitalization.words,
         ),
         Builder(
           builder: (context) {
             final types = ref.watch(adminStoreTypesProvider).value ?? const <StoreType>[];
-            if (_typeId == null && types.isNotEmpty && r == null) _typeId = types.first.id;
+            if (_typeId == null && types.isNotEmpty && r == null) {
+              _typeId = types.first.id;
+              _start[_start.length - 1] = _typeId;
+            }
             return AppDropdown<String>(
               label: S.shopType,
               hint: S.chooseShopType,
+              focusNode: _typeFocus,
               value: types.any((t) => t.id == _typeId) ? _typeId : null,
               error: _typeErr,
               items: [
@@ -907,9 +1085,10 @@ class ShopFormState extends ConsumerState<ShopForm> {
                     ),
                   ),
               ],
-              onChanged: (v) => setState(() {
+              onChanged: (v) => _setState(() {
                 _typeId = v;
                 _typeErr = null;
+                _clearBarError();
               }),
             );
           },
@@ -917,6 +1096,7 @@ class ShopFormState extends ConsumerState<ShopForm> {
         PhoneField(
           label: S.restaurantPhone,
           controller: _phone,
+          focusNode: _phoneFocus,
           error: _phoneErr,
           optional: true,
           helper: S.restaurantPhoneHelp,
@@ -925,7 +1105,7 @@ class ShopFormState extends ConsumerState<ShopForm> {
         PhotoField(
           url: _image,
           label: _name.text,
-          onChanged: (u) => setState(() {
+          onChanged: (u) => _setState(() {
             if (u != null) _uploaded.add(u);
             _image = u;
           }),
@@ -933,11 +1113,11 @@ class ShopFormState extends ConsumerState<ShopForm> {
         Row(
           children: [
             Expanded(
-              child: TimeField(label: S.opensAt, value: _opens, onChanged: (v) => setState(() => _opens = v)),
+              child: TimeField(label: S.opensAt, value: _opens, onChanged: (v) => _setState(() => _opens = v)),
             ),
             const SizedBox(width: Space.l),
             Expanded(
-              child: TimeField(label: S.closesAt, value: _closes, onChanged: (v) => setState(() => _closes = v)),
+              child: TimeField(label: S.closesAt, value: _closes, onChanged: (v) => _setState(() => _closes = v)),
             ),
           ],
         ),
@@ -949,6 +1129,7 @@ class ShopFormState extends ConsumerState<ShopForm> {
               child: AppTextField(
                 label: S.deliveryMinutes,
                 controller: _eta,
+                focusNode: _etaFocus,
                 error: _etaErr,
                 helper: S.deliveryMinutesHelp,
                 keyboardType: TextInputType.number,
@@ -971,29 +1152,13 @@ class ShopFormState extends ConsumerState<ShopForm> {
           label: S.openToday,
           helper: S.openTodayHelp,
           value: _isOpen,
-          onChanged: (v) => setState(() => _isOpen = v),
+          onChanged: (v) => _setState(() => _isOpen = v),
         ),
         SwitchRow(
           label: S.showInApp,
           helper: S.showInAppHelp,
           value: _isActive,
-          onChanged: (v) => setState(() => _isActive = v),
-        ),
-        const SizedBox(height: Space.s),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: Space.s,
-          runSpacing: Space.s,
-          children: [
-            if (r != null) AppButton.text(label: S.deleteNamed(r!.name), icon: AppIcons.delete, onPressed: _delete),
-            Wrap(
-              spacing: Space.s,
-              children: [
-                AppButton.text(label: S.cancel, onPressed: () => widget.onDone(null, cancelled: true)),
-                AppButton(label: S.save, loading: _busy, onPressed: _save),
-              ],
-            ),
-          ],
+          onChanged: (v) => _setState(() => _isActive = v),
         ),
       ],
     );

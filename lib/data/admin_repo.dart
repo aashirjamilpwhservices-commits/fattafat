@@ -65,12 +65,24 @@ class AdminRepo {
     return rows.map(StoreType.fromJson).toList();
   }
 
-  Future<void> saveStoreType(String? id, Map<String, dynamic> values) async {
+  /// Gives the id, for a new one too.
+  Future<String> saveStoreType(String? id, Map<String, dynamic> values) async {
     if (id == null) {
-      await supa.from('store_types').insert(values);
-    } else {
-      await supa.from('store_types').update(values).eq('id', id);
+      final row = await supa.from('store_types').insert(values).select('id').single();
+      return row['id'] as String;
     }
+    await supa.from('store_types').update(values).eq('id', id);
+    return id;
+  }
+
+  /// Shops with at least one available item; the others are hidden from customers.
+  Future<Set<String>> shopsWithItems() async {
+    final rows = await supa
+        .from('categories')
+        .select('restaurant_id, menu_items!inner(id)')
+        .eq('menu_items.is_available', true)
+        .limit(1, referencedTable: 'menu_items');
+    return {for (final r in rows) r['restaurant_id'] as String};
   }
 
   Future<void> deleteStoreType(String id) => supa.from('store_types').delete().eq('id', id);
@@ -518,6 +530,10 @@ final adminSettingsProvider = FutureProvider<StoreStatus>((ref) {
 final adminBandsProvider = FutureProvider<List<DeliveryBand>>((ref) {
   ref.watch(liveCatalogProvider);
   return ref.watch(adminRepoProvider).bands();
+});
+final adminShopsWithItemsProvider = FutureProvider<Set<String>>((ref) {
+  ref.watch(liveCatalogProvider);
+  return ref.watch(adminRepoProvider).shopsWithItems();
 });
 final adminStoreTypesProvider = FutureProvider<List<StoreType>>((ref) {
   ref.watch(liveCatalogProvider);

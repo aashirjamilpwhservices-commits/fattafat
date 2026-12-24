@@ -9,6 +9,7 @@ import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/admin_repo.dart';
 import '../widgets/logo.dart';
+import '../widgets/form_frame.dart';
 import 'order_watch.dart';
 
 class _Dest {
@@ -30,8 +31,8 @@ final _all = [
   _Dest('$adminRoot/reports', S.navReports, AppIcons.reports),
 ];
 
-/// Phone bottom bar: Dashboard, Orders, Menu, More.
-const _phone = [0, 1, 3];
+/// Phone bottom bar: Dashboard, Orders, Shops, Items, More.
+const _phone = [0, 1, 2, 3];
 
 class AdminShell extends ConsumerWidget {
   const AdminShell({super.key, required this.location, required this.child});
@@ -47,6 +48,7 @@ class AdminShell extends ConsumerWidget {
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    if (!await Unsaved.confirmLeave(context)) return;
     await ref.read(adminRepoProvider).signOut();
     if (context.mounted) context.go('$adminRoot/login');
   }
@@ -76,11 +78,12 @@ class AdminShell extends ConsumerWidget {
         ),
         const Positioned(top: 0, left: 0, right: 0, child: NewOrderBanner()),
         const AdminOfflineNotice(),
+        const ToastHost(),
       ],
     );
 
     if (width < Breakpoints.medium) {
-      final phoneSel = _phone.contains(sel) ? _phone.indexOf(sel) : 3;
+      final phoneSel = _phone.contains(sel) ? _phone.indexOf(sel) : _phone.length;
       return Scaffold(
         appBar: AppBar(
           titleSpacing: Space.l,
@@ -96,7 +99,7 @@ class AdminShell extends ConsumerWidget {
           selectedIndex: phoneSel,
           height: Sizes.touch + Space.xl,
           onDestinationSelected: (i) {
-            if (i < 3) {
+            if (i < _phone.length) {
               context.go(_all[_phone[i]].path);
             } else {
               _showMore(context, ref, sel);
@@ -226,7 +229,7 @@ class AdminShell extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final i in [2, 4, 5, 6, 7, 8])
+            for (final i in [4, 5, 6, 7, 8])
               ListTile(
                 leading: Icon(_all[i].icon),
                 title: Text(_all[i].label),
