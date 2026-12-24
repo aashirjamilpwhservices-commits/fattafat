@@ -15,6 +15,7 @@ import '../data/admin_repo.dart';
 import '../data/catalog_repo.dart';
 import '../data/models.dart';
 import '../widgets/app_button.dart';
+import '../widgets/breadcrumbs.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/async_view.dart';
 import '../widgets/feedback.dart';
@@ -40,60 +41,6 @@ Future<void> _editType(BuildContext context, WidgetRef ref, StoreType? t, int co
     builder: (_) => TypeForm(type: t, nextSort: count),
   );
   if (saved == true) _catalogChanged(ref);
-}
-
-/// Shops › Restaurants › Hassan Tikka Shop, each part a link, with Back going
-/// up one level.
-class Breadcrumbs extends StatelessWidget {
-  const Breadcrumbs({super.key, required this.parts});
-
-  /// (label, address); the last one is the current page and has no address.
-  final List<(String, String?)> parts;
-
-  @override
-  Widget build(BuildContext context) {
-    final up = parts.length > 1 ? parts[parts.length - 2].$2 : null;
-    return Semantics(
-      container: true,
-      label: S.breadcrumbs,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (up != null) AppIconButton(icon: AppIcons.back, label: S.back, onPressed: () => context.go(up)),
-          Expanded(
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (var i = 0; i < parts.length; i++) ...[
-                  if (i > 0)
-                    const ExcludeSemantics(
-                      child: Icon(AppIcons.chevronRight, size: Sizes.iconSmall, color: AppColors.textMuted),
-                    ),
-                  if (parts[i].$2 != null)
-                    Semantics(
-                      link: true,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, Sizes.touch),
-                          padding: const EdgeInsets.symmetric(horizontal: Space.s),
-                        ),
-                        onPressed: () => context.go(parts[i].$2!),
-                        child: Text(parts[i].$1),
-                      ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Space.s),
-                      child: Text(parts[i].$1, style: AppText.label, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ---------------------------------------------------------------- level 1

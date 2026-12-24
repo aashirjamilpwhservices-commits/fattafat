@@ -67,7 +67,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/',
-            pageBuilder: (c, s) => _page(s, HomePage(section: s.uri.queryParameters['s'])),
+            pageBuilder: (c, s) =>
+                _page(s, HomePage(section: s.uri.queryParameters['s'], type: s.uri.queryParameters['type'])),
           ),
           GoRoute(
             path: '/privacy',

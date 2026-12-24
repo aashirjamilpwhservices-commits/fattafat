@@ -147,7 +147,7 @@ class CartContents extends ConsumerWidget {
     final top = <Widget>[
       ...?header,
       if (cart.restaurantName != null) ...[
-        IconText(icon: AppIcons.restaurant, text: S.fromRestaurant(cart.restaurantName!)),
+        IconText(icon: AppIcons.shopType(r?.storeTypeIcon), text: S.fromRestaurant(cart.restaurantName!)),
         const SizedBox(height: Space.l),
       ],
       if (cart.hasChanges) ...[

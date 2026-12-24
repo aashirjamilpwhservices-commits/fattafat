@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/formatters.dart';
+import '../core/strings.dart';
 import '../core/tokens.dart';
 import 'status_chip.dart';
 
@@ -117,6 +118,99 @@ class _StepRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The four steps in one row for My orders: Placed, Confirmed, On the way,
+/// Delivered, with their symbols. Done steps are green, the current one uses
+/// its status colour, the rest are grey. Updates live without moving.
+class StepBar extends StatelessWidget {
+  const StepBar({super.key, required this.current});
+  final OrderStatus current;
+
+  static String _label(OrderStatus s) => s == OrderStatus.outForDelivery ? S.stepOnTheWay : s.label;
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = OrderTimeline.steps;
+    final at = steps.indexOf(current);
+    Widget dot(int i) {
+      final s = steps[i];
+      final done = i < at || (i == at && s == OrderStatus.delivered);
+      final now = i == at && !done;
+      final (bg, fg, border) = done
+          ? (AppColors.deliveredBg, AppColors.deliveredFg, AppColors.deliveredFg)
+          : now
+          ? (s.foreground, AppColors.onPrimary, s.foreground)
+          : (AppColors.surface, AppColors.textMuted, AppColors.outline);
+      return AnimatedContainer(
+        duration: Motion.of(context, Motion.normal),
+        width: Sizes.stepDot,
+        height: Sizes.stepDot,
+        decoration: BoxDecoration(
+          color: bg,
+          shape: BoxShape.circle,
+          border: Border.all(color: border, width: Sizes.timelineLine),
+        ),
+        child: Icon(s.icon, size: Sizes.iconSmall - Space.xs, color: fg),
+      );
+    }
+
+    return Semantics(
+      label: [for (var i = 0; i <= at && i < steps.length; i++) _label(steps[i])].join(', '),
+      excludeSemantics: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < steps.length; i++)
+            Expanded(
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: Sizes.stepDot,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // The line runs from this dot to the next, half on each side.
+                        Row(
+                          children: [
+                            Expanded(
+                              child: i == 0
+                                  ? const SizedBox()
+                                  : Container(
+                                      height: Sizes.timelineLine,
+                                      color: i <= at ? AppColors.deliveredFg : AppColors.divider,
+                                    ),
+                            ),
+                            Expanded(
+                              child: i == steps.length - 1
+                                  ? const SizedBox()
+                                  : Container(
+                                      height: Sizes.timelineLine,
+                                      color: i < at ? AppColors.deliveredFg : AppColors.divider,
+                                    ),
+                            ),
+                          ],
+                        ),
+                        dot(i),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: Space.xs),
+                  Text(
+                    _label(steps[i]),
+                    textAlign: TextAlign.center,
+                    style: AppText.caption.copyWith(
+                      color: i == at && steps[i] != OrderStatus.delivered ? steps[i].foreground : AppColors.textMuted,
+                      fontWeight: i == at ? FontWeight.w600 : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

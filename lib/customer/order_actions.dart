@@ -128,6 +128,109 @@ class _ReceivedCardState extends ConsumerState<ReceivedCard> {
   );
 }
 
+/// Cancel order: only while Placed. Asks with an optional reason, calls
+/// cancel_my_order, and says so when the admin confirmed it at the same moment.
+Future<void> cancelOwnOrder(BuildContext context, WidgetRef ref, Order o) async {
+  final reason = await AppDialog.show<String>(context, title: S.cancelOrderTitle, builder: (_) => const _CancelForm());
+  if (reason == null || !context.mounted) return;
+  final alerts = ref.read(orderAlertsProvider.notifier);
+  alerts.expect(o.id, OrderStatus.cancelled);
+  try {
+    await ref.read(orderRepoProvider).cancelMyOrder(o.id, reason);
+    if (context.mounted) AppSnackbar.show(context, S.cancelledDone);
+  } on OrderActionException catch (e) {
+    alerts.expect(o.id, o.status);
+    if (context.mounted) AppSnackbar.show(context, e.code == 'CANNOT_CANCEL' ? S.cannotCancel : S.somethingWrong);
+  } catch (_) {
+    alerts.expect(o.id, o.status);
+    if (context.mounted) AppSnackbar.show(context, S.networkFail);
+  } finally {
+    _refresh(ref, o.id);
+  }
+}
+
+/// Optional reason chips, then Keep order and Cancel order. Pops with the
+/// reason (empty for none), or null to keep the order.
+class _CancelForm extends StatefulWidget {
+  const _CancelForm();
+
+  @override
+  State<_CancelForm> createState() => _CancelFormState();
+}
+
+class _CancelFormState extends State<_CancelForm> {
+  String? _reason;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text(S.cancelWhy, style: AppText.label),
+      const SizedBox(height: Space.s),
+      Wrap(
+        spacing: Space.s,
+        runSpacing: Space.s,
+        children: [
+          for (final r in S.customerCancelReasons)
+            ChoiceChip(
+              label: Text(r),
+              selected: _reason == r,
+              onSelected: (on) => setState(() => _reason = on ? r : null),
+            ),
+        ],
+      ),
+      const SizedBox(height: Space.xl),
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: Space.s,
+        runSpacing: Space.s,
+        children: [
+          AppButton.text(label: S.keepOrder, onPressed: () => Navigator.of(context).pop()),
+          AppButton(label: S.cancelOrder, onPressed: () => Navigator.of(context).pop(_reason ?? '')),
+        ],
+      ),
+    ],
+  );
+}
+
+/// Under an order the customer placed: Cancel order while Placed; after the
+/// admin confirmed it, "To cancel, please call us" with Call and WhatsApp.
+class CancelOrCall extends ConsumerWidget {
+  const CancelOrCall({super.key, required this.order});
+  final Order order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phone = ref.watch(contactNumberProvider);
+    if (order.status == OrderStatus.placed) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: AppButton.outlined(
+          label: S.cancelOrder,
+          icon: AppIcons.cancelled,
+          onPressed: () => cancelOwnOrder(context, ref, order),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(S.callToCancel, style: AppText.bodySmall),
+        const SizedBox(height: Space.s),
+        Wrap(
+          spacing: Space.s,
+          runSpacing: Space.s,
+          children: [
+            AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
+            AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 /// "Your order was delivered. Did you get it?" Yes confirms it, and the review
 /// follows. No asks for an optional note and tells the shop. After that, or if
 /// it can't be reported from here, Call and WhatsApp.

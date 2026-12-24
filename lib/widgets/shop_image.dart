@@ -65,7 +65,9 @@ class ShopImage extends StatelessWidget {
     final letter = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
     // Below 100 px the small letter keeps clear of the symbol.
     final small = this.small || height < Sizes.shopSmallBelow;
-    final pad = small ? Space.m : Space.l;
+    // Thumbnails (My orders, search) scale letter and symbol with the square.
+    final tiny = height < Sizes.shopTinyBelow;
+    final pad = tiny ? Space.s : (small ? Space.m : Space.l);
     return Semantics(
       container: true,
       image: true,
@@ -77,7 +79,7 @@ class ShopImage extends StatelessWidget {
           height: height,
           width: height,
           color: bg,
-          padding: EdgeInsets.fromLTRB(pad, pad, pad, small ? Space.s : Space.m),
+          padding: EdgeInsets.fromLTRB(pad, pad, pad, tiny ? Space.xs : (small ? Space.s : Space.m)),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -85,7 +87,7 @@ class ShopImage extends StatelessWidget {
                 child: Text(
                   letter,
                   style: AppText.display.copyWith(
-                    fontSize: small ? Sizes.shopLetterSmall : Sizes.shopLetter,
+                    fontSize: tiny ? height * 0.38 : (small ? Sizes.shopLetterSmall : Sizes.shopLetter),
                     height: 1,
                     fontWeight: FontWeight.w800,
                     color: fg,
@@ -95,7 +97,7 @@ class ShopImage extends StatelessWidget {
               Icon(
                 AppIcons.shopType(typeIcon),
                 fill: 1,
-                size: (height * 0.5).clamp(Sizes.icon, Sizes.iconLarge * 1.5),
+                size: tiny ? height * 0.38 : (height * 0.5).clamp(Sizes.icon, Sizes.iconLarge * 1.5),
                 color: fg.withValues(alpha: 0.28),
               ),
             ],

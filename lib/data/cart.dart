@@ -268,3 +268,23 @@ class SavedDetails {
     jsonEncode({'name': name, 'phone': phone, 'areaId': areaId, 'address': address, 'landmark': landmark}),
   );
 }
+
+/// Ordering for someone else: kept only in memory for the order being placed,
+/// so leaving checkout and coming back keeps it, and the next order starts
+/// without it.
+class ReceiverDraft {
+  const ReceiverDraft({this.on = false, this.name = '', this.phone = ''});
+  final bool on;
+  final String name;
+  final String phone;
+}
+
+class ReceiverDraftNotifier extends Notifier<ReceiverDraft> {
+  @override
+  ReceiverDraft build() => const ReceiverDraft();
+
+  void set(ReceiverDraft d) => state = d;
+  void clear() => state = const ReceiverDraft();
+}
+
+final receiverDraftProvider = NotifierProvider<ReceiverDraftNotifier, ReceiverDraft>(ReceiverDraftNotifier.new);

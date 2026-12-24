@@ -176,6 +176,13 @@ abstract final class Sizes {
   static const double shopLetter = 44;
   static const double shopLetterSmall = 32;
   static const double shopSmallBelow = 100;
+  static const double shopTinyBelow = 72;
+  static const double breadcrumb = 32;
+  static const double stepDot = 28;
+  static const double orderThumb = 56;
+  static const double activeThumb = 48;
+  static const double ordersTwoColumns = 960;
+  static const double ordersSide = 360;
   static const double stepIcon = 40;
   static const double pickCardWidth = 220;
   static const double pickImage = 120;

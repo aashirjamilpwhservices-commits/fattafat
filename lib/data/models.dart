@@ -326,7 +326,20 @@ class Order {
     this.accountEmail,
     this.notReceivedAt,
     this.notReceivedNote,
+    this.receiverName,
+    this.receiverPhone,
+    this.cancelledBy,
   });
+
+  /// Ordering for someone else: who receives and pays. The person who
+  /// ordered stays the customer (calls, tracking link, Find my order).
+  final String? receiverName;
+  final String? receiverPhone;
+  bool get forSomeoneElse => receiverName != null && receiverPhone != null;
+
+  /// 'customer' or 'admin' once cancelled.
+  final String? cancelledBy;
+  bool get cancelledByCustomer => status == OrderStatus.cancelled && cancelledBy == 'customer';
 
   /// Set when the customer says a delivered order didn't arrive, until solved.
   final DateTime? notReceivedAt;
@@ -341,7 +354,9 @@ class Order {
   final String orderNumber;
   final String trackingToken;
   final String userId;
-  final String restaurantId;
+
+  /// Empty once the shop was deleted. The order keeps the shop's name.
+  final String? restaurantId;
   final String restaurantName;
   final int etaMinutes;
   final String areaName;
@@ -392,7 +407,7 @@ class Order {
       orderNumber: j['order_number'] as String,
       trackingToken: j['tracking_token'] as String,
       userId: j['user_id'] as String,
-      restaurantId: j['restaurant_id'] as String,
+      restaurantId: j['restaurant_id'] as String?,
       restaurantName: j['restaurant_name'] as String,
       etaMinutes: j['eta_minutes'] as int,
       areaName: j['area_name'] as String,
@@ -423,6 +438,9 @@ class Order {
       accountEmail: j['account_email'] as String?,
       notReceivedAt: _dt(j['not_received_at']),
       notReceivedNote: j['not_received_note'] as String?,
+      receiverName: j['receiver_name'] as String?,
+      receiverPhone: j['receiver_phone'] as String?,
+      cancelledBy: j['cancelled_by'] as String?,
     );
   }
 }
@@ -480,7 +498,11 @@ class OrderAdmin {
     this.adminNote,
     this.customerRating,
     this.customerReview,
+    this.trackingSentAt,
   });
+
+  /// When the admin sent the tracking link. Until then: "Tracking link not sent".
+  final DateTime? trackingSentAt;
   final int? customerRating;
   final String? customerReview;
   final num? costPaid;
@@ -495,6 +517,7 @@ class OrderAdmin {
     adminNote: j['admin_note'] as String?,
     customerRating: j['customer_rating'] as int?,
     customerReview: j['customer_review'] as String?,
+    trackingSentAt: _dt(j['tracking_sent_at']),
   );
 }
 

@@ -12,6 +12,7 @@ import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import 'cart_view.dart';
+import 'crumbs.dart';
 
 /// Reloads prices and availability for the saved cart.
 /// Checks the cart's items against the menu. [withCatalog] also reloads
@@ -43,13 +44,14 @@ class _CartPageState extends ConsumerState<CartPage> {
     final cart = ref.watch(cartProvider);
     if (cart.isEmpty) {
       return PageScaffold(
+        breadcrumbs: Crumbs.cart(),
         title: S.cartTitle,
         children: [
           EmptyState(
             icon: AppIcons.cart,
             message: S.cartEmpty,
             actionLabel: S.cartEmptyAction,
-            actionIcon: AppIcons.restaurant,
+            actionIcon: AppIcons.store,
             onAction: () => context.go('/'),
           ),
         ],
@@ -58,6 +60,7 @@ class _CartPageState extends ConsumerState<CartPage> {
     return FutureBuilder(
       future: _refresh,
       builder: (context, snap) => PageScaffold(
+        breadcrumbs: Crumbs.cart(shopId: cart.restaurantId, shopName: cart.restaurantName),
         title: S.cartTitle,
         maxWidth: Sizes.readingMaxWidth + Space.xxxl,
         onRefresh: () => _refresh = refreshCart(ref),

@@ -29,10 +29,13 @@ import 'location_bar.dart';
 
 /// Home: hero, active order, how it works, shop types, search, picks, shops.
 class HomePage extends ConsumerStatefulWidget {
-  const HomePage({super.key, this.section});
+  const HomePage({super.key, this.section, this.type});
 
   /// `shops` or `how`: scroll there once the page is built (footer links).
   final String? section;
+
+  /// A shop type to choose at once (breadcrumbs and footer links).
+  final String? type;
 
   @override
   ConsumerState<HomePage> createState() => _HomePageState();
@@ -51,12 +54,14 @@ class _HomePageState extends ConsumerState<HomePage> {
   void initState() {
     super.initState();
     _pending = widget.section;
+    _type = widget.type;
   }
 
   @override
   void didUpdateWidget(HomePage old) {
     super.didUpdateWidget(old);
     if (widget.section != old.section) _pending = widget.section;
+    if (widget.type != old.type && widget.type != null) _type = widget.type;
   }
 
   @override
@@ -365,7 +370,7 @@ class _FindFoodBar extends ConsumerWidget {
               ),
             ),
           ),
-          AppButton(label: S.findFood, onPressed: onFindFood),
+          AppButton(label: S.seeShops, onPressed: onFindFood),
         ],
       ),
     );

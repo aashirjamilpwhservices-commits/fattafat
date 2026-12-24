@@ -25,11 +25,12 @@ import 'cart_page.dart';
 import 'location_bar.dart';
 import 'location_text.dart';
 import 'order_alerts.dart';
+import 'crumbs.dart';
 
 /// Field limits match place_order.
 const _maxName = 80, _maxAddress = 300, _maxLandmark = 150, _maxNote = 300;
 
-enum _F { name, phone, location, address, landmark, note }
+enum _F { name, phone, receiverName, receiverPhone, location, address, landmark, note }
 
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({super.key});
@@ -46,7 +47,19 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     _F.address: TextEditingController(text: _saved.address),
     _F.landmark: TextEditingController(text: _saved.landmark),
     _F.note: TextEditingController(),
+    _F.receiverName: TextEditingController(text: ref.read(receiverDraftProvider).name),
+    _F.receiverPhone: TextEditingController(text: ref.read(receiverDraftProvider).phone),
   };
+
+  /// Ordering for someone else. Off by default, for this order only.
+  late bool _forOther = ref.read(receiverDraftProvider).on;
+
+  /// Fields that are in use: the receiver's only while the switch is on.
+  Iterable<_F> get _fields => _F.values.where((f) => _forOther || (f != _F.receiverName && f != _F.receiverPhone));
+
+  void _keepDraft() => ref
+      .read(receiverDraftProvider.notifier)
+      .set(ReceiverDraft(on: _forOther, name: _c[_F.receiverName]!.text, phone: _c[_F.receiverPhone]!.text));
   // The location node only lets errors scroll to the map card; it is not a Tab stop.
   final _focus = {for (final f in _F.values) f: FocusNode(skipTraversal: f == _F.location)};
   final _touched = <_F>{};
@@ -98,6 +111,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return switch (f) {
       _F.name => v.isEmpty ? S.enterName : (v.length > _maxName ? S.tooLong(_maxName) : null),
       _F.phone => isValidPhone(v) ? null : S.enterPhone,
+      _F.receiverName => v.isEmpty ? S.enterReceiverName : (v.length > _maxName ? S.tooLong(_maxName) : null),
+      _F.receiverPhone => isValidPhone(v) ? null : S.errBadReceiverPhone,
       _F.location => _locationError(),
       _F.address => v.isEmpty ? S.enterAddress : (v.length > _maxAddress ? S.tooLong(_maxAddress) : null),
       _F.landmark => v.length > _maxLandmark ? S.tooLong(_maxLandmark) : null,
@@ -148,12 +163,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     // Browsers allow sound only from a tap: unlock it now for order alerts.
     ref.read(orderAlertsProvider.notifier).unlock();
     // Validate everything and jump to the first error.
-    _touched.addAll(_F.values);
+    _touched.addAll(_fields);
     for (final f in _F.values) {
-      _errors[f] = _validate(f);
+      _errors[f] = _fields.contains(f) ? _validate(f) : null;
     }
     setState(() => _banner = null);
-    final first = _F.values.where((f) => _errors[f] != null).firstOrNull;
+    final first = _fields.where((f) => _errors[f] != null).firstOrNull;
     if (first != null) return _focusField(first);
 
     final loc = ref.read(deliveryLocationProvider)!;
@@ -203,7 +218,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             note: _c[_F.note]!.text.trim(),
             items: [for (final l in cart.lines) (menuItemId: l.menuItemId, quantity: l.quantity)],
             expectedTotal: cart.subtotal + (quote.fee ?? 0),
+            receiverName: _forOther ? _c[_F.receiverName]!.text.trim() : null,
+            receiverPhone: _forOther ? _c[_F.receiverPhone]!.text.trim() : null,
           );
+      ref.read(receiverDraftProvider.notifier).clear();
       ref.read(orderAlertsProvider.notifier).track(placed.id, placed.orderNumber);
       ref.read(cartProvider.notifier).clear();
       ref.invalidate(myOrdersProvider);
@@ -264,6 +282,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         });
       case 'BAD_PHONE':
         field(_F.phone, S.errBadPhone);
+      case 'RECEIVER_DETAILS':
+        _setBanner(S.errReceiverDetails);
+        field(_c[_F.receiverName]!.text.trim().isEmpty ? _F.receiverName : _F.receiverPhone, S.errReceiverDetails);
+      case 'BAD_RECEIVER_PHONE':
+        field(_F.receiverPhone, S.errBadReceiverPhone);
       case 'MISSING_DETAILS':
         _setBanner(S.errMissingDetails);
         final f = [_F.name, _F.address].firstWhere((f) => _c[f]!.text.trim().isEmpty, orElse: () => _F.name);
@@ -319,13 +342,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     if (cart.isEmpty) {
       return PageScaffold(
+        breadcrumbs: [...Crumbs.cart(), (S.checkoutTitle, null)],
         title: S.checkoutTitle,
         children: [
           EmptyState(
             icon: AppIcons.cart,
             message: S.cartEmpty,
             actionLabel: S.cartEmptyAction,
-            actionIcon: AppIcons.restaurant,
+            actionIcon: AppIcons.store,
             onAction: () => context.go('/'),
           ),
         ],
@@ -336,6 +360,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final locError = _err(_F.location);
 
     return PageScaffold(
+      breadcrumbs: [
+        ...Crumbs.cart(shopId: cart.restaurantId, shopName: cart.restaurantName),
+        (S.checkoutTitle, null),
+      ],
       title: S.checkoutTitle,
       maxWidth: Sizes.formMaxWidth,
       bottomBar: Builder(
@@ -384,6 +412,52 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 +\-]'))],
                 maxLength: 20,
               ),
+              const SizedBox(height: Space.s),
+              _SwitchRow(
+                label: S.forSomeoneElse,
+                value: _forOther,
+                onChanged: (v) {
+                  setState(() {
+                    _forOther = v;
+                    if (!v) {
+                      for (final f in [_F.receiverName, _F.receiverPhone]) {
+                        _errors[f] = null;
+                        _touched.remove(f);
+                      }
+                    }
+                  });
+                  _keepDraft();
+                  if (v) WidgetsBinding.instance.addPostFrameCallback((_) => _focusField(_F.receiverName));
+                },
+              ),
+              if (_forOther) ...[
+                const SizedBox(height: Space.s),
+                AppTextField(
+                  label: S.receiverName,
+                  controller: _c[_F.receiverName],
+                  focusNode: _focus[_F.receiverName],
+                  error: _err(_F.receiverName),
+                  textInputAction: TextInputAction.next,
+                  textCapitalization: TextCapitalization.words,
+                  maxLength: _maxName,
+                  onChanged: (_) => _keepDraft(),
+                ),
+                const SizedBox(height: Space.fieldToField),
+                AppTextField(
+                  label: S.receiverPhone,
+                  controller: _c[_F.receiverPhone],
+                  focusNode: _focus[_F.receiverPhone],
+                  error: _err(_F.receiverPhone),
+                  hint: S.phoneHint,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 +\-]'))],
+                  maxLength: 20,
+                  onChanged: (_) => _keepDraft(),
+                ),
+                const SizedBox(height: Space.s),
+                IconText(icon: AppIcons.cash, text: S.receiverPays(formatPrice(total))),
+              ],
               const SizedBox(height: Space.fieldToField),
               const FieldLabel(label: S.deliverTo),
               const SizedBox(height: Space.s),
@@ -519,4 +593,29 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       ],
     );
   }
+}
+
+/// A label with a switch, as one 48 px row that toggles on a tap anywhere.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({required this.label, required this.value, required this.onChanged});
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      borderRadius: Radii.inputAll,
+      onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: Sizes.touch),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: AppText.label)),
+            Switch(value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
+    ),
+  );
 }

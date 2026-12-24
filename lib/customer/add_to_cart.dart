@@ -35,6 +35,11 @@ Future<void> addToCart(
 
 /// Puts the available items of a past order back in the cart, then opens it.
 Future<void> orderAgain(BuildContext context, WidgetRef ref, Order o) async {
+  final shopId = o.restaurantId;
+  if (shopId == null) {
+    AppSnackbar.show(context, S.shopGone);
+    return;
+  }
   final ids = [for (final i in o.items) ?i.menuItemId];
   final fresh = await ref.read(catalogRepoProvider).itemsById(ids);
   if (!context.mounted) return;
@@ -47,11 +52,11 @@ Future<void> orderAgain(BuildContext context, WidgetRef ref, Order o) async {
     AppSnackbar.show(context, S.orderAgainNone);
     return;
   }
-  if (!await okToAddFrom(context, ref, o.restaurantId)) return;
+  if (!await okToAddFrom(context, ref, shopId)) return;
   final n = ref.read(cartProvider.notifier);
-  if (ref.read(cartProvider).restaurantId != o.restaurantId) n.clear();
+  if (ref.read(cartProvider).restaurantId != shopId) n.clear();
   for (final (:item, :qty) in ok) {
-    n.add(item, restaurantId: o.restaurantId, restaurantName: o.restaurantName);
+    n.add(item, restaurantId: shopId, restaurantName: o.restaurantName);
     n.setQuantity(item.id, ref.read(cartProvider).quantityOf(item.id) - 1 + qty);
   }
   if (!context.mounted) return;

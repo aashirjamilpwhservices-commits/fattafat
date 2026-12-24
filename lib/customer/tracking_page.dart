@@ -19,13 +19,22 @@ import '../widgets/money.dart';
 import '../widgets/order_timeline.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
+import 'crumbs.dart';
 import 'order_alerts.dart';
 import 'order_actions.dart';
 
 /// Same design for the own-order page and the public link.
 class OrderView extends ConsumerWidget {
-  const OrderView({super.key, required this.order, this.cancelReason, this.onRefresh, this.own});
+  const OrderView({
+    super.key,
+    required this.order,
+    required this.breadcrumbs,
+    this.cancelReason,
+    this.onRefresh,
+    this.own,
+  });
   final TrackedOrder order;
+  final List<(String, String?)> breadcrumbs;
 
   /// Set only on the customer's own order page: adds I received my order,
   /// the review and the sound switch. The public link never shows them.
@@ -49,7 +58,7 @@ class OrderView extends ConsumerWidget {
               children: [
                 const StatusChip(status: OrderStatus.cancelled),
                 const SizedBox(height: Space.m),
-                const Text(S.orderCancelled, style: AppText.title),
+                Text(own?.cancelledByCustomer == true ? S.cancelledByYou : S.orderCancelled, style: AppText.title),
                 if (cancelReason != null && cancelReason!.trim().isNotEmpty) ...[
                   const SizedBox(height: Space.xs),
                   Text(S.cancelReason(cancelReason!), style: AppText.body),
@@ -113,25 +122,30 @@ class OrderView extends ConsumerWidget {
       ),
     );
 
-    final help = AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(S.needHelp, style: AppText.itemTitle),
-          const SizedBox(height: Space.m),
-          Wrap(
-            spacing: Space.s,
-            runSpacing: Space.s,
-            children: [
-              AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
-              AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
-            ],
-          ),
-        ],
-      ),
-    );
+    // The customer's own order before delivery: Cancel order while Placed,
+    // then "To cancel, please call us". The public link never shows Cancel.
+    final help = mine != null && !o.status.isFinished
+        ? AppCard(child: CancelOrCall(order: mine))
+        : AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(S.needHelp, style: AppText.itemTitle),
+                const SizedBox(height: Space.m),
+                Wrap(
+                  spacing: Space.s,
+                  runSpacing: Space.s,
+                  children: [
+                    AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
+                    AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
+                  ],
+                ),
+              ],
+            ),
+          );
 
     return PageScaffold(
+      breadcrumbs: [...breadcrumbs, (o.orderNumber, null)],
       title: o.orderNumber,
       subtitle: S.placedAt(formatDateTime(o.createdAt)),
       maxWidth: two ? Sizes.customerMaxWidth : Sizes.readingMaxWidth + Space.xxxl,
@@ -218,6 +232,7 @@ class _OwnOrderPageState extends ConsumerState<OwnOrderPage> {
       final o = async.requireValue;
       if (o == null) return const _NotFound();
       return OrderView(
+        breadcrumbs: const [Crumbs.home, Crumbs.myOrders],
         order: TrackedOrder.fromOrder(o),
         cancelReason: o.cancelReason,
         own: o,
@@ -275,7 +290,11 @@ class _PublicTrackingPageState extends ConsumerState<PublicTrackingPage> {
       final o = async.requireValue;
       if (o == null) return const _NotFound();
       if (o.status.isFinished) _timer?.cancel();
-      return OrderView(order: o, onRefresh: () => ref.refresh(trackedOrderProvider(widget.token).future));
+      return OrderView(
+        breadcrumbs: const [Crumbs.home, Crumbs.trackOrder],
+        order: o,
+        onRefresh: () => ref.refresh(trackedOrderProvider(widget.token).future),
+      );
     }
     if (async.hasError) {
       return PageScaffold(children: [ErrorState(onRetry: () => ref.invalidate(trackedOrderProvider(widget.token)))]);

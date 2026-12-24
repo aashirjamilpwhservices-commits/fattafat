@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,8 +11,10 @@ import '../core/tokens.dart';
 import '../data/catalog_repo.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
+import '../widgets/feedback.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
+import 'crumbs.dart';
 
 class ConfirmedPage extends ConsumerWidget {
   const ConfirmedPage({super.key, required this.orderId});
@@ -22,7 +25,9 @@ class ConfirmedPage extends ConsumerWidget {
     final async = ref.watch(ownOrderProvider(orderId));
     final phone = ref.watch(contactNumberProvider);
 
+    final number = async.value?.orderNumber;
     return PageScaffold(
+      breadcrumbs: [Crumbs.home, Crumbs.myOrders, if (number != null) (number, null)],
       maxWidth: Sizes.formMaxWidth + Space.xxxl,
       children: [
         if (async.hasValue && async.requireValue != null)
@@ -40,7 +45,27 @@ class ConfirmedPage extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(S.orderNumber, style: AppText.bodySmall),
-                        Semantics(header: true, container: true, child: Text(o.orderNumber, style: AppText.display)),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Semantics(
+                                header: true,
+                                container: true,
+                                child: SelectableText(o.orderNumber, style: AppText.display),
+                              ),
+                            ),
+                            const SizedBox(width: Space.m),
+                            AppButton.tonal(
+                              label: S.copy,
+                              icon: AppIcons.copy,
+                              size: AppButtonSize.small,
+                              onPressed: () async {
+                                await Clipboard.setData(ClipboardData(text: o.orderNumber));
+                                if (context.mounted) AppSnackbar.show(context, S.numberCopied);
+                              },
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: Space.l),
                         KeyValueRow(label: S.total, value: formatPrice(o.total), strong: true),
                         const SizedBox(height: Space.s),
@@ -54,7 +79,7 @@ class ConfirmedPage extends ConsumerWidget {
                   AppButton(
                     label: S.trackOrder,
                     icon: AppIcons.forward,
-                    large: true,
+                    size: AppButtonSize.main,
                     expand: true,
                     onPressed: () => context.go('/order/${o.id}'),
                   ),
@@ -65,6 +90,8 @@ class ConfirmedPage extends ConsumerWidget {
                     expand: true,
                     onPressed: () => whatsappShare(S.whatsappSaveText(o.orderNumber, link)),
                   ),
+                  const SizedBox(height: Space.s),
+                  const Text(S.saveOnWhatsappHelp, style: AppText.bodySmall, textAlign: TextAlign.center),
                   const SizedBox(height: Space.betweenSections),
                   const SectionHeader(title: S.needHelp),
                   Wrap(

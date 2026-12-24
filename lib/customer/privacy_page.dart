@@ -8,6 +8,7 @@ import '../core/tokens.dart';
 import '../data/catalog_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
+import 'crumbs.dart';
 
 /// What FattaFat saves, why, and how to have it deleted.
 class PrivacyPage extends ConsumerWidget {
@@ -28,6 +29,7 @@ class PrivacyPage extends ConsumerWidget {
       ),
     );
     return PageScaffold(
+      breadcrumbs: const [Crumbs.home, (S.privacyTitle, null)],
       maxWidth: Sizes.readingMaxWidth + Space.xxxl,
       title: S.privacyTitle,
       subtitle: S.privacyIntro,

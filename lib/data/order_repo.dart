@@ -9,6 +9,8 @@ import 'models.dart';
 
 /// Error codes raised by place_order.
 const placeOrderCodes = {
+  'RECEIVER_DETAILS',
+  'BAD_RECEIVER_PHONE',
   'STORE_CLOSED',
   'RESTAURANT_CLOSED',
   'ITEM_UNAVAILABLE',
@@ -68,6 +70,8 @@ class OrderRepo {
     String? note,
     required List<({String menuItemId, int quantity})> items,
     required num expectedTotal,
+    String? receiverName,
+    String? receiverPhone,
   }) async {
     Future<PlacedOrder> call() async {
       final res = await supa.rpc(
@@ -87,6 +91,9 @@ class OrderRepo {
             for (final i in items) {'menu_item_id': i.menuItemId, 'quantity': i.quantity},
           ],
           'p_expected_total': expectedTotal,
+          // Only when ordering for someone else, so the request is as before otherwise.
+          'p_receiver_name': ?receiverName,
+          'p_receiver_phone': ?receiverPhone,
         },
       );
       return PlacedOrder.fromJson(Map<String, dynamic>.from(res as Map));
@@ -186,6 +193,16 @@ class OrderRepo {
     }
   }
 
+  /// The customer cancels while the order is still Placed. CANNOT_CANCEL once
+  /// the admin has confirmed it, or when this phone didn't place it.
+  Future<void> cancelMyOrder(String orderId, String reason) async {
+    try {
+      await supa.rpc('cancel_my_order', params: {'p_order_id': orderId, 'p_reason': reason});
+    } on PostgrestException catch (e) {
+      throw OrderActionException(_actionCode(e.message));
+    }
+  }
+
   /// One review per order, after delivery; it can't be changed.
   Future<void> submitReview(String orderId, int rating, String comment) async {
     try {
@@ -199,6 +216,7 @@ class OrderRepo {
     for (final c in const [
       'CANNOT_CONFIRM',
       'CANNOT_REPORT',
+      'CANNOT_CANCEL',
       'CANNOT_REVIEW',
       'ALREADY_REVIEWED',
       'BAD_RATING',

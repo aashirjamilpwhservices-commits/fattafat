@@ -105,6 +105,7 @@ abstract final class S {
   static const orderAgain = 'Order again';
   static String orderAgainDone(int n) => n == 1 ? '1 item added to your cart' : '$n items added to your cart';
   static const orderAgainNone = 'These items are not available right now.';
+  static const shopGone = 'This shop is no longer available';
   static String inShop(String shop) => 'at $shop';
   static String noShopsOfType(String type) => 'No ${type.toLowerCase()} are open right now';
   static const noShopsOpen = 'All shops are closed right now. You can still look around.';
@@ -119,7 +120,13 @@ abstract final class S {
 
   // Find my order (order number + phone) and the details saved on this browser.
   static const findOrderTitle = 'Find my order';
-  static const findOrderHelp = 'Ordered on another phone or computer? Enter the order number and your phone number.';
+  static const findOrderTitleNew = 'Already ordered?';
+  static const findOrderTitleMore = "Can't see an order?";
+  static const findOrderHelp = 'If you ordered on another phone, enter the order number and the phone number you used.';
+  static const forgotNumber = 'Forgot your order number?';
+  static const askOnWhatsapp = 'Ask on WhatsApp';
+  static String forgotNumberMessage(String? phone) =>
+      'I forgot my order number.${phone == null ? '' : ' My phone number is $phone.'} Please send me my tracking link.';
   static const orderNumberLabel = 'Order number';
   static const orderNumberHint = 'FF-0014';
   static const enterOrderNumber = 'Enter the order number, such as FF-0014.';
@@ -232,6 +239,14 @@ abstract final class S {
   static const errBadPhone = 'Enter a mobile number like 0300 1234567.';
   static const errMissingDetails = 'Please fill in your name and address.';
   static const errTooLong = 'Please shorten your address or note.';
+  // Ordering for someone else
+  static const forSomeoneElse = 'Ordering for someone else?';
+  static const receiverName = "Receiver's name";
+  static const receiverPhone = "Receiver's phone";
+  static String receiverPays(String total) => 'The receiver pays $total in cash. Please let them know.';
+  static const enterReceiverName = "Enter the receiver's name";
+  static const errReceiverDetails = "Please add the receiver's name and phone.";
+  static const errBadReceiverPhone = "Enter the receiver's mobile number like 0300 1234567.";
   static String errBadQuantity(int max) => 'For more than $max, please call us';
   static const errEmptyCart = 'Your cart is empty.';
   static const errTooManyOpen = "You already have orders waiting. We'll call you soon.";
@@ -247,6 +262,9 @@ abstract final class S {
   static const wellCall = "We'll call you in a few minutes to confirm.";
   static const trackOrder = 'Track order';
   static const saveOnWhatsapp = 'Save link on WhatsApp';
+  static const saveOnWhatsappHelp = 'Save this to track your order on any phone.';
+  static const copy = 'Copy';
+  static const numberCopied = 'Order number copied';
   static String whatsappSaveText(String number, String link) => 'My FattaFat order $number. Track it here: $link';
 
   // Tracking
@@ -254,6 +272,7 @@ abstract final class S {
   static const statusPlaced = 'Placed';
   static const statusConfirmed = 'Confirmed';
   static const statusOut = 'Out for delivery';
+  static const stepOnTheWay = 'On the way';
   static const statusDelivered = 'Delivered';
 
   // Live order alerts
@@ -394,6 +413,14 @@ abstract final class S {
   static const orderSoundsOff = 'Sound is off. You will still see the change here.';
   static const statusCancelled = 'Cancelled';
   static const orderCancelled = 'This order was cancelled';
+  static const cancelledByYou = 'You cancelled this order';
+
+  // The customer cancels (only while Placed)
+  static const cancelWhy = 'Why? (optional)';
+  static const customerCancelReasons = ['Changed my mind', 'Ordered by mistake', 'Taking too long', 'Other'];
+  static const cancelledDone = 'Your order is cancelled';
+  static const cannotCancel = 'This order is already confirmed. Please call us to cancel.';
+  static const callToCancel = 'To cancel, please call us';
   static String cancelReason(String r) => 'Reason: $r';
   static const cancelledHelp = 'Call or WhatsApp us if you have a question.';
   static const notFound = "We couldn't find this order";
@@ -414,7 +441,16 @@ abstract final class S {
   static const myOrdersTitle = 'My orders';
   static const noOrders = 'Your orders will show up here';
   static const noOrdersHelp =
-      'Ordered on another phone? Use Find my order below, or open the tracking link we sent you.';
+      'Pick something from a shop near you. You can follow it here, from the shop to your door.';
+  static const seeShops = 'See shops';
+  static const inProgress = 'In progress';
+  static const pastOrders = 'Past orders';
+  static const details = 'Details';
+  static const showMore = 'Show more';
+  static String moreItems(int n) => '+$n more';
+  static const stepPlacedLine = 'We will call you soon to confirm';
+  static const stepConfirmedLine = 'The shop is getting it ready';
+  static const stepOutLine = 'On the way to you';
 
   // Location
   static const deliverTo = 'Deliver to';
@@ -448,7 +484,6 @@ abstract final class S {
   static const hubPin = 'Start point';
   static const openStreetMapCredit = 'Map data from OpenStreetMap contributors. Opens the copyright page.';
   static const setLocationForFee = 'Set your location to see the delivery fee';
-  static const findFood = 'See shops';
   static const setLocationMid = 'Set location';
 
   // Admin: delivery area

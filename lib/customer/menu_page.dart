@@ -12,6 +12,7 @@ import '../data/cart.dart';
 import '../data/catalog_repo.dart';
 import '../data/models.dart';
 import '../widgets/app_button.dart';
+import '../widgets/breadcrumbs.dart';
 import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
 import '../widgets/money.dart';
@@ -19,6 +20,7 @@ import 'quantity.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'cart_view.dart';
+import 'crumbs.dart';
 import '../widgets/shop_image.dart';
 import 'add_to_cart.dart';
 
@@ -38,7 +40,7 @@ class MenuPage extends ConsumerWidget {
         return PageScaffold(
           children: [
             EmptyState(
-              icon: AppIcons.restaurant,
+              icon: AppIcons.store,
               message: S.restaurantNotFound,
               actionLabel: S.goHome,
               onAction: () => context.go('/'),
@@ -148,11 +150,25 @@ class _MenuViewState extends ConsumerState<_MenuView> {
         final footer = FooterScope.of(context);
         final menuSlivers = <Widget>[
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(left, insets.top, right, Space.l),
+            padding: EdgeInsets.fromLTRB(left, Space.s, right, Space.l),
             sliver: SliverToBoxAdapter(
               child: KeyedSubtree(
                 key: _headerKey,
-                child: _Header(restaurant: r, store: store),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Breadcrumbs(
+                      parts: [
+                        Crumbs.home,
+                        if (r.storeTypeId != null && (r.storeType ?? '').isNotEmpty)
+                          Crumbs.type(r.storeTypeId!, r.storeType!),
+                        (r.name, null),
+                      ],
+                    ),
+                    const SizedBox(height: Space.s),
+                    _Header(restaurant: r, store: store),
+                  ],
+                ),
               ),
             ),
           ),

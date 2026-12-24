@@ -55,6 +55,13 @@ String formatDate(DateTime t) => DateFormat('d MMM yyyy').format(toPk(t));
 
 String formatDateTime(DateTime t) => DateFormat('d MMM, h:mm a').format(toPk(t));
 
+/// "Today, 1:40 PM" for today, else "23 Dec, 9:07 PM".
+String formatWhen(DateTime t) {
+  final pk = toPk(t), now = pkNow();
+  final today = pk.year == now.year && pk.month == now.month && pk.day == now.day;
+  return today ? 'Today, ${formatClock(t)}' : formatDateTime(t);
+}
+
 String formatDay(DateTime d) => DateFormat('EEE d MMM').format(d);
 
 String isoDay(DateTime d) => DateFormat('yyyy-MM-dd').format(d);

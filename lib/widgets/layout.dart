@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/tokens.dart';
+import 'breadcrumbs.dart';
 
 /// Card with a 1 px divider border, no shadow, 16 corners and 16 padding.
 class AppCard extends StatelessWidget {
@@ -169,7 +170,12 @@ class PageScaffold extends StatelessWidget {
     this.header,
     this.onRefresh,
     this.floating,
+    this.breadcrumbs,
   });
+
+  /// "Home › My orders": directly under the header, lined up with the
+  /// content, scrolling away with the page.
+  final List<(String, String?)>? breadcrumbs;
 
   /// A slim bar floating at the bottom (full width on phones, bottom right
   /// on larger screens). Space is added after the footer so it never covers
@@ -203,9 +209,15 @@ class PageScaffold extends StatelessWidget {
           slivers: [
             if (header != null) SliverToBoxAdapter(child: header),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(insets.left, insets.top, insets.right, slivers == null ? insets.bottom : 0),
+              padding: EdgeInsets.fromLTRB(
+                insets.left,
+                breadcrumbs == null ? insets.top : Space.s,
+                insets.right,
+                slivers == null ? insets.bottom : 0,
+              ),
               sliver: SliverList.list(
                 children: [
+                  if (breadcrumbs != null) ...[Breadcrumbs(parts: breadcrumbs!), const SizedBox(height: Space.s)],
                   if (title != null) PageTitle(title: title!, subtitle: subtitle, actions: actions),
                   ...children,
                 ],

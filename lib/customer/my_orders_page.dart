@@ -4,143 +4,347 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/formatters.dart';
 import '../core/icons.dart';
+import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
+import '../data/catalog_repo.dart';
 import '../data/models.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/money.dart';
+import '../widgets/order_timeline.dart';
+import '../widgets/shop_image.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'add_to_cart.dart';
-import 'order_actions.dart';
+import 'crumbs.dart';
 import 'my_details.dart';
+import 'order_actions.dart';
 
+/// My orders (section 15): In progress and Past orders on the left; from
+/// 960 px a 360 px column on the right with Find order and Your details.
 class MyOrdersPage extends ConsumerWidget {
   const MyOrdersPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final width = MediaQuery.sizeOf(context).width;
+    final two = width >= Sizes.ordersTwoColumns;
+    final hasOrders = ref.watch(myOrdersProvider).value?.isNotEmpty ?? false;
+    final side = [FindOrderCard(hasOrders: hasOrders), const YourDetailsCard()];
     return PageScaffold(
+      breadcrumbs: const [Crumbs.home, (S.myOrdersTitle, null)],
       title: S.myOrdersTitle,
-      maxWidth: Sizes.readingMaxWidth + Space.xxxl,
+      maxWidth: Sizes.customerMaxWidth,
       onRefresh: () => ref.refresh(myOrdersProvider.future),
       children: [
-        Spaced(
-          gap: Space.betweenSections,
-          children: [
-            OrderList(
-              empty: EmptyState(
-                icon: AppIcons.orders,
-                message: S.noOrders,
-                helper: S.noOrdersHelp,
-                actionLabel: S.cartEmptyAction,
-                actionIcon: AppIcons.restaurant,
-                onAction: () => context.go('/'),
+        if (two)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(child: OrderList()),
+              const SizedBox(width: Space.xl),
+              SizedBox(
+                width: Sizes.ordersSide,
+                child: Spaced(gap: Space.l, children: side),
               ),
-            ),
-            const FindOrderCard(),
-            const YourDetailsCard(),
-          ],
-        ),
+            ],
+          )
+        else
+          Spaced(gap: Space.betweenSections, children: [const OrderList(), ...side]),
       ],
     );
   }
 }
 
-/// The customer's orders with live status, delivery confirm, review and
-/// Order again. Used by My orders.
-class OrderList extends ConsumerWidget {
-  const OrderList({super.key, required this.empty});
-  final Widget empty;
+/// An order still needs the customer while it is on its way, or while
+/// "Did you get it?" waits for an answer.
+bool _inProgress(Order o) => !o.status.isFinished || showsDeliveredCheck(o);
+
+/// The customer's orders: one card per order in progress, then one list of
+/// past orders, 10 at a time.
+class OrderList extends ConsumerStatefulWidget {
+  const OrderList({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrderList> createState() => _OrderListState();
+}
+
+class _OrderListState extends ConsumerState<OrderList> {
+  static const _page = 10;
+  int _shown = _page;
+
+  @override
+  Widget build(BuildContext context) {
     final async = ref.watch(myOrdersProvider);
     final dismissed = ref.watch(dismissedReviewsProvider);
-    final width = MediaQuery.sizeOf(context).width;
 
     if (async.hasValue) {
       final list = async.requireValue;
-      if (list.isEmpty) return empty;
-      return Spaced(
-        gap: Space.betweenCards(width),
+      if (list.isEmpty) {
+        return AppCard(
+          child: EmptyState(
+            icon: AppIcons.orders,
+            message: S.noOrders,
+            helper: S.noOrdersHelp,
+            actionLabel: S.seeShops,
+            actionIcon: AppIcons.store,
+            onAction: () => context.go('/?s=shops'),
+          ),
+        );
+      }
+      final active = list.where(_inProgress).toList();
+      final past = list.where((o) => !_inProgress(o)).toList();
+      // The review question shows only on the latest delivered order.
+      final latestDelivered = past.where((o) => o.status == OrderStatus.delivered).firstOrNull;
+      final reviewFor = latestDelivered != null && wantsReview(latestDelivered, dismissed) ? latestDelivered.id : null;
+      final shown = past.take(_shown).toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final o in list)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _OrderCard(order: o),
-                if (canConfirmReceived(o)) ...[
-                  const SizedBox(height: Space.s),
-                  ReceivedCard(order: o),
-                ] else if (showsDeliveredCheck(o)) ...[
-                  const SizedBox(height: Space.s),
-                  DeliveredCheckCard(key: ValueKey('check-${o.id}'), order: o),
-                ],
-                if (wantsReview(o, dismissed))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, 0),
-                    child: ReviewPrompt(order: o),
-                  ),
-              ],
+          if (active.isNotEmpty) ...[
+            const SectionHeader(title: S.inProgress),
+            Spaced(
+              gap: Space.m,
+              children: [for (final o in active) _ActiveCard(order: o)],
             ),
+            if (past.isNotEmpty) const SizedBox(height: Space.betweenSections),
+          ],
+          if (past.isNotEmpty) ...[
+            const SectionHeader(title: S.pastOrders),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < shown.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _PastRow(order: shown[i], askReview: shown[i].id == reviewFor),
+                  ],
+                ],
+              ),
+            ),
+            if (past.length > _shown) ...[
+              const SizedBox(height: Space.m),
+              Center(
+                child: AppButton.outlined(label: S.showMore, onPressed: () => setState(() => _shown += _page)),
+              ),
+            ],
+          ],
         ],
       );
     }
     if (async.hasError) return ErrorState(onRetry: () => ref.invalidate(myOrdersProvider));
-    return const Spaced(
-      gap: Space.m,
-      children: [
-        AppCard(child: SkeletonLines(lines: 3)),
-        AppCard(child: SkeletonLines(lines: 3)),
-      ],
+    return const _OrdersSkeleton();
+  }
+}
+
+/// The shop's square picture for an order. A deleted shop keeps its name.
+class _OrderThumb extends ConsumerWidget {
+  const _OrderThumb({required this.order, required this.size});
+  final Order order;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shop = ref.watch(restaurantsProvider).value?.where((r) => r.id == order.restaurantId).firstOrNull;
+    return ShopImage(
+      id: order.restaurantId ?? order.restaurantName,
+      name: order.restaurantName,
+      imageUrl: shop?.imageUrl,
+      typeIcon: shop?.storeTypeIcon,
+      height: size,
+      radius: Radii.smallImage,
+      small: true,
     );
   }
 }
 
-class _OrderCard extends ConsumerWidget {
-  const _OrderCard({required this.order});
+String _stepLine(OrderStatus s) => switch (s) {
+  OrderStatus.placed => S.stepPlacedLine,
+  OrderStatus.confirmed => S.stepConfirmedLine,
+  OrderStatus.outForDelivery => S.stepOutLine,
+  _ => '',
+};
+
+class _ActiveCard extends ConsumerWidget {
+  const _ActiveCard({required this.order});
   final Order order;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AppCard(
-    onTap: () => context.go('/order/${order.id}'),
-    semanticLabel: '${order.orderNumber}, ${order.status.label}',
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final o = order;
+    final phone = ref.watch(contactNumberProvider);
+    final narrow = MediaQuery.sizeOf(context).width < Breakpoints.compactRow;
+    final line = _stepLine(o.status);
+    final buttons = Wrap(
+      spacing: Space.s,
+      runSpacing: Space.s,
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Expanded(
-          child: Column(
+        if (o.status == OrderStatus.placed)
+          AppButton.text(label: S.cancelOrder, onPressed: () => cancelOwnOrder(context, ref, o)),
+        AppButton.text(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
+        AppButton(label: S.trackOrder, size: AppButtonSize.main, onPressed: () => context.go('/order/${o.id}')),
+      ],
+    );
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(order.orderNumber, style: AppText.title),
-              const SizedBox(height: Space.xs),
-              Text(order.restaurantName, style: AppText.body),
-              Text(formatDateTime(order.createdAt), style: AppText.tabular(AppText.bodySmall)),
-              const SizedBox(height: Space.s),
-              Wrap(
-                spacing: Space.s,
-                runSpacing: Space.s,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  StatusChip(status: order.status),
-                  if (order.status == OrderStatus.delivered)
-                    AppButton.tonal(
-                      label: S.orderAgain,
-                      icon: AppIcons.repeat,
-                      onPressed: () => orderAgain(context, ref, order),
+              _OrderThumb(order: o, size: Sizes.activeThumb),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(o.restaurantName, style: AppText.itemTitle),
+                    Text(
+                      '${o.orderNumber} · ${S.itemsCount(o.itemCount)} · ${formatWhen(o.createdAt)}',
+                      style: AppText.tabular(AppText.bodySmall),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Space.m),
+              PriceText(o.total),
+            ],
+          ),
+          const SizedBox(height: Space.l),
+          StepBar(current: o.status),
+          if (canConfirmReceived(o)) ...[const SizedBox(height: Space.l), ReceivedCard(order: o)],
+          if (showsDeliveredCheck(o)) ...[
+            const SizedBox(height: Space.l),
+            DeliveredCheckCard(key: ValueKey('check-${o.id}'), order: o),
+          ],
+          if (!o.status.isFinished) ...[
+            const SizedBox(height: Space.l),
+            const Divider(height: 1),
+            const SizedBox(height: Space.m),
+            if (narrow) ...[
+              if (line.isNotEmpty) Text(line, style: AppText.bodySmall),
+              const SizedBox(height: Space.s),
+              buttons,
+            ] else
+              Row(
+                children: [
+                  Expanded(child: Text(line, style: AppText.bodySmall)),
+                  buttons,
+                ],
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PastRow extends ConsumerWidget {
+  const _PastRow({required this.order, required this.askReview});
+  final Order order;
+  final bool askReview;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final o = order;
+    final narrow = MediaQuery.sizeOf(context).width < Breakpoints.compactRow;
+    final names = o.items.take(2).map((i) => S.qtyName(i.quantity, i.name)).join(', ');
+    final more = o.items.length > 2 ? ' ${S.moreItems(o.items.length - 2)}' : '';
+    final action = o.status == OrderStatus.delivered
+        ? AppButton.tonal(label: S.orderAgain, size: AppButtonSize.small, onPressed: () => orderAgain(context, ref, o))
+        : AppButton.text(label: S.details, size: AppButtonSize.small, onPressed: () => context.go('/order/${o.id}'));
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(o.restaurantName, style: AppText.itemTitle),
+        Text(
+          '${o.orderNumber} · $names$more',
+          style: AppText.tabular(AppText.bodySmall),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        Text(formatDateTime(o.createdAt), style: AppText.tabular(AppText.bodySmall)),
+        const SizedBox(height: Space.s),
+        StatusChip(status: o.status),
+      ],
+    );
+    return InkWell(
+      onTap: () => context.go('/order/${o.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(Space.l),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _OrderThumb(order: o, size: Sizes.orderThumb),
+                const SizedBox(width: Space.m),
+                Expanded(child: info),
+                if (!narrow) ...[
+                  const SizedBox(width: Space.m),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      PriceText(o.total),
+                      const SizedBox(height: Space.s),
+                      action,
+                    ],
+                  ),
+                ],
+              ],
+            ),
+            // On phones the total and the button get their own line.
+            if (narrow) ...[
+              const SizedBox(height: Space.s),
+              Row(
+                children: [
+                  const SizedBox(width: Sizes.orderThumb + Space.m),
+                  Expanded(child: PriceText(o.total)),
+                  action,
                 ],
               ),
             ],
+            if (askReview)
+              Padding(
+                padding: const EdgeInsets.only(left: Sizes.orderThumb + Space.m, top: Space.s),
+                child: ReviewPrompt(order: o),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The same shapes as the cards it stands for.
+class _OrdersSkeleton extends StatelessWidget {
+  const _OrdersSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Skeleton(width: Sizes.cartPanelWidth / 3, height: Space.l),
+      const SizedBox(height: Space.m),
+      for (var i = 0; i < 3; i++) ...[
+        const AppCard(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Skeleton.box(width: Sizes.orderThumb, height: Sizes.orderThumb),
+              SizedBox(width: Space.m),
+              Expanded(child: SkeletonLines(lines: 3)),
+            ],
           ),
         ),
-        const SizedBox(width: Space.l),
-        PriceText(order.total),
-        const ExcludeSemantics(child: Icon(AppIcons.chevronRight, color: AppColors.textMuted)),
+        const SizedBox(height: Space.m),
       ],
-    ),
+    ],
   );
 }
