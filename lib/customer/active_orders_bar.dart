@@ -5,22 +5,32 @@ import 'package:material_ui/material_ui.dart';
 import '../core/icons.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
+import '../data/cart.dart' show prefs;
 import '../data/models.dart';
 import '../widgets/app_button.dart';
 import 'order_alerts.dart';
 
-/// What the bar showed when the customer closed it. It shows again once an
-/// order changes status, or a new order starts.
-class _Dismissed extends Notifier<String?> {
+/// The orders the bar showed when the customer closed it. It stays closed,
+/// also after a refresh, until they place another order (section 14).
+class _Dismissed extends Notifier<Set<String>> {
+  static const _key = 'ff_order_bar_closed';
+
   @override
-  String? build() => null;
-  void set(String? v) => state = v;
+  Set<String> build() => (prefs.getStringList(_key) ?? const []).toSet();
+
+  void close(List<Order> active) {
+    state = {for (final o in active) o.id};
+    prefs.setStringList(_key, state.toList());
+  }
 }
 
-final orderBarDismissedProvider = NotifierProvider<_Dismissed, String?>(_Dismissed.new);
+final _closedProvider = NotifierProvider<_Dismissed, Set<String>>(_Dismissed.new);
 
-/// The active orders and their statuses, to tell when something changed.
-String orderBarKey(List<Order> active) => ([for (final o in active) '${o.id}:${o.status.db}']..sort()).join(',');
+/// True when every order in progress was already showing when the bar was closed.
+bool orderBarClosed(WidgetRef ref, List<Order> active) {
+  final closed = ref.watch(_closedProvider);
+  return active.every((o) => closed.contains(o.id));
+}
 
 /// One slim bar for active orders, floating at the bottom of Home:
 /// "FF-0014, Out for delivery" with Track, or "3 orders in progress" with View.
@@ -73,7 +83,7 @@ class ActiveOrdersBar extends ConsumerWidget {
               IconButton(
                 tooltip: S.dismiss,
                 icon: const Icon(AppIcons.close, color: AppColors.onFooter, size: Sizes.iconInButton),
-                onPressed: () => ref.read(orderBarDismissedProvider.notifier).set(orderBarKey(orders)),
+                onPressed: () => ref.read(_closedProvider.notifier).close(orders),
               ),
             ],
           ),

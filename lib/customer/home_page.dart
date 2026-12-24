@@ -16,13 +16,12 @@ import '../data/location_repo.dart';
 import '../data/models.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
-import '../widgets/app_text_field.dart';
 import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
+import '../widgets/search_field.dart';
 import '../widgets/money.dart';
 import '../widgets/shop_image.dart';
 import '../widgets/states.dart';
-import '../widgets/status_chip.dart';
 import 'active_orders_bar.dart';
 import 'add_to_cart.dart';
 import 'location_bar.dart';
@@ -168,13 +167,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       for (final o in orders)
         if (!o.status.isFinished) o,
     ];
-    final lastDelivered = active.isNotEmpty
-        ? null
-        : orders.where((o) => o.status == OrderStatus.delivered && byId.containsKey(o.restaurantId)).firstOrNull;
-
     final hero = _Hero(status: status, onFindFood: _findFood);
     // Active orders float in one bar at the bottom, so the hero never moves.
-    final orderAgain = lastDelivered == null ? null : _OrderAgainCard(order: lastDelivered);
+    // Nothing else about past orders takes space on Home (section 14).
     final how = KeyedSubtree(
       key: _howKey,
       child: _HowItWorks(compact: compact),
@@ -182,7 +177,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final typeChips = types.length > 1
         ? _TypeChips(types: types, selected: type, compact: compact, onSelected: (t) => setState(() => _type = t))
         : null;
-    final search = _HomeSearch(
+    final searchResults = _HomeSearch(
       store: status,
       controller: _search,
       shops: shops,
@@ -190,15 +185,27 @@ class _HomePageState extends ConsumerState<HomePage> {
       byId: byId,
       onChanged: () => setState(() {}),
     );
-    final pickRow = picks.isEmpty ? null : _Picks(picks: picks, byId: byId, storeOpen: status?.openNow ?? true);
+    // Search and shop types together: heading, field, then the chips 12 px below.
+    final search = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(title: S.whatDoYouNeed),
+        searchResults,
+        if (typeChips != null) ...[const SizedBox(height: Space.m), typeChips],
+      ],
+    );
+    // One card alone in a row looks unfinished: picks need at least 3.
+    final pickRow = picks.length < Sizes.minPicks
+        ? null
+        : _Picks(picks: picks, byId: byId, storeOpen: status?.openNow ?? true);
     final shopList = KeyedSubtree(
       key: _shopsKey,
       child: _ShopSections(async: restaurants, shops: shops, onRetry: _reload, typeName: types[type]?.name),
     );
 
     final sections = compact
-        ? <Widget>[hero, ?typeChips, search, ?orderAgain, ?pickRow, shopList, how]
-        : <Widget>[hero, how, ?typeChips, search, ?orderAgain, ?pickRow, shopList];
+        ? <Widget>[hero, search, ?pickRow, shopList, how]
+        : <Widget>[hero, how, search, ?pickRow, shopList];
 
     if (_pending != null && restaurants.hasValue) _scrollToPending();
     if (!_handedOver && (restaurants.hasValue || restaurants.hasError)) {
@@ -209,9 +216,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return PageScaffold(
       controller: _scroll,
       onRefresh: _reload,
-      floating: active.isEmpty || ref.watch(orderBarDismissedProvider) == orderBarKey(active)
-          ? null
-          : ActiveOrdersBar(orders: active),
+      floating: active.isEmpty || orderBarClosed(ref, active) ? null : ActiveOrdersBar(orders: active),
       children: [
         for (final (i, s) in sections.indexed) ...[
           if (i > 0) SizedBox(height: identical(s, how) && !compact ? Space.xl : Space.betweenSections),
@@ -478,37 +483,6 @@ class _MosaicState extends State<_Mosaic> with SingleTickerProviderStateMixin {
 
 // ---------------------------------------------------------------- Orders
 
-class _OrderAgainCard extends ConsumerWidget {
-  const _OrderAgainCard({required this.order});
-  final Order order;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => AppCard(
-    child: Row(
-      children: [
-        const Icon(AppIcons.repeat, color: AppColors.primary),
-        const SizedBox(width: Space.m),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(S.orderAgainFrom(order.restaurantName), style: AppText.itemTitle),
-              Text(
-                order.items.map((i) => S.qtyName(i.quantity, i.name)).join(', '),
-                style: AppText.bodySmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: Space.m),
-        AppButton.tonal(label: S.orderAgain, onPressed: () => orderAgain(context, ref, order)),
-      ],
-    ),
-  );
-}
-
 // ---------------------------------------------------------------- How it works
 
 class _HowItWorks extends StatelessWidget {
@@ -595,7 +569,6 @@ class _TypeChips extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: S.whatDoYouNeed),
         if (compact)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -694,22 +667,7 @@ class _HomeSearch extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppTextField(
-          label: S.searchHome,
-          controller: controller,
-          textInputAction: TextInputAction.search,
-          suffix: q.isEmpty
-              ? const Icon(AppIcons.search, color: AppColors.textMuted)
-              : IconButton(
-                  tooltip: S.clearSearch,
-                  icon: const Icon(AppIcons.close),
-                  onPressed: () {
-                    controller.clear();
-                    onChanged();
-                  },
-                ),
-          onChanged: (_) => onChanged(),
-        ),
+        SearchField(controller: controller, hint: S.searchHome, onChanged: (_) => onChanged()),
         if (q.isNotEmpty) ...[
           const SizedBox(height: Space.m),
           Semantics(

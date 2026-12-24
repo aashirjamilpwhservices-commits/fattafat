@@ -188,14 +188,13 @@
       background: #FDE7E3; color: #C62F1B; flex: none; }
     .ff-sicon .i { font-size: 20px; }
     .ff-sicon.y { background: #FFB81C; color: #2A1F00; }
-    .ff-chips { display: flex; gap: 8px; overflow: hidden; }
-    .ff-chip { height: 40px; padding: 0 20px 0 16px; border-radius: 999px; border: 1px solid #E7E1DF; display: inline-flex;
-      align-items: center; gap: 12px; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; flex: none; }
+    .ff-chips { display: flex; gap: 8px; overflow: hidden; margin-top: 12px; }
+    .ff-chip { height: 36px; padding: 0 12px 0 8px; border-radius: 999px; border: 1px solid #E7E1DF; display: inline-flex;
+      align-items: center; gap: 8px; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; flex: none; }
     .ff-chip .i { font-size: 18px; color: #A3200F; }
     .ff-chip.on { background: #FDE7E3; border-color: #FDE7E3; color: #7A1A0D; }
-    .ff-label { font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: 8px; }
-    .ff-search { height: 48px; border: 1px solid #857B78; border-radius: 12px; background: #F6F3F2; display: flex;
-      align-items: center; justify-content: flex-end; padding: 0 12px; color: #5E5653; }
+    .ff-search { height: 48px; border-radius: 28px; background: #F6F3F2; display: flex; align-items: center; gap: 12px;
+      padding: 0 12px; color: #5E5653; font-size: 16px; line-height: 24px; }
     .ff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .ff-card { border: 1px solid #E7E1DF; border-radius: 16px; overflow: hidden; background: #FFFFFF; display: block; text-align: left; }
     .ff-img { aspect-ratio: 1 / 1; background-size: cover; background-position: center; position: relative; overflow: hidden;
@@ -301,13 +300,10 @@ FattaFat mangwao.</h1>
           </div>
         </section>
         <div class="ff-steps ff-steps-wide" data-steps></div>
-        <section class="ff-sec" data-chips-sec hidden>
-          <h2 class="ff-h2">What do you need?</h2>
-          <div class="ff-chips" data-chips></div>
-        </section>
         <section class="ff-sec">
-          <div class="ff-label">Search shops and items</div>
-          <div class="ff-search"><span class="i">&#xef7a;</span></div>
+          <h2 class="ff-h2">What do you need?</h2>
+          <div class="ff-search"><span class="i">&#xef7a;</span>Search shops and items</div>
+          <div class="ff-chips" data-chips hidden></div>
         </section>
         <section class="ff-sec">
           <div data-shops>
@@ -435,9 +431,9 @@ FattaFat mangwao.</h1>
       if (typeList) typeList.forEach(function (t) { types[t.id] = { store_type: t.name, store_type_icon: t.icon }; order.push(t.id); });
       else shops.forEach(function (r) { if (r.store_type_id && !types[r.store_type_id]) { types[r.store_type_id] = r; order.push(r.store_type_id); } });
       if (type && !types[type]) type = null;
-      var sec = root.querySelector('[data-chips-sec]');
-      sec.hidden = order.length < 2;
-      root.querySelector('[data-chips]').innerHTML =
+      var chips = root.querySelector('[data-chips]');
+      chips.hidden = order.length < 2;
+      chips.innerHTML =
         '<a class="ff-chip' + (type ? '' : ' on') + '" data-go="type:"><span class="i">&#xe5c3;</span>All</a>' +
         order.map(function (id) {
           return '<a class="ff-chip' + (type === id ? ' on' : '') + '" data-go="type:' + esc(id) + '"><span class="i">' + icon(types[id].store_type_icon) + '</span>' + esc(types[id].store_type) + '</a>';

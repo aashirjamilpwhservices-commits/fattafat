@@ -93,6 +93,7 @@ abstract final class Radii {
   static const double hero = 24;
   static const double tile = 20;
   static const double pill = 999;
+  static const double search = 28;
 
   static const inputAll = BorderRadius.all(Radius.circular(input));
   static const cardAll = BorderRadius.all(Radius.circular(card));
@@ -183,10 +184,21 @@ abstract final class Sizes {
   static const double activeThumb = 48;
   static const double ordersTwoColumns = 960;
   static const double ordersSide = 360;
+
+  /// Cart panel height without items (title, shop, Deliver to, bill,
+  /// Checkout), one item line, and one notice: to tell if 2 items fit.
+  static const double cartPanelFixed = 380;
+  static const double cartLineEstimate = 125;
+  static const double noticeEstimate = 72;
   static const double stepIcon = 40;
   static const double pickCardWidth = 220;
   static const double pickImage = 120;
   static const double footerColumn = 200;
+  static const double footerFiveColumns = 1000;
+
+  /// FattaFat picks shows only with at least this many.
+  static const int minPicks = 3;
+  static const double footerLink = 32;
 }
 
 /// Layout widths. Design at 360 first.

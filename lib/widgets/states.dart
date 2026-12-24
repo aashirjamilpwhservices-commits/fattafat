@@ -28,7 +28,9 @@ class EmptyState extends StatelessWidget {
   final Widget? secondary;
 
   @override
+  // Only as tall as its content, also in a panel with room to spare.
   Widget build(BuildContext context) => Center(
+    heightFactor: 1,
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: Sizes.readingMaxWidth),
       child: Padding(
@@ -38,10 +40,10 @@ class EmptyState extends StatelessWidget {
           children: [
             ExcludeSemantics(
               child: DecoratedBox(
-                decoration: const BoxDecoration(color: AppColors.surfaceDim, shape: BoxShape.circle),
+                decoration: const BoxDecoration(color: AppColors.primaryContainer, shape: BoxShape.circle),
                 child: Padding(
                   padding: const EdgeInsets.all(Space.l),
-                  child: Icon(icon, size: Sizes.iconLarge, color: AppColors.outline),
+                  child: Icon(icon, size: Sizes.iconLarge, color: AppColors.primary),
                 ),
               ),
             ),

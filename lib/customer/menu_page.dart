@@ -22,6 +22,7 @@ import '../widgets/status_chip.dart';
 import 'cart_view.dart';
 import 'crumbs.dart';
 import '../widgets/shop_image.dart';
+import '../widgets/sliver_side_panel.dart';
 import 'add_to_cart.dart';
 
 class MenuPage extends ConsumerWidget {
@@ -70,7 +71,6 @@ class _MenuViewState extends ConsumerState<_MenuView> {
   final _scroll = ScrollController();
   final _chipKeys = <String, GlobalKey>{};
   final _headerKey = GlobalKey();
-  final _footerKey = GlobalKey();
 
   static const _chipBarHeight = Sizes.touch + Space.m;
   static const _all = '';
@@ -126,16 +126,27 @@ class _MenuViewState extends ConsumerState<_MenuView> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= Breakpoints.expanded;
     final r = widget.menu.restaurant;
     final cart = ref.watch(cartProvider);
     final cartHere = cart.restaurantId == r.id && !cart.isEmpty;
     final store = ref.watch(storeStatusProvider).value;
     final canAdd = r.openNow;
+    final panelTop = Space.s + (isTouchPlatform(context) ? Sizes.touch : Sizes.breadcrumb) + Space.s;
+
+    // How tall the cart panel gets with at most 2 items, and each notice it
+    // may show (changed items, closed, minimum order, another shop's cart).
+    final short = (store?.minOrder ?? 0) > cart.subtotal;
+    final closed = store != null && !store.openNow;
+    final notices = [cart.hasChanges, closed, short, !cartHere && !cart.isEmpty].where((x) => x).length;
+    final panelNeeds = cart.isEmpty
+        ? 0.0
+        : Sizes.cartPanelFixed + math.min(cart.lines.length, 2) * Sizes.cartLineEstimate + notices * Sizes.noticeEstimate;
 
     return LayoutBuilder(
       builder: (context, c) {
+        // The cart panel needs room for at least 2 full items beside the menu;
+        // a window too low for that gets the phone layout with View cart.
+        final wide = c.maxWidth >= Breakpoints.expanded && c.maxHeight - panelTop - Space.l >= panelNeeds;
         final contentWidth = wide ? c.maxWidth - Sizes.cartPanelWidth - Space.xl : c.maxWidth;
         final maxW = wide
             ? Sizes.customerMaxWidth - Sizes.cartPanelWidth - Space.xl
@@ -238,7 +249,7 @@ class _MenuViewState extends ConsumerState<_MenuView> {
 
         final cartPanel = AppCard(
           child: cart.isEmpty
-              ? const EmptyState(icon: AppIcons.cart, message: S.cartEmpty)
+              ? const EmptyState(icon: AppIcons.cart, message: S.cartEmpty, helper: S.cartEmptyPanel)
               : CartContents(
                   panel: true,
                   header: [
@@ -256,37 +267,30 @@ class _MenuViewState extends ConsumerState<_MenuView> {
           slivers: [
             if (wide)
               SliverPadding(
-                padding: EdgeInsets.only(left: side, right: side + Sizes.cartPanelWidth + Space.xl),
-                sliver: SliverMainAxisGroup(slivers: menuSlivers),
+                padding: EdgeInsets.symmetric(horizontal: side),
+                sliver: SliverSidePanel(
+                  panelWidth: Sizes.cartPanelWidth,
+                  gap: Space.xl,
+                  // Level with the shop's picture, under the breadcrumbs.
+                  panelTop: panelTop,
+                  stick: Space.l,
+                  bottomRoom: Space.l,
+                  menu: SliverMainAxisGroup(slivers: menuSlivers),
+                  panel: AnimatedSize(
+                    duration: Motion.of(context, Motion.normal),
+                    curve: Motion.standard,
+                    alignment: Alignment.topCenter,
+                    child: cartPanel,
+                  ),
+                ),
               )
             else
               ...menuSlivers,
-            if (footer != null)
-              SliverFooter(
-                footer: KeyedSubtree(key: _footerKey, child: footer),
-                gap: wide ? Space.betweenSections : 0,
-              ),
+            if (footer != null) SliverFooter(footer: footer, gap: wide ? Space.betweenSections : 0),
           ],
         );
 
-        if (wide) {
-          return Stack(
-            children: [
-              Positioned.fill(child: scroll),
-              Positioned(
-                top: insets.top,
-                right: side,
-                width: Sizes.cartPanelWidth,
-                child: _StickyPanel(
-                  controller: _scroll,
-                  footerKey: _footerKey,
-                  maxHeight: c.maxHeight - insets.top * 2,
-                  child: cartPanel,
-                ),
-              ),
-            ],
-          );
-        }
+        if (wide) return scroll;
 
         return Column(
           children: [
@@ -526,90 +530,6 @@ class _MenuSkeleton extends StatelessWidget {
         ),
       ),
     ],
-  );
-}
-
-/// The cart beside the menu: stays in view while the menu scrolls. Its
-/// height always ends above the footer, so it never covers it and the bill
-/// and Checkout at its bottom stay visible; only the item list scrolls.
-class _StickyPanel extends StatefulWidget {
-  const _StickyPanel({required this.controller, required this.footerKey, required this.maxHeight, required this.child});
-  final ScrollController controller;
-  final GlobalKey footerKey;
-  final double maxHeight;
-  final Widget child;
-
-  @override
-  State<_StickyPanel> createState() => _StickyPanelState();
-}
-
-class _StickyPanelState extends State<_StickyPanel> {
-  /// Below this the panel stops shrinking and moves up with the page.
-  static const _minHeight = 360.0;
-  double _height = double.infinity;
-  double _shift = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_later);
-    _later();
-  }
-
-  @override
-  void didUpdateWidget(_StickyPanel old) {
-    super.didUpdateWidget(old);
-    _later();
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_later);
-    super.dispose();
-  }
-
-  /// Measures after the next frame: a scroll changes the offset before the
-  /// page is laid out again, so measuring at once would use old positions.
-  void _later() {
-    if (_pending) return;
-    _pending = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _pending = false;
-      _update();
-    });
-    WidgetsBinding.instance.scheduleFrame();
-  }
-
-  bool _pending = false;
-
-  void _update() {
-    if (!mounted) return;
-    final me = context.findRenderObject() as RenderBox?;
-    final footer = widget.footerKey.currentContext?.findRenderObject() as RenderBox?;
-    var room = widget.maxHeight > 0 ? widget.maxHeight : double.infinity;
-    if (me != null && me.attached && footer != null && footer.attached) {
-      final top = me.localToGlobal(Offset.zero).dy - _shift;
-      final footerTop = footer.localToGlobal(Offset.zero).dy;
-      room = math.min(room, footerTop - top - Space.betweenSections);
-    }
-    final min = math.min(_minHeight, widget.maxHeight > 0 ? widget.maxHeight : _minHeight);
-    final height = math.max(room, min);
-    final shift = room < min ? room - min : 0.0;
-    if (height != _height || shift != _shift) {
-      setState(() {
-        _height = height;
-        _shift = shift;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Transform.translate(
-    offset: Offset(0, _shift),
-    child: ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: _height),
-      child: widget.child,
-    ),
   );
 }
 

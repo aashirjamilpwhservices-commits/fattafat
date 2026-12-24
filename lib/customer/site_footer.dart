@@ -9,11 +9,14 @@ import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/catalog_repo.dart';
 import '../data/models.dart';
+import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/logo.dart';
+import 'location_bar.dart';
 
-/// Dark footer on every customer page except checkout. Number and hours come
-/// from settings.
+/// Dark footer on every customer page except checkout (section 16): five
+/// columns from 1000 px, two per row below that, with the first and last in
+/// full width on phones. No map: the location picker opens only when asked.
 class SiteFooter extends ConsumerWidget {
   const SiteFooter({super.key});
 
@@ -23,11 +26,17 @@ class SiteFooter extends ConsumerWidget {
     final phone = s.contactNumber;
     final allDay = s.opensAt == s.closesAt;
     final hours = allDay ? S.openNow : S.dailyHours(formatTimeOfDay(s.opensAt), formatTimeOfDay(s.closesAt));
+    final shops = ref.watch(restaurantsProvider).value ?? const <RestaurantSummary>[];
+    final typeOrder = ref.watch(storeTypesProvider).value ?? const <StoreType>[];
+    // Up to 5 types that have a visible shop, in the admin's order.
+    final withShops = {for (final r in shops) r.storeTypeId};
+    final types = typeOrder.where((t) => withShops.contains(t.id)).take(5).toList();
 
     return LayoutBuilder(
       builder: (context, c) {
-        final insets = pageInsets(c.maxWidth, Sizes.customerMaxWidth, top: Space.xxl, bottom: Space.xl);
-        final wide = c.maxWidth >= Breakpoints.expanded;
+        final insets = pageInsets(c.maxWidth, Sizes.customerMaxWidth, top: Space.xxl, bottom: Space.l);
+        final wide = c.maxWidth >= Sizes.footerFiveColumns;
+        final phoneWidth = c.maxWidth < Breakpoints.medium;
 
         final about = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,15 +47,39 @@ class SiteFooter extends ConsumerWidget {
               constraints: const BoxConstraints(maxWidth: Sizes.footerColumn * 1.6),
               child: Text(S.footerAbout, style: AppText.bodySmall.copyWith(color: AppColors.footerLink)),
             ),
+            const SizedBox(height: Space.m),
+            for (final (icon, text) in const [
+              (AppIcons.call, S.footerPoint1),
+              (AppIcons.rider, S.footerPoint2),
+              (AppIcons.cash, S.footerPoint3),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.s),
+                child: Row(
+                  children: [
+                    Icon(icon, size: Sizes.iconSmall - 2, color: AppColors.accent),
+                    const SizedBox(width: Space.s),
+                    Flexible(
+                      child: Text(text, style: AppText.bodySmall.copyWith(color: AppColors.footerLink)),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+        final shopsCol = _Column(
+          title: S.footerShops,
+          links: [
+            _Link(S.allShops, () => context.go('/?s=shops')),
+            for (final t in types) _Link(t.name, () => context.go('/?s=shops&type=${t.id}')),
           ],
         );
         final order = _Column(
-          title: S.footerOrder,
+          title: S.footerYourOrder,
           links: [
-            _Link(S.allShops, () => context.go('/?s=shops')),
             _Link(S.navOrders, () => context.go('/orders')),
+            _Link(S.findOrderTitle, () => context.go('/orders')),
             _Link(S.navCart, () => context.go('/cart')),
-            _Link(S.privacyLink, () => context.go('/privacy')),
           ],
         );
         final contact = _Column(
@@ -62,33 +95,57 @@ class SiteFooter extends ConsumerWidget {
             _Link(hours, null, icon: AppIcons.schedule),
           ],
         );
+        final where = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Column(
+              title: S.footerWhere,
+              links: [_Link(S.deliverArea(formatKm(s.radiusKm)), null, icon: AppIcons.locationOn)],
+            ),
+            const SizedBox(height: Space.s),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.onFooter,
+                side: const BorderSide(color: AppColors.footerLink),
+                minimumSize: const Size(0, Sizes.buttonSmall),
+                padding: const EdgeInsets.symmetric(horizontal: Sizes.buttonPadSmall),
+                textStyle: AppText.bodySmall,
+              ),
+              onPressed: () => openLocationPicker(context, ref),
+              icon: const Icon(AppIcons.location, size: Sizes.iconSmall - 2),
+              label: const Text(S.checkMyLocation),
+            ),
+          ],
+        );
 
-        final columns = wide
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 3, child: about),
-                  const SizedBox(width: Space.xl),
-                  Expanded(flex: 2, child: order),
-                  Expanded(flex: 3, child: contact),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  about,
-                  const SizedBox(height: Space.xl),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: order),
-                      const SizedBox(width: Space.l),
-                      Expanded(child: contact),
-                    ],
-                  ),
-                ],
-              );
+        Widget pair(Widget a, Widget? b) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: a),
+            const SizedBox(width: Space.l),
+            Expanded(child: b ?? const SizedBox()),
+          ],
+        );
+        final Widget columns;
+        if (wide) {
+          columns = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 6, child: about),
+              const SizedBox(width: Space.xl),
+              Expanded(flex: 3, child: shopsCol),
+              Expanded(flex: 3, child: order),
+              Expanded(flex: 4, child: contact),
+              Expanded(flex: 4, child: where),
+            ],
+          );
+        } else if (phoneWidth) {
+          columns = Spaced(gap: Space.xl, children: [about, pair(shopsCol, order), pair(contact, null), where]);
+        } else {
+          columns = Spaced(gap: Space.xl, children: [pair(about, shopsCol), pair(order, contact), pair(where, null)]);
+        }
 
+        final small = AppText.caption.copyWith(color: AppColors.footerLink);
         return Semantics(
           container: true,
           explicitChildNodes: true,
@@ -102,14 +159,17 @@ class SiteFooter extends ConsumerWidget {
                   columns,
                   const SizedBox(height: Space.xl),
                   const Divider(color: AppColors.footerDivider),
-                  const SizedBox(height: Space.l),
+                  const SizedBox(height: Space.s),
+                  // One centred line; on phones it may wrap to two, still centred.
                   Wrap(
+                    alignment: WrapAlignment.center,
+                    runAlignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        S.copyright(DateTime.now().year),
-                        style: AppText.caption.copyWith(color: AppColors.footerLink),
-                      ),
+                      Text(S.copyright(DateTime.now().year), style: small),
+                      Text(' · ', style: small),
+                      _InlineLink(label: S.privacyLink, onTap: () => context.go('/privacy')),
+                      Text(' · ${S.builtByPrefix}', style: small),
                       _InlineLink(label: S.builtBy, onTap: () => openUrl(S.builtByUrl)),
                     ],
                   ),
@@ -168,7 +228,7 @@ class _FooterLinkState extends State<_FooterLink> {
     final l = widget.link;
     final color = _hot ? AppColors.onFooter : AppColors.footerLink;
     final content = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: Sizes.touch),
+      constraints: BoxConstraints(minHeight: isTouchPlatform(context) ? Sizes.touch : Sizes.footerLink),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -222,11 +282,11 @@ class _InlineLink extends StatelessWidget {
       onTap: onTap,
       borderRadius: Radii.inputAll,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Sizes.touch),
+        constraints: BoxConstraints(minHeight: isTouchPlatform(context) ? Sizes.touch : Sizes.footerLink),
         child: Align(
           widthFactor: 1,
           child: Text(
-            '$label.',
+            label,
             style: AppText.caption.copyWith(
               color: AppColors.onFooter,
               decoration: TextDecoration.underline,

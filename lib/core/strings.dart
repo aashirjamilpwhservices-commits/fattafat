@@ -112,8 +112,6 @@ abstract final class S {
 
   // Footer
   static const footerAbout = 'Local delivery in Talagang. Order from the shops you know, and pay cash at your door.';
-  static const footerOrder = 'Order';
-  static const footerHelp = 'Help';
   static const footerContact = 'Contact';
   static const allShops = 'All shops';
   static const privacyLink = 'Privacy';
@@ -144,7 +142,16 @@ abstract final class S {
   static const detailsSaved = 'Details saved';
   static const openAdmin = 'Open the admin panel';
   static String dailyHours(String opens, String closes) => 'Daily, $opens to $closes';
-  static String copyright(int year) => '© $year FattaFat, Talagang. Built by ';
+  static String copyright(int year) => '© $year FattaFat, Talagang';
+  static const builtByPrefix = 'Built by ';
+  static const footerShops = 'Shops';
+  static const footerYourOrder = 'Your order';
+  static const footerWhere = 'Where we deliver';
+  static const footerPoint1 = 'We call to confirm every order';
+  static const footerPoint2 = 'Follow your order live';
+  static const footerPoint3 = 'Pay cash, no card needed';
+  static String deliverArea(String km) => 'Talagang, up to $km km from the centre';
+  static const checkMyLocation = 'Check my location';
   static const builtBy = 'PWH Services';
   static const builtByUrl = 'https://pwhservices.tech';
   static const whatsappWord = 'WhatsApp';
@@ -192,6 +199,7 @@ abstract final class S {
 
   // Cart
   static const cartTitle = 'Your cart';
+  static const cartEmptyPanel = 'Tap Add on any item.';
   static const cartEmpty = 'Your cart is empty';
   static const cartEmptyAction = 'See shops';
   static String addMore(String amount) => 'Add $amount more to order';

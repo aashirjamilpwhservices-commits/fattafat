@@ -57,11 +57,20 @@ class CartLineTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Items without a photo show the symbol of the shop's type.
+    final shopId = ref.watch(cartProvider.select((c) => c.restaurantId));
+    final typeIcon = ref
+        .watch(restaurantsProvider)
+        .value
+        ?.where((r) => r.id == shopId)
+        .firstOrNull
+        ?.storeTypeIcon;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FoodImage.square(
           url: line.imageUrl,
+          typeIcon: typeIcon,
           semanticLabel: line.name,
           size: Sizes.touch + Space.l,
           greyed: line.unavailable,
@@ -203,7 +212,8 @@ class CartContents extends ConsumerWidget {
       children: [
         ...top,
         Flexible(child: _ScrollingLines(children: lines)),
-        const Divider(),
+        // 16 px between the list and the Deliver to box, which never covers an item.
+        const SizedBox(height: Space.l),
         ...bottom.skip(1),
       ],
     );
@@ -233,7 +243,7 @@ class _ScrollingLinesState extends State<_ScrollingLines> {
     controller: _c,
     child: SingleChildScrollView(
       controller: _c,
-      padding: const EdgeInsets.only(right: Space.m, bottom: Space.m),
+      padding: const EdgeInsets.only(right: Space.m),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children),
     ),
   );
