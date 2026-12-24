@@ -103,7 +103,46 @@ Tested before the clean start with a browser that had an expired sign-in, a cart
 - The cart was emptied with "This shop is no longer available". This was added in this round.
 - The old link showed "We couldn't find this order" with Call us and WhatsApp us.
 
+### The same phone after the real clean start
+
+A browser used the live app before the clean start: it placed an Autotest order (so it had a real sign-in), kept the order link, and had an item in its cart. After the clean start it opened the published v1.3.0 zip with no console errors. Home showed "This shop is no longer available" and "Shops are coming soon", the cart was empty, and the old order link showed "We couldn't find this order".
+
+## The published zip
+
+The zip from the v1.3.0 GitHub release was downloaded, unpacked into an empty folder, served with Apache and used against the live database.
+
+- check.html: "Everything works. All files are sent compressed (Brotli)." App folder v1.3.0/.
+- The app files are cached for a year and index.html is never cached.
+- Home opened in about 5.5 s with the live shops and no console errors.
+- A real order: shop page, Add, View cart, Checkout, Place order showed "Order placed, FF-0086". Then the customer cancelled it from My orders.
+- Refreshing a shop page or a tracking page keeps the page. An unknown address shows "We couldn't find this page" and a bad tracking link shows "We couldn't find this order".
+- /admin shows the admin sign-in. The release was built with /admin because ADMIN_PATH is saved as a variable, not a secret. The workflow warned about this, as designed.
+
+## Clean start
+
+`supabase/clean_start.sql` was run once against the live database, after the release.
+
+| | Before | After |
+|---|---|---|
+| Orders | 18 | 0 |
+| Order items | 22 | 0 |
+| Order costs (order_admin) | 2 | 0 |
+| Reviews | 1 | 0 |
+| Shops | 6 | 0 |
+| Categories | 10 | 0 |
+| Items | 15 | 0 |
+| Find my order tries | 3 | 0 |
+| Users | 68 (1 admin, 66 anonymous customer sign-ins, 1 old customer account) | 1 (the admin) |
+
+- Settings, delivery areas, delivery fees and the 3 shop types are exactly the same as before.
+- The order counter restarts, so the next order is FF-0001.
+- The admin account is still confirmed, not blocked, has its password and the admin role. Signing in with it was not tried, because the password isn't known here.
+- The 3 photos in the storage bucket `images` were not deleted. Only an admin sign-in or the secret key can delete them, and neither is used here.
+- `supabase/seed_sample.sql` was removed so the old sample shops can't come back.
+- With no data: Home says "Shops are coming soon", the cart, My orders and the admin sign-in look right at phone and desktop size, and an old shop link shows "We couldn't find this shop".
+
 ## Not tested
 
 - Firefox, WebKit (Safari) and real phones.
-- The release workflow reading the secret: GitHub's settings can't be read from here.
+- The release workflow reading the secret: the owner saved ADMIN_PATH as a variable, so the secret path has not run yet.
+- Admin sign-in after the clean start (the password isn't known here).
