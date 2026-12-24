@@ -91,3 +91,44 @@ class OneLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
 }
+
+/// A message that floats over the page and never pushes it down, such as
+/// "No internet". Put it in a [Stack] over the page.
+class FloatingNotice extends StatelessWidget {
+  const FloatingNotice({super.key, required this.text, required this.icon});
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: Space.l,
+    right: Space.l,
+    bottom: Space.l,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: Sizes.noticeMaxWidth),
+        child: Semantics(
+          liveRegion: true,
+          child: Material(
+            color: AppColors.placedBg,
+            borderRadius: Radii.cardAll,
+            elevation: Shadows.elevation,
+            shadowColor: AppColors.shadow,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
+              child: Row(
+                children: [
+                  Icon(icon, color: AppColors.placedFg, size: Sizes.icon),
+                  const SizedBox(width: Space.m),
+                  Expanded(
+                    child: Text(text, style: AppText.body.copyWith(color: AppColors.placedFg)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

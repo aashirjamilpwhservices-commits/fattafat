@@ -16,7 +16,7 @@ class LiveChange {
 }
 
 class LiveState {
-  const LiveState({this.catalog = 0, this.orders = 0, this.reviews = 0, this.connected = true});
+  const LiveState({this.catalog = 0, this.orders = 0, this.reviews = 0, this.offline = false});
 
   /// Goes up when any shop, menu, price, setting, fee or shop type changes.
   final int catalog;
@@ -27,14 +27,16 @@ class LiveState {
   /// Goes up when a review changes, and on every backup check.
   final int reviews;
 
-  /// False while the live connection is down; screens show "Reconnecting".
-  final bool connected;
+  /// True only for a real loss of internet: the browser is offline, or the
+  /// backup check has failed for [LiveService.offlineAfter] in a row. A live
+  /// channel that drops is repaired silently and never sets this.
+  final bool offline;
 
-  LiveState copyWith({int? catalog, int? orders, int? reviews, bool? connected}) => LiveState(
+  LiveState copyWith({int? catalog, int? orders, int? reviews, bool? offline}) => LiveState(
     catalog: catalog ?? this.catalog,
     orders: orders ?? this.orders,
     reviews: reviews ?? this.reviews,
-    connected: connected ?? this.connected,
+    offline: offline ?? this.offline,
   );
 }
 
@@ -44,9 +46,12 @@ class LiveState {
 ///   the single `live_version` row.
 /// - Catalog changes are grouped: a burst of edits makes one refetch, 300 ms
 ///   after the last one.
-/// - Backup: every 20 seconds while visible, when the tab is shown again and
-///   when the connection returns, it checks `live_version` and refetches
-///   orders, so nothing is missed if Realtime drops.
+/// - Backup: every 20 seconds while visible (every 5 seconds while the live
+///   channel is down), when the tab is shown again and when the connection
+///   returns, it checks `live_version` and refetches orders, so nothing is
+///   missed if Realtime drops.
+/// - A dropped channel joins again by itself after 1, 2, 5, 10, then every
+///   30 seconds, without telling anyone. Only a real loss of internet is shown.
 /// - The channel closes after the tab has been hidden for 2 minutes, unless
 ///   something asked to stay open (an admin shift, an active order).
 ///
@@ -55,11 +60,23 @@ class LiveState {
 class LiveService extends Notifier<LiveState> {
   static const groupDelay = Duration(milliseconds: 300);
   static const backupEvery = Duration(seconds: 20);
+  static const backupWhileDown = Duration(seconds: 5);
+  static const offlineAfter = Duration(seconds: 20);
+  static const rejoinAfter = [1, 2, 5, 10, 30];
+
+  /// A join that isn't confirmed by then counts as failed; a failed socket doesn't always say so.
+  static const joinTimeout = Duration(seconds: 5);
   static const closeWhenHiddenAfter = Duration(minutes: 2);
 
   RealtimeChannel? _channel;
-  bool _closing = false;
+
+  /// Numbers each channel, so answers from a closed one are ignored.
+  int _gen = 0;
   bool _wentDown = false;
+  int _attempt = 0;
+  Timer? _rejoin;
+  Timer? _joinWatch;
+  DateTime? _failingSince;
   int? _version;
   Timer? _poll;
   Timer? _group;
@@ -84,9 +101,7 @@ class LiveService extends Notifier<LiveState> {
 
   void _start() {
     _open();
-    _poll = Timer.periodic(backupEvery, (_) {
-      if (pageVisible) catchUp();
-    });
+    _schedulePoll();
     _unlisten = listenPageEvents(
       onVisible: () {
         _hidden?.cancel();
@@ -100,10 +115,15 @@ class LiveService extends Notifier<LiveState> {
         });
       },
       onOnline: () {
+        _failingSince = null;
+        _setOffline(false);
+        _attempt = 0;
+        _rejoin?.cancel();
+        if (_wentDown) _close();
         _open();
         catchUp();
       },
-      onOffline: () => _setConnected(false),
+      onOffline: () => _setOffline(true),
     );
     // A new session (first order, sign in, sign out) changes which orders
     // Realtime may send, so join again with it.
@@ -133,9 +153,25 @@ class LiveService extends Notifier<LiveState> {
     _queue(orders: true, reviews: true);
   }
 
+  /// The backup check, faster while the live channel is down or the check fails.
+  void _schedulePoll() {
+    _poll?.cancel();
+    final fast = _wentDown || _failingSince != null;
+    _poll = Timer(fast ? backupWhileDown : backupEvery, () {
+      if (pageVisible || fast) catchUp();
+      _schedulePoll();
+    });
+  }
+
   void _open() {
     if (_channel != null) return;
-    _closing = false;
+    _rejoin?.cancel();
+    final gen = ++_gen;
+    var joined = false;
+    _joinWatch?.cancel();
+    _joinWatch = Timer(joinTimeout, () {
+      if (gen == _gen && !joined) _down();
+    });
     _channel = supa
         .channel('live')
         .onPostgresChanges(
@@ -157,22 +193,45 @@ class LiveService extends Notifier<LiveState> {
           callback: (p) => _setVersion(p.newRecord['version']),
         )
         .subscribe((status, _) {
+          if (gen != _gen) return; // an old channel
           if (status == RealtimeSubscribeStatus.subscribed) {
+            joined = true;
+            _joinWatch?.cancel();
             final missed = _wentDown;
             _wentDown = false;
-            _setConnected(true);
-            if (missed) catchUp();
-          } else if (!_closing) {
-            _wentDown = true;
-            _setConnected(false);
+            _attempt = 0;
+            if (missed) {
+              _schedulePoll();
+              catchUp();
+            }
+          } else {
+            _down();
           }
         });
+  }
+
+  /// The live channel dropped: repair it quietly and check more often meanwhile.
+  void _down() {
+    final first = !_wentDown;
+    _wentDown = true;
+    _close();
+    if (first) _schedulePoll();
+    _rejoin?.cancel();
+    final wait = rejoinAfter[_attempt < rejoinAfter.length ? _attempt : rejoinAfter.length - 1];
+    _attempt++;
+    // A socket that never finished connecting blocks every later connect, so start it fresh.
+    final reset = supa.realtime.isConnected ? Future<void>.value() : supa.realtime.disconnect().catchError((_) {});
+    _rejoin = Timer(Duration(seconds: wait), () async {
+      await reset;
+      if (_channel == null && (pageVisible || _keepOpen.isNotEmpty)) _open();
+    });
   }
 
   void _close() {
     final c = _channel;
     if (c == null) return;
-    _closing = true;
+    _gen++;
+    _joinWatch?.cancel();
     _channel = null;
     supa.removeChannel(c);
   }
@@ -187,9 +246,13 @@ class LiveService extends Notifier<LiveState> {
     try {
       final row = await supa.from('live_version').select('version').eq('id', 1).maybeSingle();
       _setVersion(row?['version']);
-      if (!state.connected && _channel != null && !_wentDown) _setConnected(true);
+      _failingSince = null;
+      if (state.offline && browserOnline) _setOffline(false);
     } catch (_) {
-      if (!browserOnline) _setConnected(false);
+      final first = _failingSince == null;
+      final since = _failingSince ??= DateTime.now();
+      if (first) _schedulePoll();
+      if (!browserOnline || DateTime.now().difference(since) >= offlineAfter) _setOffline(true);
     }
   }
 
@@ -217,12 +280,14 @@ class LiveService extends Notifier<LiveState> {
     });
   }
 
-  void _setConnected(bool on) {
-    if (state.connected != on) state = state.copyWith(connected: on);
+  void _setOffline(bool on) {
+    if (state.offline != on) state = state.copyWith(offline: on);
   }
 
   void _dispose() {
     _poll?.cancel();
+    _rejoin?.cancel();
+    _joinWatch?.cancel();
     _group?.cancel();
     _hidden?.cancel();
     _unlisten?.call();

@@ -9,6 +9,7 @@ import '../data/cart.dart' show prefs;
 import 'order_watch.dart';
 import '../data/catalog_repo.dart';
 import '../data/models.dart';
+import '../widgets/phone_field.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/async_view.dart';
@@ -78,7 +79,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
     final min = num.tryParse(_min.text);
     setState(() {
       _minErr = min == null || min < 0 ? S.enterNumber : null;
-      _contactErr = isValidPhone(_contact.text) ? null : S.badContact;
+      _contactErr = phoneError(_contact.text);
       _closedErr = _closed.text.trim().isEmpty ? S.required : null;
       final q = int.tryParse(_maxQty.text.trim());
       _maxQtyErr = q == null || q < 1 || q > 999 ? S.enterQuantity : null;
@@ -178,13 +179,12 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
             inputFormatters: digitsOnly,
           ),
           const SizedBox(height: Space.fieldToField),
-          AppTextField(
+          PhoneField(
             label: S.contactNumber,
             controller: _contact,
             error: _contactErr,
             helper: S.contactHelp,
-            hint: S.phoneHint,
-            keyboardType: TextInputType.phone,
+            autofill: false,
           ),
           const SizedBox(height: Space.fieldToField),
           AppTextField(

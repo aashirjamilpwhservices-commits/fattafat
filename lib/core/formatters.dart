@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'strings.dart';
+
 final _money = NumberFormat('#,##0', 'en_US');
 final _money2 = NumberFormat('#,##0.00', 'en_US');
 
@@ -16,6 +18,27 @@ String normalizePhone(String input) {
 }
 
 bool isValidPhone(String input) => RegExp(r'^03[0-9]{9}$').hasMatch(normalizePhone(input));
+
+/// What a phone field keeps of typed, pasted or autofilled text: digits only,
+/// `+92 300 1234567` and `0092300…` become `0300…`, at most 11 digits.
+String phoneDigits(String input) {
+  var d = input.replaceAll(RegExp(r'[^0-9]'), '');
+  if (d.startsWith('0092')) {
+    d = '0${d.substring(4)}';
+  } else if (d.startsWith('92') && (input.trimLeft().startsWith('+') || d.length > 11)) {
+    d = '0${d.substring(2)}';
+  }
+  return d.length > 11 ? d.substring(0, 11) : d;
+}
+
+/// The message for a phone number, or null when it is right (or empty and optional).
+String? phoneError(String input, {bool optional = false}) {
+  final d = phoneDigits(input);
+  if (d.isEmpty && optional) return null;
+  if (d.length < 11) return S.phoneAll11;
+  if (!d.startsWith('03')) return S.phoneStart03;
+  return null;
+}
 
 /// `03085162578` → `0308 5162578`.
 String displayPhone(String phone) {

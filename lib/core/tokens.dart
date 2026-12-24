@@ -137,9 +137,6 @@ abstract final class Sizes {
   static const double field = 48;
   static const double icon = 24;
 
-  /// Below this height the location picker scrolls, and its map keeps [pickerMapMin].
-  static const double pickerMinHeight = 600;
-  static const double pickerMapMin = 300;
   static const double iconInButton = 20;
   static const double iconSmall = 20;
   static const double iconLarge = 48;
@@ -164,6 +161,7 @@ abstract final class Sizes {
   static const double spinnerStroke = 2;
   static const double formMaxWidth = 560;
   static const double readingMaxWidth = 680;
+  static const double noticeMaxWidth = 480;
   static const double customerMaxWidth = 1200;
   static const double adminMaxWidth = 1400;
   static const double cartPanelWidth = 360;

@@ -16,6 +16,7 @@ import '../core/tokens.dart';
 import '../data/admin_repo.dart';
 import '../data/catalog_repo.dart';
 import '../data/models.dart';
+import '../widgets/phone_field.dart';
 import '../widgets/app_button.dart';
 import '../widgets/breadcrumbs.dart';
 import '../widgets/app_text_field.dart';
@@ -818,7 +819,7 @@ class ShopFormState extends ConsumerState<ShopForm> {
     setState(() {
       _nameErr = _name.text.trim().isEmpty ? S.required : null;
       _etaErr = eta == null || eta <= 0 ? S.enterNumber : null;
-      _phoneErr = _phone.text.trim().isNotEmpty && !isValidPhone(_phone.text) ? S.badContact : null;
+      _phoneErr = phoneError(_phone.text, optional: true);
       _typeErr = _typeId == null ? S.chooseShopType : null;
     });
     if (_nameErr != null || _etaErr != null || _phoneErr != null || _typeErr != null) return;
@@ -913,14 +914,13 @@ class ShopFormState extends ConsumerState<ShopForm> {
             );
           },
         ),
-        AppTextField(
+        PhoneField(
           label: S.restaurantPhone,
           controller: _phone,
           error: _phoneErr,
           optional: true,
           helper: S.restaurantPhoneHelp,
-          hint: S.phoneHint,
-          keyboardType: TextInputType.phone,
+          autofill: false,
         ),
         PhotoField(
           url: _image,

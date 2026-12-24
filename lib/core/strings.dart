@@ -114,7 +114,10 @@ abstract final class S {
   static const findOrderTitle = 'Find my order';
   static const findOrderTitleNew = 'Already ordered?';
   static const findOrderTitleMore = "Can't see an order?";
-  static const findOrderHelp = 'If you ordered on another phone, enter the order number and the phone number you used.';
+  static const findOrderHelp =
+      'Enter the order number and the phone number used for the order. If it was ordered for you, use your own number.';
+  static String bothCanTrack(String receiver) =>
+      'You and $receiver can both track this order with the order number and your own phone number.';
   static const forgotNumber = 'Forgot your order number?';
   static const askOnWhatsapp = 'Ask on WhatsApp';
   static String forgotNumberMessage(String? phone) =>
@@ -208,7 +211,9 @@ abstract final class S {
   static const payment = 'Payment';
   static const name = 'Name';
   static const phone = 'Phone';
-  static const phoneHint = '0300 1234567';
+  static const phoneHint = '03001234567';
+  static const phoneAll11 = 'Enter all 11 digits';
+  static const phoneStart03 = 'Start with 03, for example 03001234567';
   static const address = 'Address';
   static const addressHint = 'House, street, area';
   static const landmark = 'Landmark';
@@ -217,7 +222,6 @@ abstract final class S {
   static const noteHelp = 'For example: call at the gate';
   static String placeOrder(String total) => 'Place order, $total';
   static const enterName = 'Enter your name';
-  static const enterPhone = 'Enter a mobile number like 0300 1234567.';
   static const enterAddress = 'Enter your address';
   static String tooLong(int max) => 'Keep this under $max characters';
   static const networkFail = "Your internet dropped. Tap Try again. Your order won't be sent twice.";
@@ -229,7 +233,7 @@ abstract final class S {
   static const errItemUnavailable = 'Something in your cart just ran out. Please check your cart.';
   static const errPriceChanged = 'A price has changed. Please check the new total.';
   static String errBelowMin(String min) => 'The minimum order is $min.';
-  static const errBadPhone = 'Enter a mobile number like 0300 1234567.';
+  static const errBadPhone = 'Start with 03, for example 03001234567';
   static const errMissingDetails = 'Please fill in your name and address.';
   static const errTooLong = 'Please shorten your address or note.';
   // Ordering for someone else
@@ -239,7 +243,7 @@ abstract final class S {
   static String receiverPays(String total) => 'The receiver pays $total in cash. Please let them know.';
   static const enterReceiverName = "Enter the receiver's name";
   static const errReceiverDetails = "Please add the receiver's name and phone.";
-  static const errBadReceiverPhone = "Enter the receiver's mobile number like 0300 1234567.";
+  static const errBadReceiverPhone = "Check the receiver's number. Start with 03, for example 03001234567";
   static String errBadQuantity(int max) => 'For more than $max, please call us';
   static const errEmptyCart = 'Your cart is empty.';
   static const errTooManyOpen = "You already have orders waiting. We'll call you soon.";
@@ -609,7 +613,8 @@ abstract final class S {
   static const soundTurnedOn = 'Sound is on. You will hear new orders.';
   static const soundTurnedOff = 'Sound is off. New orders will not ring.';
   static const openOrders = 'Open orders';
-  static const reconnecting = 'Reconnecting…';
+  static const offlineCustomer = "No internet. Your order is safe, this page updates when you're back.";
+  static const offlineAdmin = "No internet. New orders can't arrive until you're back.";
   static const changedElsewhereTitle = 'Changed on another device';
   static const changedElsewhereBody =
       'Someone changed this while you were editing. Save your version over theirs, or cancel to see their change.';
@@ -887,7 +892,6 @@ abstract final class S {
   static const preview = 'What customers see now';
   static const hoursTitle = 'Ordering hours';
   static const sameTime24h = 'Same opening and closing time means open 24 hours.';
-  static const badContact = 'Enter a mobile number like 03001234567';
 
   // Admin: customers
   static const customersTitle = 'Customers';

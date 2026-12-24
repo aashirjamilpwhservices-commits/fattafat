@@ -46,4 +46,30 @@ void main() {
     expect(formatWait(const Duration(minutes: 3, seconds: 5)), '3m 05s');
     expect(formatWait(const Duration(hours: 1, minutes: 4)), '1h 4m');
   });
+
+  group('phone fields', () {
+    test('keep digits only, at most 11', () {
+      expect(phoneDigits('ABC'), '');
+      expect(phoneDigits('0300 1234567'), '03001234567');
+      expect(phoneDigits('0300-1234567'), '03001234567');
+      expect(phoneDigits('030012345678'), '03001234567');
+      expect(phoneDigits('0300123456789012'), '03001234567');
+    });
+    test('convert +92 and 0092 before cutting', () {
+      expect(phoneDigits('+92 300 1234567'), '03001234567');
+      expect(phoneDigits('+923001234567'), '03001234567');
+      expect(phoneDigits('00923001234567'), '03001234567');
+      expect(phoneDigits('923001234567'), '03001234567');
+      expect(phoneDigits('+92 3'), '03');
+    });
+    test('messages', () {
+      expect(phoneError('0300123'), 'Enter all 11 digits');
+      expect(phoneError(''), 'Enter all 11 digits');
+      expect(phoneError('', optional: true), isNull);
+      expect(phoneError('04001234567'), 'Start with 03, for example 03001234567');
+      expect(phoneError('03001234567'), isNull);
+      expect(phoneError('+92 300 1234567'), isNull);
+    });
+  });
 }
+

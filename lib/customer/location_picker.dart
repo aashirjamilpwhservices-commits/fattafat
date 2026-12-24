@@ -22,7 +22,7 @@ import 'location_text.dart';
 Future<DeliveryLocation?> showLocationPicker(BuildContext context, {DeliveryLocation? initial}) {
   final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
   if (!wide) {
-    return Navigator.of(context).push<DeliveryLocation>(
+    return Navigator.of(context, rootNavigator: true).push<DeliveryLocation>(
       MaterialPageRoute(fullscreenDialog: true, builder: (_) => _LocationPicker(initial: initial, asPage: true)),
     );
   }
@@ -52,6 +52,9 @@ class _LocationPicker extends ConsumerStatefulWidget {
 class _LocationPickerState extends ConsumerState<_LocationPicker> {
   final _map = MapController();
   final _search = TextEditingController();
+  // One focus node for the life of the picker, so a smaller window (keyboard) never recreates the field.
+  final _searchFocus = FocusNode();
+  bool _searchFocused = false;
   late LatLng _center;
   Timer? _quoteTimer, _lookupTimer;
 
@@ -81,6 +84,11 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
       _place = FoundPlace(lat: i.lat, lng: i.lng, areaName: i.areaName, line: i.line, label: i.line);
     }
     _settled(lookup: _place == null);
+    _searchFocus.addListener(_focusChanged);
+  }
+
+  void _focusChanged() {
+    if (mounted && _searchFocus.hasFocus != _searchFocused) setState(() => _searchFocused = _searchFocus.hasFocus);
   }
 
   @override
@@ -88,6 +96,7 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
     _quoteTimer?.cancel();
     _lookupTimer?.cancel();
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -236,12 +245,26 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
             label: S.searchPlace,
             hint: S.searchHint,
             controller: _search,
+            focusNode: _searchFocus,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _doSearch(),
           ),
         ),
         const SizedBox(width: Space.s),
         AppButton.tonal(label: S.search, icon: AppIcons.search, loading: _searching, onPressed: _doSearch),
+      ],
+    );
+
+    final phone = widget.asPage;
+    final resultList = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final r in _results)
+          ListTile(
+            leading: const Icon(AppIcons.locationOn),
+            title: Text(r.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.body),
+            onTap: () => _pick(r),
+          ),
       ],
     );
 
@@ -288,7 +311,7 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
             ),
           ),
         ),
-        if (_results.isNotEmpty)
+        if (_results.isNotEmpty && !(phone && _searchFocused))
           Positioned(
             left: Space.m,
             right: Space.m,
@@ -298,16 +321,26 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
               borderRadius: Radii.cardAll,
               elevation: Shadows.elevation,
               shadowColor: AppColors.shadow,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final r in _results)
-                    ListTile(
-                      leading: const Icon(AppIcons.locationOn),
-                      title: Text(r.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.body),
-                      onTap: () => _pick(r),
-                    ),
-                ],
+              child: resultList,
+            ),
+          ),
+        // While typing on a phone only the search and its results show. The map stays in place underneath.
+        if (phone && _searchFocused)
+          Positioned.fill(
+            child: ColoredBox(
+              color: AppColors.surface,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    resultList,
+                    if (_searchMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.all(Space.l),
+                        child: Text(_searchMessage!, style: AppText.bodySmall),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -380,27 +413,25 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
     );
 
     final search = Padding(padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.m), child: searchRow);
-    // On short screens the map keeps a usable height and the sheet scrolls instead.
-    final body = LayoutBuilder(
-      builder: (context, c) => c.maxHeight >= Sizes.pickerMinHeight
-          ? Column(
-              children: [
-                search,
-                Expanded(child: map),
-                const Divider(height: Sizes.border),
-                panel,
-              ],
-            )
-          : SingleChildScrollView(
-              child: Column(
-                children: [
-                  search,
-                  SizedBox(height: Sizes.pickerMapMin, child: map),
-                  const Divider(height: Sizes.border),
-                  panel,
-                ],
+    // One layout for every height: a keyboard only makes the map smaller and never moves the search field.
+    // The address, fee and both buttons stay in a fixed panel at the bottom.
+    final body = Column(
+      children: [
+        search,
+        Expanded(child: map),
+        Offstage(
+          offstage: phone && _searchFocused,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(
+                top: BorderSide(color: AppColors.divider, width: Sizes.border),
               ),
             ),
+            child: panel,
+          ),
+        ),
+      ],
     );
 
     if (widget.asPage) {

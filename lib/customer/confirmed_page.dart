@@ -72,6 +72,10 @@ class ConfirmedPage extends ConsumerWidget {
                         const IconText(icon: AppIcons.cash, text: S.cashOnDelivery),
                         const SizedBox(height: Space.l),
                         const Text(S.wellCall, style: AppText.body),
+                        if (o.forSomeoneElse) ...[
+                          const SizedBox(height: Space.s),
+                          Text(S.bothCanTrack(o.receiverName!), style: AppText.body),
+                        ],
                       ],
                     ),
                   ),

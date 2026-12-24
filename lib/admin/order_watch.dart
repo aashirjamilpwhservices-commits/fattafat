@@ -342,26 +342,20 @@ class OrderWatch extends Notifier<OrderWatchState> {
 
 final orderWatchProvider = NotifierProvider<OrderWatch, OrderWatchState>(OrderWatch.new);
 
-/// Connection lost (stays until it is back) and "Tap anywhere to hear new
-/// orders" (only when sound is really blocked and the store is open).
+/// "Tap anywhere to hear new orders" (only when sound is really blocked and
+/// the store is open). A real loss of internet floats instead ([AdminOfflineNotice]).
 class OrderWatchBars extends ConsumerWidget {
   const OrderWatchBars({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(orderWatchProvider);
-    final connected = ref.watch(liveProvider.select((l) => l.connected));
     final width = MediaQuery.sizeOf(context).width;
     final pad = EdgeInsets.fromLTRB(Space.pageMargin(width), Space.s, Space.pageMargin(width), 0);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!connected)
-          Padding(
-            padding: pad,
-            child: const InfoBanner.warning(text: S.reconnecting, icon: AppIcons.wifiOff),
-          ),
         if (s.needsTap)
           Padding(
             padding: pad,
@@ -534,5 +528,18 @@ class _NewOrderBannerState extends ConsumerState<NewOrderBanner> {
         );
       },
     );
+  }
+}
+
+/// Floats over admin pages only when the internet is really gone.
+class AdminOfflineNotice extends ConsumerWidget {
+  const AdminOfflineNotice({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final offline = ref.watch(liveProvider.select((s) => s.offline));
+    return offline
+        ? const FloatingNotice(text: S.offlineAdmin, icon: AppIcons.wifiOff)
+        : const Positioned(left: 0, bottom: 0, child: SizedBox.shrink());
   }
 }

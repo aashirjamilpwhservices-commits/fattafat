@@ -11,6 +11,7 @@ import '../core/tokens.dart';
 import '../core/tone.dart';
 import '../data/cart.dart' show prefs;
 import '../data/live.dart';
+import '../widgets/feedback.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart' show SwitchRow;
@@ -168,8 +169,8 @@ class OrderAlerts extends Notifier<OrderAlertState> {
 
 final orderAlertsProvider = NotifierProvider<OrderAlerts, OrderAlertState>(OrderAlerts.new);
 
-/// Shown under the customer top bar: the latest order change, the tap-for-sound
-/// note and the Reconnecting note.
+/// Shown under the customer top bar: the latest order change and the
+/// tap-for-sound note. A real loss of internet floats instead ([CustomerOfflineNotice]).
 class CustomerLiveBars extends ConsumerWidget {
   const CustomerLiveBars({super.key, required this.padding, this.showAlert = true});
   final EdgeInsets padding;
@@ -181,7 +182,6 @@ class CustomerLiveBars extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final a = ref.watch(orderAlertsProvider);
-    final connected = ref.watch(liveProvider.select((s) => s.connected));
     final n = ref.read(orderAlertsProvider.notifier);
     final alert = showAlert ? a.latest : null;
     final children = [
@@ -204,7 +204,6 @@ class CustomerLiveBars extends ConsumerWidget {
           ),
         ),
       if (a.needsTap && showAlert) const InfoBanner(text: S.tapForSounds, icon: AppIcons.volumeOn),
-      if (!connected) const InfoBanner.warning(text: S.reconnecting, icon: AppIcons.wifiOff),
     ];
     if (children.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -236,5 +235,18 @@ class OrderSoundSwitch extends ConsumerWidget {
       value: on,
       onChanged: ref.read(orderAlertsProvider.notifier).setSound,
     );
+  }
+}
+
+/// Floats over customer pages only when the internet is really gone.
+class CustomerOfflineNotice extends ConsumerWidget {
+  const CustomerOfflineNotice({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final offline = ref.watch(liveProvider.select((s) => s.offline));
+    return offline
+        ? const FloatingNotice(text: S.offlineCustomer, icon: AppIcons.wifiOff)
+        : const Positioned(left: 0, bottom: 0, child: SizedBox.shrink());
   }
 }

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +15,7 @@ import '../data/catalog_repo.dart';
 import '../data/location_repo.dart';
 import '../data/models.dart';
 import '../data/order_repo.dart';
+import '../widgets/phone_field.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/layout.dart';
@@ -110,9 +110,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final v = _c[f]?.text.trim() ?? '';
     return switch (f) {
       _F.name => v.isEmpty ? S.enterName : (v.length > _maxName ? S.tooLong(_maxName) : null),
-      _F.phone => isValidPhone(v) ? null : S.enterPhone,
+      _F.phone => phoneError(v),
       _F.receiverName => v.isEmpty ? S.enterReceiverName : (v.length > _maxName ? S.tooLong(_maxName) : null),
-      _F.receiverPhone => isValidPhone(v) ? null : S.errBadReceiverPhone,
+      _F.receiverPhone => phoneError(v),
       _F.location => _locationError(),
       _F.address => v.isEmpty ? S.enterAddress : (v.length > _maxAddress ? S.tooLong(_maxAddress) : null),
       _F.landmark => v.length > _maxLandmark ? S.tooLong(_maxLandmark) : null,
@@ -400,18 +400,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 maxLength: _maxName,
               ),
               const SizedBox(height: Space.fieldToField),
-              AppTextField(
-                label: S.phone,
-                controller: _c[_F.phone],
-                focusNode: _focus[_F.phone],
-                error: _err(_F.phone),
-                hint: S.phoneHint,
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                textInputAction: TextInputAction.next,
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 +\-]'))],
-                maxLength: 20,
-              ),
+              PhoneField(label: S.phone, controller: _c[_F.phone]!, focusNode: _focus[_F.phone], error: _err(_F.phone)),
               const SizedBox(height: Space.s),
               _SwitchRow(
                 label: S.forSomeoneElse,
@@ -443,16 +432,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   onChanged: (_) => _keepDraft(),
                 ),
                 const SizedBox(height: Space.fieldToField),
-                AppTextField(
+                PhoneField(
                   label: S.receiverPhone,
-                  controller: _c[_F.receiverPhone],
+                  controller: _c[_F.receiverPhone]!,
                   focusNode: _focus[_F.receiverPhone],
                   error: _err(_F.receiverPhone),
-                  hint: S.phoneHint,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 +\-]'))],
-                  maxLength: 20,
+                  autofill: false,
                   onChanged: (_) => _keepDraft(),
                 ),
                 const SizedBox(height: Space.s),

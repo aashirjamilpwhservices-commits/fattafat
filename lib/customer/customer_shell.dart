@@ -130,9 +130,16 @@ class CustomerShell extends ConsumerWidget {
             },
           ),
           Expanded(
-            child: FooterScope(
-              footer: location == '/checkout' ? null : const SiteFooter(),
-              child: _CartWatcher(child: child),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: FooterScope(
+                    footer: location == '/checkout' ? null : const SiteFooter(),
+                    child: _CartWatcher(child: child),
+                  ),
+                ),
+                const CustomerOfflineNotice(),
+              ],
             ),
           ),
         ],

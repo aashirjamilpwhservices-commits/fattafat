@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +11,7 @@ import '../data/cart.dart';
 import '../data/catalog_repo.dart';
 import '../data/location_repo.dart';
 import '../data/order_repo.dart';
+import '../widgets/phone_field.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/feedback.dart';
@@ -54,7 +54,7 @@ class _FindOrderCardState extends ConsumerState<FindOrderCard> {
     final phone = _phone.text.trim();
     setState(() {
       _numberError = RegExp(r'[0-9]').hasMatch(number) ? null : S.enterOrderNumber;
-      _phoneError = isValidPhone(phone) ? null : S.enterPhone;
+      _phoneError = phoneError(phone);
       _error = null;
     });
     if (_numberError != null) return _numberFocus.requestFocus();
@@ -68,7 +68,7 @@ class _FindOrderCardState extends ConsumerState<FindOrderCard> {
       setState(() {
         switch (e.code) {
           case 'BAD_PHONE':
-            _phoneError = S.enterPhone;
+            _phoneError = phoneError(phone) ?? S.phoneStart03;
           case 'TOO_MANY_TRIES':
             _error = S.findOrderTooMany;
           default:
@@ -113,18 +113,13 @@ class _FindOrderCardState extends ConsumerState<FindOrderCard> {
           maxLength: 12,
         ),
         const SizedBox(height: Space.fieldToField),
-        AppTextField(
+        PhoneField(
           label: S.phone,
           controller: _phone,
           focusNode: _phoneFocus,
           error: _phoneError,
-          hint: S.phoneHint,
-          keyboardType: TextInputType.phone,
-          autofillHints: const [AutofillHints.telephoneNumber],
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 +\-]'))],
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _find(),
-          maxLength: 20,
         ),
         if (_error != null) ...[const SizedBox(height: Space.m), InfoBanner.error(text: _error!, icon: AppIcons.error)],
         const SizedBox(height: Space.l),
@@ -246,8 +241,8 @@ class _DetailsFormState extends State<_DetailsForm> {
 
   Future<void> _save() async {
     final phone = _phone.text.trim();
-    if (phone.isNotEmpty && !isValidPhone(phone)) {
-      setState(() => _phoneError = S.enterPhone);
+    if (phoneError(phone, optional: true) != null) {
+      setState(() => _phoneError = phoneError(phone, optional: true));
       return;
     }
     final d = SavedDetails(
@@ -276,17 +271,7 @@ class _DetailsFormState extends State<_DetailsForm> {
           textInputAction: TextInputAction.next,
           maxLength: 80,
         ),
-        AppTextField(
-          label: S.phone,
-          controller: _phone,
-          error: _phoneError,
-          hint: S.phoneHint,
-          keyboardType: TextInputType.phone,
-          autofillHints: const [AutofillHints.telephoneNumber],
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 +\-]'))],
-          textInputAction: TextInputAction.next,
-          maxLength: 20,
-        ),
+        PhoneField(label: S.phone, controller: _phone, error: _phoneError, optional: true),
         const LocationBar(),
         AppTextField(
           label: S.address,
