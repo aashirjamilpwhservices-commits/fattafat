@@ -278,7 +278,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         ].firstWhere((f) => _validate(f) != null, orElse: () => _F.address);
         _focusField(f);
       case 'BAD_QUANTITY':
-        _setBanner(S.errBadQuantity, action: S.goToCart, route: '/cart');
+        _setBanner(S.errBadQuantity(ref.read(cartProvider.notifier).maxQuantity), action: S.goToCart, route: '/cart');
       case 'EMPTY_CART':
         _setBanner(S.errEmptyCart, action: S.goHome, route: '/');
       case 'TOO_MANY_OPEN_ORDERS':

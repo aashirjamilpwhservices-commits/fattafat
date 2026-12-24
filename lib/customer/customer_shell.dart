@@ -199,16 +199,22 @@ class _TopLink extends StatelessWidget {
           : null,
       child: TextButton.icon(
         onPressed: onTap,
+        // 36 px pills, 14 px side padding, 20 px symbols. Only the current page has a fill.
         style: TextButton.styleFrom(
           backgroundColor: selected ? AppColors.primaryContainer : null,
           foregroundColor: selected ? AppColors.onPrimaryContainer : AppColors.text,
+          minimumSize: const Size(Sizes.navPill, Sizes.navPill),
+          maximumSize: const Size(double.infinity, Sizes.navPill),
+          padding: const EdgeInsets.symmetric(horizontal: Sizes.navPillPad),
+          textStyle: AppText.label,
+          tapTargetSize: isTouchPlatform(context) ? MaterialTapTargetSize.padded : MaterialTapTargetSize.shrinkWrap,
         ),
         icon: Badge(
           isLabelVisible: badge > 0,
           label: Text('$badge'),
           backgroundColor: AppColors.primary,
           textColor: AppColors.onPrimary,
-          child: Icon(icon, size: Sizes.iconInButton),
+          child: Icon(icon, size: Sizes.iconInButton, fill: selected ? 1 : 0),
         ),
         label: Text(label),
       ),

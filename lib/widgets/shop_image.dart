@@ -27,8 +27,7 @@ class ShopImage extends StatelessWidget {
   /// The shop type's icon name, such as `bakery_dining`.
   final String? typeIcon;
 
-  /// Fixed height; null makes a square (shop cards) that shows the middle
-  /// of the photo without stretching it.
+  /// Fixed size of the square; null fills the width it is given.
   final double? height;
   final double radius;
   final bool greyed;
@@ -54,16 +53,18 @@ class ShopImage extends StatelessWidget {
   Widget _build(double height) {
     final url = imageUrl;
     if (url != null && url.isNotEmpty) {
-      return SizedBox(
-        height: height,
-        width: double.infinity,
-        child: FoodImage.fill(url: url, semanticLabel: name, radius: radius, greyed: greyed),
+      // Always a square with the whole photo visible (section 18).
+      return SizedBox.square(
+        dimension: height,
+        child: FoodImage.fill(url: url, semanticLabel: name, radius: radius, greyed: greyed, typeIcon: typeIcon),
       );
     }
     final pair = pairFor(id);
     final fg = greyed ? AppColors.textMuted : pair.fg;
     final bg = greyed ? AppColors.surfaceDim : pair.bg;
     final letter = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+    // Below 100 px the small letter keeps clear of the symbol.
+    final small = this.small || height < Sizes.shopSmallBelow;
     final pad = small ? Space.m : Space.l;
     return Semantics(
       container: true,
@@ -74,6 +75,7 @@ class ShopImage extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         child: Container(
           height: height,
+          width: height,
           color: bg,
           padding: EdgeInsets.fromLTRB(pad, pad, pad, small ? Space.s : Space.m),
           child: Row(

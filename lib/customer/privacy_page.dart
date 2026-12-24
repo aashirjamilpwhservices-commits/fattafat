@@ -34,6 +34,7 @@ class PrivacyPage extends ConsumerWidget {
       children: [
         section(S.privacySaveTitle, S.privacySave),
         section(S.privacyWhyTitle, S.privacyWhy),
+        section(S.privacyWhoTitle, S.privacyWho),
         section(S.privacyMapTitle, S.privacyMap),
         section(S.privacyDeviceTitle, S.privacyDevice),
         section(S.privacyDeleteTitle, S.privacyDelete),

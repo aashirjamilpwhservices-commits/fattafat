@@ -31,44 +31,82 @@ Future<web.File?> pickImageFile() {
   return c.future;
 }
 
-const maxSide = 1200;
 const maxBytes = 300 * 1024;
 
-/// The file's bytes and its size in pixels, for the square crop.
-Future<({Uint8List bytes, int width, int height})> readImage(web.File file) async {
+/// The file's bytes, its size in pixels, and the colour that fills the empty
+/// space when the whole photo is fitted into a square: the average colour of
+/// the photo's edge, or white when the edge is transparent (a logo).
+Future<({Uint8List bytes, int width, int height, int fill})> readImage(web.File file) async {
   final buf = await file.arrayBuffer().toDart;
   final url = web.URL.createObjectURL(file);
   try {
     final img = web.HTMLImageElement()..src = url;
     await img.decode().toDart;
-    return (bytes: buf.toDart.asUint8List(), width: img.naturalWidth, height: img.naturalHeight);
+    return (
+      bytes: buf.toDart.asUint8List(),
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      fill: _edgeColour(img),
+    );
   } finally {
     web.URL.revokeObjectURL(url);
   }
 }
 
-/// Resizes to at most 1200 px on the long side and compresses to WebP
-/// (or JPEG where WebP isn't supported) under 300 KB. With [crop] (in the
-/// photo's pixels) only that part is kept.
-Future<PreparedImage> prepareImage(web.File file, {({double x, double y, double w, double h})? crop}) async {
+/// Average colour of the outer ring of pixels, as 0xAARRGGBB.
+int _edgeColour(web.HTMLImageElement img) {
+  const n = 48;
+  final canvas = web.HTMLCanvasElement()
+    ..width = n
+    ..height = n;
+  final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D;
+  ctx.drawImage(img, 0, 0, n, n);
+  final data = ctx.getImageData(0, 0, n, n).data.toDart;
+  var r = 0, g = 0, b = 0, a = 0, count = 0;
+  for (var y = 0; y < n; y++) {
+    for (var x = 0; x < n; x++) {
+      if (x > 1 && x < n - 2 && y > 1 && y < n - 2) continue;
+      final i = (y * n + x) * 4;
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      a += data[i + 3];
+      count++;
+    }
+  }
+  if (count == 0 || a / count < 200) return 0xFFFFFFFF;
+  return 0xFF000000 | ((r ~/ count) << 16) | ((g ~/ count) << 8) | (b ~/ count);
+}
+
+/// Side of every saved photo: a 1200 × 1200 square.
+const savedSide = 1200;
+
+/// Draws the chosen square of the photo onto a 1200 × 1200 canvas filled with
+/// [fill], and compresses it to WebP (or JPEG where WebP isn't supported)
+/// under 300 KB. [frame] is in the photo's pixels and may reach past its
+/// edges, where the fill colour shows.
+Future<PreparedImage> prepareImage(
+  web.File file, {
+  required ({double x, double y, double side}) frame,
+  required int fill,
+}) async {
   final url = web.URL.createObjectURL(file);
   try {
     final img = web.HTMLImageElement()..src = url;
     await img.decode().toDart;
-    final sx = crop?.x ?? 0.0, sy = crop?.y ?? 0.0;
-    final sw = crop?.w ?? img.naturalWidth.toDouble(), sh = crop?.h ?? img.naturalHeight.toDouble();
-    final w = sw.round(), h = sh.round();
-    final scale = (w > h ? w : h) > maxSide ? maxSide / (w > h ? w : h) : 1.0;
-    var tw = (w * scale).round(), th = (h * scale).round();
+    var side = savedSide;
+    final hex = '#${(fill & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
     for (var attempt = 0; attempt < 6; attempt++) {
       final canvas = web.HTMLCanvasElement()
-        ..width = tw
-        ..height = th;
+        ..width = side
+        ..height = side;
       final ctx = canvas.getContext('2d') as web.CanvasRenderingContext2D;
-      ctx.fillStyle = '#FFFFFF'.toJS;
-      ctx.fillRect(0, 0, tw, th);
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+      ctx.fillStyle = hex.toJS;
+      ctx.fillRect(0, 0, side, side);
+      final k = side / frame.side;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, -frame.x * k, -frame.y * k, img.naturalWidth * k, img.naturalHeight * k);
 
       for (final q in [0.82, 0.72, 0.6, 0.5]) {
         for (final type in ['image/webp', 'image/jpeg']) {
@@ -81,8 +119,7 @@ Future<PreparedImage> prepareImage(web.File file, {({double x, double y, double 
           break; // try a lower quality with the same type
         }
       }
-      tw = (tw * 0.8).round();
-      th = (th * 0.8).round();
+      side = (side * 0.8).round();
     }
     throw StateError('too big');
   } finally {

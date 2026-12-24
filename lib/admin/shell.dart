@@ -188,7 +188,7 @@ class AdminShell extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final i in [2, 4, 5, 6, 7, 8, 9])
+            for (final i in [2, 4, 5, 6, 7, 8])
               ListTile(
                 leading: Icon(_all[i].icon),
                 title: Text(_all[i].label),

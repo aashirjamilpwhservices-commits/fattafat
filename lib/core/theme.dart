@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'tokens.dart';
 
 /// Material 3 theme built from the exact token colors (no fromSeed).
-ThemeData buildTheme() {
+ThemeData buildTheme({TargetPlatform? platform}) {
+  final touch = platform == TargetPlatform.android || platform == TargetPlatform.iOS;
   const scheme = ColorScheme(
     brightness: Brightness.light,
     primary: AppColors.primary,
@@ -66,13 +67,13 @@ ThemeData buildTheme() {
   );
 
   final pill = WidgetStateProperty.all<OutlinedBorder>(const StadiumBorder());
-  final buttonSize = WidgetStateProperty.all(const Size(Sizes.touch, Sizes.touch));
+  final buttonSize = WidgetStateProperty.all(const Size(Sizes.buttonNormal, Sizes.buttonNormal));
   // Keyboard focus shows a clear ring, not only a color change.
   WidgetStateProperty<BorderSide> focusRing(BorderSide normal) => WidgetStateProperty.resolveWith(
     (s) => s.contains(WidgetState.focused) ? const BorderSide(color: AppColors.text, width: Sizes.focusRing) : normal,
   );
   final buttonText = WidgetStateProperty.all(AppText.label);
-  final buttonPadding = WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: Space.xl));
+  final buttonPadding = WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: Sizes.buttonPadNormal));
 
   return ThemeData(
     useMaterial3: true,
@@ -85,8 +86,11 @@ ThemeData buildTheme() {
     dividerColor: AppColors.divider,
     splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.standard,
-    materialTapTargetSize: MaterialTapTargetSize.padded,
-    iconTheme: const IconThemeData(size: Sizes.icon, color: AppColors.text),
+    platform: platform,
+    // Touch screens keep a 48 px touch area around every button; computers don't need it.
+    materialTapTargetSize: touch ? MaterialTapTargetSize.padded : MaterialTapTargetSize.shrinkWrap,
+    // Material Symbols Rounded, one weight (400), filled only where asked.
+    iconTheme: const IconThemeData(size: Sizes.icon, color: AppColors.text, weight: 400, fill: 0),
     dividerTheme: const DividerThemeData(color: AppColors.divider, thickness: Sizes.border, space: Sizes.border),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.surface,
@@ -168,7 +172,7 @@ ThemeData buildTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: AppColors.surfaceDim,
+      fillColor: AppColors.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
       border: border(AppColors.outline),
       enabledBorder: border(AppColors.outline),
@@ -189,7 +193,10 @@ ThemeData buildTheme() {
       selectedColor: AppColors.primaryContainer,
       checkmarkColor: AppColors.onPrimaryContainer,
       side: BorderSide(color: AppColors.divider),
-      padding: EdgeInsets.symmetric(horizontal: Space.s),
+      // 36 px high: 20 px label line plus 8 px above and below.
+      padding: EdgeInsets.symmetric(horizontal: Space.s, vertical: Space.s - Space.xs),
+      labelPadding: EdgeInsets.symmetric(horizontal: Space.xs),
+      iconTheme: IconThemeData(size: Sizes.iconSmall),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(

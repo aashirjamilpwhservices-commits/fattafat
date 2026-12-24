@@ -285,7 +285,7 @@
             <div class="ff-pill" data-pill></div>
             <h1 class="ff-h1">Bhook lagi?
 FattaFat mangwao.</h1>
-            <p class="ff-tag" data-tag>Talagang ke pasandeeda khane, garam garam, aap ke darwaze par.</p>
+            <p class="ff-tag" data-tag>Talagang ki pasandeeda dukanon se, seedha aap ke darwaze par.</p>
             <div class="ff-find">
               <button class="ff-loc" data-go="action:location"><span class="i fill">&#xf1db;</span><span data-loc>Set your location</span></button>
               <button class="ff-btn" data-go="action:find">See shops</button>
@@ -332,7 +332,7 @@ FattaFat mangwao.</h1>
       <a href="/orders" data-go="/orders"><span class="ind"><span class="i">&#xef6e;</span></span>My orders</a>
     </nav>
 
-    <div class="ff-fail" role="alert"><p>FattaFat is taking too long to open</p><button type="button" onclick="ffRetry()">Try again</button></div>
+    <div class="ff-fail" role="alert"><p>FattaFat is taking too long. Check your internet and try again.</p><button type="button" onclick="ffRetry()">Try again</button></div>
   </div>
 
   <script>
@@ -461,7 +461,7 @@ FattaFat mangwao.</h1>
           '<div class="ff-meta"><div class="ff-name">' + esc(r.name) + '</div><div class="ff-line"><b>' + first + '</b> · ' + esc(rest) + '</div></div></a>';
       }
       var html = '<h2 class="ff-h2">Open near you</h2><div class="ff-grid">' +
-        (open.length ? open.map(card).join('') : '<p style="margin:0">No shops are open right now. You can still look at the menus.</p>') + '</div>';
+        (open.length ? open.map(card).join('') : '<p style="margin:0">All shops are closed right now. You can still look around.</p>') + '</div>';
       if (type && !list.length) {
         html = '<div class="ff-grid"><div class="ff-soon"><b>' + esc(types[type].store_type) + ' are coming soon</b>' +
           '<p>Message us on WhatsApp to hear when we start.</p><a data-wa href="#">WhatsApp us</a></div></div>';

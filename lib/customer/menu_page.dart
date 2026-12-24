@@ -148,7 +148,7 @@ class _MenuViewState extends ConsumerState<_MenuView> {
         final footer = FooterScope.of(context);
         final menuSlivers = <Widget>[
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(left, insets.top, right, 0),
+            padding: EdgeInsets.fromLTRB(left, insets.top, right, Space.l),
             sliver: SliverToBoxAdapter(
               child: KeyedSubtree(
                 key: _headerKey,
@@ -185,8 +185,8 @@ class _MenuViewState extends ConsumerState<_MenuView> {
               ),
             ),
           if (_cats.isEmpty)
-            const SliverToBoxAdapter(
-              child: EmptyState(icon: AppIcons.menuBook, message: S.noMenu),
+            SliverToBoxAdapter(
+              child: EmptyState(icon: AppIcons.shopType(r.storeTypeIcon), message: S.noMenu),
             ),
           for (final (i, cat) in _cats.where((c) => _active == null || c.id == _active).indexed)
             SliverPadding(
@@ -207,6 +207,7 @@ class _MenuViewState extends ConsumerState<_MenuView> {
                               quantity: cartHere ? cart.quantityOf(item.id) : 0,
                               canAdd: canAdd,
                               onAdd: () => _add(item),
+                              typeIcon: widget.menu.restaurant.storeTypeIcon,
                             ),
                           ],
                         ],
@@ -310,37 +311,50 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = restaurant;
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.medium;
+    // The photo is a square beside the name: 128 px on computers, 88 on phones.
+    final side = phone ? Sizes.shopPhotoPhone : Sizes.shopPhoto;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if ((r.imageUrl ?? '').isNotEmpty)
-          FoodImage(
-            url: r.imageUrl,
-            semanticLabel: r.name,
-            aspectRatio: Sizes.headerImageAspect,
-            radius: Radii.card,
-            greyed: !r.openNow,
-          )
-        else
-          ShopImage(
-            id: r.id,
-            name: r.name,
-            imageUrl: null,
-            typeIcon: r.storeTypeIcon,
-            height: MediaQuery.sizeOf(context).width < Breakpoints.medium ? Sizes.shopHeaderPhone : Sizes.shopHeaderMax,
-            radius: Radii.card,
-          ),
-        const SizedBox(height: Space.l),
-        Semantics(header: true, container: true, child: Text(r.name, style: AppText.headline)),
-        const SizedBox(height: Space.s),
-        Wrap(
-          spacing: Space.m,
-          runSpacing: Space.s,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
-            OpenChip(open: r.openNow),
-            IconText(icon: AppIcons.schedule, text: S.hours(formatTimeOfDay(r.opensAt), formatTimeOfDay(r.closesAt))),
-            IconText(icon: AppIcons.outForDelivery, text: S.aboutMinutes(r.etaMinutes)),
+            ShopImage(
+              id: r.id,
+              name: r.name,
+              imageUrl: r.imageUrl,
+              typeIcon: r.storeTypeIcon,
+              height: side,
+              radius: Radii.card,
+              greyed: !r.openNow,
+            ),
+            SizedBox(width: phone ? Space.l : Space.xl),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    container: true,
+                    child: Text(r.name, style: phone ? AppText.title : AppText.headline),
+                  ),
+                  const SizedBox(height: Space.s),
+                  Wrap(
+                    spacing: Space.m,
+                    runSpacing: Space.s,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OpenChip(open: r.openNow),
+                      IconText(
+                        icon: AppIcons.schedule,
+                        text: S.hours(formatTimeOfDay(r.opensAt), formatTimeOfDay(r.closesAt)),
+                      ),
+                      IconText(icon: AppIcons.outForDelivery, text: S.aboutMinutes(r.etaMinutes)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
         if (!r.openNow) ...[
@@ -358,22 +372,32 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// Name, description and price on the left, then the photo if there is one,
+/// and Add (or the stepper) at the right, in the middle of the row's height.
+/// Add and the stepper have the same height, so the row never moves.
 class _ItemRow extends ConsumerWidget {
-  const _ItemRow({required this.item, required this.quantity, required this.canAdd, required this.onAdd});
+  const _ItemRow({
+    required this.item,
+    required this.quantity,
+    required this.canAdd,
+    required this.onAdd,
+    this.typeIcon,
+  });
   final MenuItem item;
   final int quantity;
   final bool canAdd;
   final VoidCallback onAdd;
+  final String? typeIcon;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final available = item.isAvailable;
     final muted = !available || !canAdd;
     final desc = item.description?.trim();
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.medium;
     return Padding(
       padding: const EdgeInsets.all(Space.cardPadding),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
@@ -382,7 +406,7 @@ class _ItemRow extends ConsumerWidget {
                 Text(item.name, style: AppText.itemTitle.copyWith(color: muted ? AppColors.textMuted : AppColors.text)),
                 if (desc != null && desc.isNotEmpty)
                   Text(desc, style: AppText.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: Space.s),
+                const SizedBox(height: Space.xs),
                 Wrap(
                   spacing: Space.s,
                   runSpacing: Space.s,
@@ -392,24 +416,31 @@ class _ItemRow extends ConsumerWidget {
                     if (!available) const AppBadge(label: S.unavailable),
                   ],
                 ),
-                const SizedBox(height: Space.m),
-                if (quantity > 0 && available)
-                  CartStepper(id: item.id, name: item.name, quantity: quantity, enabled: canAdd)
-                else
-                  AppButton.tonal(
-                    label: S.add,
-                    icon: AppIcons.add,
-                    semanticLabel: S.addItem(item.name),
-                    onPressed: available && canAdd ? onAdd : null,
-                  ),
               ],
             ),
           ),
           // No photo: no image box at all, the text uses the full width.
           if ((item.imageUrl ?? '').isNotEmpty) ...[
-            const SizedBox(width: Space.l),
-            FoodImage.square(url: item.imageUrl, semanticLabel: item.name, greyed: muted),
+            const SizedBox(width: Space.m),
+            FoodImage.square(
+              url: item.imageUrl,
+              semanticLabel: item.name,
+              greyed: muted,
+              typeIcon: typeIcon,
+              size: phone ? Sizes.menuItemImagePhone : Sizes.menuItemImage,
+            ),
           ],
+          const SizedBox(width: Space.m),
+          if (quantity > 0 && available)
+            CartStepper(id: item.id, name: item.name, quantity: quantity, enabled: canAdd)
+          else
+            AppButton.tonal(
+              label: S.add,
+              icon: AppIcons.add,
+              size: AppButtonSize.small,
+              semanticLabel: S.addItem(item.name),
+              onPressed: available && canAdd ? onAdd : null,
+            ),
         ],
       ),
     );
@@ -451,9 +482,13 @@ class _MenuSkeleton extends StatelessWidget {
   Widget build(BuildContext context) => const PageScaffold(
     maxWidth: Sizes.readingMaxWidth + Space.xxxl,
     children: [
-      SkeletonImage(aspectRatio: Sizes.headerImageAspect),
-      SizedBox(height: Space.l),
-      SkeletonLines(lines: 2),
+      Row(
+        children: [
+          Skeleton.box(width: Sizes.shopPhoto, height: Sizes.shopPhoto),
+          SizedBox(width: Space.xl),
+          Expanded(child: SkeletonLines(lines: 2)),
+        ],
+      ),
       SizedBox(height: Space.betweenSections),
       AppCard(
         child: Row(

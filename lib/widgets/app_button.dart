@@ -4,6 +4,17 @@ import '../core/tokens.dart';
 
 enum AppButtonKind { filled, tonal, outlined, text }
 
+/// Section 17: small 36 (Add, steppers, buttons in rows and small cards),
+/// normal 40 (the default), main 48 (the one most important button of a page).
+enum AppButtonSize { small, normal, main }
+
+/// True on phones and tablets: buttons then keep a 48 px touch area with
+/// invisible space around them. Computers get the visual size only.
+bool isTouchPlatform(BuildContext context) {
+  final p = Theme.of(context).platform;
+  return p == TargetPlatform.android || p == TargetPlatform.iOS;
+}
+
 /// One button for the whole app. While [loading] it shows a spinner,
 /// keeps its width and ignores taps.
 class AppButton extends StatelessWidget {
@@ -16,6 +27,7 @@ class AppButton extends StatelessWidget {
     this.loading = false,
     this.expand = false,
     this.large = false,
+    this.size,
     this.semanticLabel,
   });
 
@@ -27,6 +39,7 @@ class AppButton extends StatelessWidget {
     this.loading = false,
     this.expand = false,
     this.large = false,
+    this.size,
     this.semanticLabel,
   }) : kind = AppButtonKind.tonal;
 
@@ -38,6 +51,7 @@ class AppButton extends StatelessWidget {
     this.loading = false,
     this.expand = false,
     this.large = false,
+    this.size,
     this.semanticLabel,
   }) : kind = AppButtonKind.outlined;
 
@@ -49,6 +63,7 @@ class AppButton extends StatelessWidget {
     this.loading = false,
     this.expand = false,
     this.large = false,
+    this.size,
     this.semanticLabel,
   }) : kind = AppButtonKind.text;
 
@@ -59,8 +74,11 @@ class AppButton extends StatelessWidget {
   final bool loading;
   final bool expand;
 
-  /// Main buttons are 52 high.
+  /// Same as size: AppButtonSize.main.
   final bool large;
+
+  /// Defaults to normal, or main when [large] is set.
+  final AppButtonSize? size;
   final String? semanticLabel;
 
   @override
@@ -91,9 +109,19 @@ class AppButton extends StatelessWidget {
       ],
     );
 
-    final height = large ? Sizes.mainButton : Sizes.touch;
+    final sz = size ?? (large ? AppButtonSize.main : AppButtonSize.normal);
+    final (height, pad, text) = switch (sz) {
+      AppButtonSize.small => (Sizes.buttonSmall, Sizes.buttonPadSmall, AppText.label),
+      AppButtonSize.normal => (Sizes.buttonNormal, Sizes.buttonPadNormal, AppText.label),
+      AppButtonSize.main => (Sizes.mainButton, Sizes.buttonPadMain, AppText.button),
+    };
     final style = ButtonStyle(
-      minimumSize: WidgetStateProperty.all(Size(expand ? double.infinity : Sizes.touch, height)),
+      minimumSize: WidgetStateProperty.all(Size(expand ? double.infinity : height, height)),
+      maximumSize: WidgetStateProperty.all(Size(double.infinity, height)),
+      padding: WidgetStateProperty.all(EdgeInsets.symmetric(horizontal: pad)),
+      textStyle: WidgetStateProperty.all(text),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: isTouchPlatform(context) ? MaterialTapTargetSize.padded : MaterialTapTargetSize.shrinkWrap,
     );
     final tap = loading ? () {} : onPressed;
 

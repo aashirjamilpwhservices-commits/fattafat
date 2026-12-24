@@ -28,6 +28,7 @@ abstract final class AppIcons {
   static const IconData error = Symbols.error_rounded;
   static const IconData info = Symbols.info_rounded;
   static const IconData warning = Symbols.warning_rounded;
+  static const IconData fitScreen = Symbols.fit_screen_rounded;
   static const IconData refresh = Symbols.refresh_rounded;
   static const IconData cash = Symbols.payments_rounded;
   static const IconData share = Symbols.share_rounded;

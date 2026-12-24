@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,7 +55,7 @@ class FattaFatApp extends ConsumerWidget {
     return MaterialApp.router(
       title: S.appName,
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
+      theme: buildTheme(platform: defaultTargetPlatform),
       themeMode: ThemeMode.light,
       routerConfig: ref.watch(routerProvider),
     );

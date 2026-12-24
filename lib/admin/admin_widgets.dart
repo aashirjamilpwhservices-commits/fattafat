@@ -147,21 +147,23 @@ class _PhotoFieldState extends ConsumerState<PhotoField> {
   Future<void> _pick() async {
     final file = await pickImageFile();
     if (file == null || !mounted) return;
-    // A square crop with move and zoom: shop cards and item photos are square.
-    ({double x, double y, double w, double h})? crop;
+    // The whole photo fitted in a square, with move and zoom (section 18).
+    PhotoFrame frame;
+    int fill;
     try {
       final img = await readImage(file);
       if (!mounted) return;
-      final r = await chooseSquare(context, img.bytes, img.width, img.height);
+      final r = await chooseSquare(context, img.bytes, img.width, img.height, img.fill);
       if (r == null || !mounted) return;
-      crop = (x: r.left, y: r.top, w: r.width, h: r.height);
+      frame = r;
+      fill = img.fill;
     } catch (_) {
       if (mounted) AppSnackbar.show(context, S.photoFailed);
       return;
     }
     setState(() => _progress = 0);
     try {
-      final prepared = await prepareImage(file, crop: crop);
+      final prepared = await prepareImage(file, frame: frame, fill: fill);
       final url = await ref
           .read(adminRepoProvider)
           .uploadImage(
@@ -188,6 +190,8 @@ class _PhotoFieldState extends ConsumerState<PhotoField> {
       mainAxisSize: MainAxisSize.min,
       children: [
         FieldLabel(label: S.photo, optional: true),
+        const SizedBox(height: Space.xs),
+        const Text(S.photoHelp, style: AppText.bodySmall),
         const SizedBox(height: Space.s),
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -216,6 +220,7 @@ class _PhotoFieldState extends ConsumerState<PhotoField> {
                         ),
                         if (widget.url != null)
                           AppButton.text(label: S.removePhoto, onPressed: () => widget.onChanged(null)),
+                        if (widget.url != null) NotSquareHint(url: widget.url!),
                       ],
                     ),
             ),
@@ -327,4 +332,53 @@ class AddPhotoBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const AppBadge(label: S.addPhotoHint, icon: AppIcons.addPhoto);
+}
+
+/// "Upload again for a better fit" under a photo uploaded before v1.3 that
+/// isn't square. Shown whole on the customer side, never cut.
+class NotSquareHint extends StatefulWidget {
+  const NotSquareHint({super.key, required this.url});
+  final String url;
+
+  @override
+  State<NotSquareHint> createState() => _NotSquareHintState();
+}
+
+class _NotSquareHintState extends State<NotSquareHint> {
+  bool _notSquare = false;
+  ImageStream? _stream;
+  late final _listener = ImageStreamListener((info, _) {
+    final w = info.image.width, h = info.image.height;
+    if (mounted && (w - h).abs() > 2) setState(() => _notSquare = true);
+  }, onError: (_, _) {});
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(NotSquareHint old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) {
+      _notSquare = false;
+      _resolve();
+    }
+  }
+
+  void _resolve() {
+    _stream?.removeListener(_listener);
+    _stream = NetworkImage(widget.url).resolve(createLocalImageConfiguration(context))..addListener(_listener);
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _notSquare ? const IconText(icon: AppIcons.info, text: S.photoReupload) : const SizedBox.shrink();
 }

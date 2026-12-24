@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/icons.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
+import 'app_button.dart';
 
 /// Minus, number, plus. Minus at 1 calls [onRemove] (the caller removes the
 /// item and offers Undo). Tapping the number calls [onEdit], so a large
@@ -32,8 +33,19 @@ class QtyStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final atMax = quantity >= max;
+    // 36 px pill, like a Small button. Touch screens get a 48 px touch area
+    // around it, so it lines up with an Add button in the same row.
+    final touch = isTouchPlatform(context);
+    final h = touch ? Sizes.touch : Sizes.buttonSmall;
+    final iconStyle = IconButton.styleFrom(
+      fixedSize: Size(Sizes.buttonSmall, h),
+      minimumSize: Size(Sizes.buttonSmall, h),
+      padding: EdgeInsets.zero,
+      shape: const CircleBorder(),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
     final number = ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: Space.xl, minHeight: Sizes.touch),
+      constraints: BoxConstraints(minWidth: Space.xl, minHeight: h),
       child: Center(
         child: Text(
           '$quantity',
@@ -49,44 +61,58 @@ class QtyStepper extends StatelessWidget {
     return Semantics(
       label: itemName,
       value: '$quantity',
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: Radii.pillAll),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+      child: SizedBox(
+        height: h,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            IconButton(
-              icon: Icon(
-                quantity <= 1 ? AppIcons.delete : AppIcons.remove,
-                size: Sizes.iconInButton,
-                color: AppColors.onPrimaryContainer,
+            Positioned.fill(
+              top: (h - Sizes.buttonSmall) / 2,
+              bottom: (h - Sizes.buttonSmall) / 2,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: Radii.pillAll),
               ),
-              tooltip: quantity <= 1 ? S.delete : S.decrease,
-              onPressed: !enabled ? null : () => quantity <= 1 ? onRemove() : onChanged(quantity - 1),
             ),
-            if (onEdit != null && enabled)
-              Semantics(
-                container: true,
-                button: true,
-                label: '${S.quantityFor}, $quantity. ${S.howMany}',
-                excludeSemantics: true,
-                onTap: onEdit,
-                child: InkWell(
-                  onTap: onEdit,
-                  borderRadius: Radii.pillAll,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-                    child: number,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    quantity <= 1 ? AppIcons.delete : AppIcons.remove,
+                    size: Sizes.iconInButton,
+                    color: AppColors.onPrimaryContainer,
                   ),
+                  tooltip: quantity <= 1 ? S.delete : S.decrease,
+                  style: iconStyle,
+                  onPressed: !enabled ? null : () => quantity <= 1 ? onRemove() : onChanged(quantity - 1),
                 ),
-              )
-            else
-              number,
-            IconButton(
-              icon: const Icon(AppIcons.add, size: Sizes.iconInButton, color: AppColors.onPrimaryContainer),
-              tooltip: S.increase,
-              onPressed: !enabled || (atMax && onLimit == null)
-                  ? null
-                  : () => atMax ? onLimit!() : onChanged(quantity + 1),
+                if (onEdit != null && enabled)
+                  Semantics(
+                    container: true,
+                    button: true,
+                    label: '${S.quantityFor}, $quantity. ${S.howMany}',
+                    excludeSemantics: true,
+                    onTap: onEdit,
+                    child: InkWell(
+                      onTap: onEdit,
+                      borderRadius: Radii.pillAll,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                        child: number,
+                      ),
+                    ),
+                  )
+                else
+                  number,
+                IconButton(
+                  icon: const Icon(AppIcons.add, size: Sizes.iconInButton, color: AppColors.onPrimaryContainer),
+                  tooltip: S.increase,
+                  style: iconStyle,
+                  onPressed: !enabled || (atMax && onLimit == null)
+                      ? null
+                      : () => atMax ? onLimit!() : onChanged(quantity + 1),
+                ),
+              ],
             ),
           ],
         ),

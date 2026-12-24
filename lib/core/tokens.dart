@@ -19,6 +19,9 @@ abstract final class AppColors {
   static const outline = Color(0xFF857B78);
   static const divider = Color(0xFFE7E1DF);
 
+  /// The light band of the loading shimmer. The only gradient in the app.
+  static const shimmerLight = Color(0xFFFFFFFF);
+
   /// Used only for the soft shadow on sticky bars, menus, sheets and dialogs.
   static const shadow = Color(0x1F1F1B1A);
 
@@ -99,8 +102,26 @@ abstract final class Radii {
 
 /// Fixed sizes.
 abstract final class Sizes {
+  /// Touch area on touch screens, for every button size.
   static const double touch = 48;
-  static const double mainButton = 52;
+
+  // Button heights (section 17): small 36, normal 40, main 48.
+  static const double buttonSmall = 36;
+  static const double buttonNormal = 40;
+  static const double mainButton = 48;
+  static const double buttonPadSmall = 14;
+  static const double buttonPadNormal = 20;
+  static const double buttonPadMain = 24;
+
+  /// Top navigation pills and chips.
+  static const double navPill = 36;
+  static const double navPillPad = 14;
+
+  /// Admin side menu rows.
+  static const double adminMenuRow = 44;
+
+  /// Text fields.
+  static const double field = 48;
   static const double icon = 24;
 
   /// Below this height the location picker scrolls, and its map keeps [pickerMapMin].
@@ -110,11 +131,22 @@ abstract final class Sizes {
   static const double iconSmall = 20;
   static const double iconLarge = 48;
   static const double menuItemImage = 96;
+  static const double menuItemImagePhone = 72;
+
+  // Photo upload: the crop frame, the smallest good photo and the previews.
+  static const double cropFrame = 360;
+  static const double photoMin = 800;
+  static const double cropPreviewCard = 120;
+  static const double cropPreviewItem = 56;
+
+  /// Shop page photo, a square beside the name.
+  static const double shopPhoto = 128;
+  static const double shopPhotoPhone = 88;
   static const double logoInWordmark = 32;
   static const double wordmarkText = 22;
   static const double border = 1;
   static const double focusRing = 2;
-  static const double chipHeight = 32;
+  static const double chipHeight = 36;
   static const double spinner = 20;
   static const double spinnerStroke = 2;
   static const double formMaxWidth = 560;
@@ -143,6 +175,7 @@ abstract final class Sizes {
   static const double shopHeaderPhone = 120;
   static const double shopLetter = 44;
   static const double shopLetterSmall = 32;
+  static const double shopSmallBelow = 100;
   static const double stepIcon = 40;
   static const double pickCardWidth = 220;
   static const double pickImage = 120;
@@ -165,7 +198,17 @@ abstract final class Motion {
   static const normal = Duration(milliseconds: 200);
   static const slow = Duration(milliseconds: 250);
   static const snackbar = Duration(seconds: 4);
-  static const skeletonPulse = Duration(milliseconds: 900);
+
+  /// Loading shimmer: one sweep every 1.4 s, shown only after 200 ms.
+  static const shimmer = Duration(milliseconds: 1400);
+  static const loadingDelay = Duration(milliseconds: 200);
+
+  /// After a filter change the old list stays, faded, for this long before
+  /// the shimmer shows.
+  static const filterDelay = Duration(milliseconds: 300);
+
+  /// Never an endless shimmer: after this, show the error with Try again.
+  static const loadTimeout = Duration(seconds: 10);
   static const curve = Curves.easeInOutCubicEmphasized;
   static const standard = Curves.easeInOut;
 
@@ -249,6 +292,16 @@ abstract final class AppText {
     height: 16 / 12,
     fontWeight: FontWeight.w500,
     color: AppColors.textMuted,
+  );
+
+  /// Main buttons only: 15 / 500.
+  static const button = TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fallback,
+    fontSize: 15,
+    height: 20 / 15,
+    fontWeight: FontWeight.w500,
+    color: AppColors.text,
   );
 
   /// Home hero headline only: 48 / 56 on large screens, 32 / 40 on phones.

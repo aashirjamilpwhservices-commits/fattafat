@@ -4,6 +4,7 @@ import '../core/icons.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import 'app_button.dart';
+import 'shimmer.dart';
 
 /// Symbol, one-line message, one action button.
 class EmptyState extends StatelessWidget {
@@ -78,24 +79,20 @@ class ErrorState extends StatelessWidget {
   );
 }
 
-/// Shimmer-free skeleton block. Matches the shape of what is loading.
+/// Grey loading shape with the shimmer. Matches the shape of what is loading.
 class Skeleton extends StatelessWidget {
   const Skeleton({super.key, this.width, this.height = Sizes.skeletonLine, this.radius = Space.xs});
 
   const Skeleton.box({super.key, this.width, required this.height}) : radius = Radii.smallImage;
+
+  const Skeleton.pill({super.key, this.width, this.height = Sizes.chipHeight}) : radius = Radii.pill;
 
   final double? width;
   final double height;
   final double radius;
 
   @override
-  Widget build(BuildContext context) => _Pulse(
-    child: Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(color: AppColors.surfaceDim, borderRadius: BorderRadius.circular(radius)),
-    ),
-  );
+  Widget build(BuildContext context) => ShimmerBox(width: width, height: height, radius: radius);
 }
 
 /// Skeleton for an aspect-ratio image.
@@ -127,39 +124,5 @@ class SkeletonLines extends StatelessWidget {
         ],
       ],
     ),
-  );
-}
-
-class _Pulse extends StatefulWidget {
-  const _Pulse({required this.child});
-  final Widget child;
-
-  @override
-  State<_Pulse> createState() => _PulseState();
-}
-
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.skeletonPulse);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: Tween(begin: 1.0, end: 0.55).animate(CurvedAnimation(parent: _c, curve: Motion.standard)),
-    child: widget.child,
   );
 }
