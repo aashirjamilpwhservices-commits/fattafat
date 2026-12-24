@@ -78,6 +78,8 @@ class CartLineTile extends ConsumerWidget {
               Text(
                 line.name,
                 style: AppText.itemTitle.copyWith(color: line.unavailable ? AppColors.textMuted : AppColors.text),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
               Wrap(
                 spacing: Space.s,

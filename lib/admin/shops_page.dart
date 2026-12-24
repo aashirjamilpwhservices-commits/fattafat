@@ -287,7 +287,7 @@ class ShopTypePage extends ConsumerWidget {
         children: [
           EmptyState(
             icon: AppIcons.category,
-            message: S.notFound,
+            message: S.typeNotFound,
             actionLabel: S.shopsTitle,
             onAction: () => context.go('$adminRoot/shops'),
           ),
@@ -509,7 +509,7 @@ class _ShopDetailPageState extends ConsumerState<ShopDetailPage> with SingleTick
           else
             EmptyState(
               icon: AppIcons.store,
-              message: S.notFound,
+              message: S.shopNotFound,
               actionLabel: typeName,
               onAction: () => context.go(_base),
             ),

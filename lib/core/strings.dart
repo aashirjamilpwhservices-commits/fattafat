@@ -742,6 +742,8 @@ abstract final class S {
   static const cantEditItems =
       "Items can't be edited. If something ran out, cancel and ask the customer to order again.";
   static const orderNotFound = "We couldn't find this order";
+  static const shopNotFound = "We couldn't find this shop. It may have been deleted.";
+  static const typeNotFound = "We couldn't find this shop type. It may have been deleted.";
   static const noteLabel = 'Note';
   static const landmarkLabel = 'Landmark';
   static const cashToCollect = 'Cash to collect';

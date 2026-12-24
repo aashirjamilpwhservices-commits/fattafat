@@ -28,7 +28,9 @@ class CustomerShell extends ConsumerWidget {
   int get _index {
     if (location == '/cart' || location == '/checkout') return 1;
     if (location == '/orders' || location.startsWith('/order/')) return 2;
-    return 0;
+    // Home and the shop pages under it; Privacy and unknown pages select none.
+    if (location == '/' || location.startsWith('/r/')) return 0;
+    return -1;
   }
 
   static const _paths = ['/', '/cart', '/orders'];
@@ -39,7 +41,7 @@ class CustomerShell extends ConsumerWidget {
     final count = ref.watch(cartProvider.select((c) => c.count));
     final active = (ref.watch(myOrdersProvider).value ?? const <Order>[]).where((o) => !o.status.isFinished).length;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
-    final idx = location.startsWith('/track/') ? -1 : _index;
+    final idx = _index;
 
     return Scaffold(
       appBar: PreferredSize(
