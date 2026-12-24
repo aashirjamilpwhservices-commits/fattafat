@@ -430,7 +430,7 @@ class _ItemTile extends ConsumerWidget {
         final ok = await deleteItem(context, ref, i);
         if (ok) ref.invalidate(adminAllItemsProvider);
       },
-      itemBuilder: (_) => [PopupMenuItem(value: 'delete', child: Text(S.deleteNamed(i.name)))],
+      itemBuilder: (_) => [PopupMenuItem(value: 'delete', child: OneLine(S.deleteNamed(i.name)))],
     );
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

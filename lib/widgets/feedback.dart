@@ -47,8 +47,8 @@ abstract final class AppDialog {
         ),
         actionsPadding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(cancelLabel)),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(confirmLabel)),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: OneLine(cancelLabel)),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: OneLine(confirmLabel)),
         ],
       ),
     );
@@ -81,4 +81,13 @@ abstract final class AppDialog {
       ),
     ),
   );
+}
+
+/// Button or menu text on one line, cut with "…" when it doesn't fit.
+class OneLine extends StatelessWidget {
+  const OneLine(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
 }

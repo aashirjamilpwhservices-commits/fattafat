@@ -11,6 +11,7 @@ import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/admin_repo.dart';
 import '../data/models.dart';
+import '../widgets/feedback.dart' show OneLine;
 import '../widgets/app_button.dart';
 import '../widgets/search_field.dart';
 import '../widgets/layout.dart';
@@ -172,7 +173,7 @@ class _CustomerCard extends ConsumerWidget {
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'orders', child: Text(S.seeOrders)),
-              PopupMenuItem(value: 'delete', child: Text(S.deleteNamed(c.name))),
+              PopupMenuItem(value: 'delete', child: OneLine(S.deleteNamed(c.name))),
             ],
           ),
         ],

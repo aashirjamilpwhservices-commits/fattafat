@@ -330,7 +330,7 @@ class ShopTypePage extends ConsumerWidget {
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'edit', child: Text(S.editType)),
               PopupMenuItem(value: 'toggle', child: Text(type!.isActive ? S.turnOffType : S.turnOnType)),
-              PopupMenuItem(value: 'delete', child: Text(S.deleteNamed(type.name))),
+              PopupMenuItem(value: 'delete', child: OneLine(S.deleteNamed(type.name))),
             ],
           ),
       ],

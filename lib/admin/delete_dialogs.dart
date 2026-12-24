@@ -56,8 +56,8 @@ class _ChoiceDialog extends StatelessWidget {
     actions: [
       for (final a in actions)
         a.main
-            ? FilledButton(onPressed: () => Navigator.of(context).pop(a.key), child: Text(a.label))
-            : TextButton(onPressed: () => Navigator.of(context).pop(a.key), child: Text(a.label)),
+            ? FilledButton(onPressed: () => Navigator.of(context).pop(a.key), child: OneLine(a.label))
+            : TextButton(onPressed: () => Navigator.of(context).pop(a.key), child: OneLine(a.label)),
     ],
   );
 }
@@ -189,7 +189,7 @@ class _ShopDeleteDialogState extends ConsumerState<_ShopDeleteDialog> {
               TextButton(onPressed: _busy ? null : close, child: const Text(S.cancel)),
               if (s.past > 0 && widget.shop.isActive)
                 TextButton(onPressed: _busy ? null : _hide, child: const Text(S.hideFromApp)),
-              FilledButton(onPressed: _busy ? null : _delete, child: Text(S.deleteNamed(name))),
+              FilledButton(onPressed: _busy ? null : _delete, child: OneLine(S.deleteNamed(name))),
             ],
     );
   }

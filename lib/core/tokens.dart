@@ -180,7 +180,7 @@ abstract final class Sizes {
   static const double dashboardWide = 960;
   static const double dashboardSide = 320;
   static const double dashboardSwitches = 460;
-  static const double liveRowLead = 124;
+  static const double liveRowLead = 132;
   static const double liveRowButton = 180;
   static const double liveRowMin = 560;
   static const double countBadge = 20;

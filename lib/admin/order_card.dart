@@ -143,7 +143,16 @@ class _AdminOrderCardState extends State<AdminOrderCard> with SingleTickerProvid
             ? BorderSide(color: AppColors.newOrderFg, width: Sizes.border + t * Sizes.selectedOutline)
             : const BorderSide(color: AppColors.divider);
         return Semantics(
-          label: '${o.orderNumber}, ${o.status.adminLabel}, ${o.customerName}, ${formatPrice(o.total)}',
+          label: [
+            o.orderNumber,
+            o.status.adminLabel,
+            o.customerName,
+            formatPrice(o.total),
+            if (o.reportedNotReceived) S.notArrivedBadge,
+            if (o.forSomeoneElse) S.forSomeoneElseBadge,
+            if (o.cancelledByCustomer) S.cancelledByCustomerBadge,
+            if (o.isLarge) S.largeOrder,
+          ].join(', '),
           button: widget.onTap != null,
           selected: widget.selected,
           container: true,

@@ -971,9 +971,18 @@ class _LiveRowState extends ConsumerState<_LiveRow> {
                   ),
                 ),
                 const SizedBox(width: Space.m),
-                Expanded(child: who),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      who,
+                      const SizedBox(height: Space.xs),
+                      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: when),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: Space.m),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [total, when]),
+                total,
                 const SizedBox(width: Space.l),
                 SizedBox(width: Sizes.liveRowButton, child: button),
               ],

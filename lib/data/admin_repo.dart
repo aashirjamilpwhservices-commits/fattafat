@@ -103,10 +103,11 @@ class AdminRepo {
   /// Past orders stay, without the shop. Throws [DeleteBlocked] while an
   /// order is in progress.
   Future<void> deleteRestaurant(String id, {String? imageUrl}) async {
-    final items = await supa
-        .from('menu_items')
-        .select('image_url, categories!inner(restaurant_id)')
-        .eq('categories.restaurant_id', id);
+    final cats = await supa.from('categories').select('id').eq('restaurant_id', id);
+    final catIds = [for (final c in cats) c['id'] as String];
+    final items = catIds.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : await supa.from('menu_items').select('image_url').inFilter('category_id', catIds);
     try {
       await supa.from('restaurants').delete().eq('id', id);
     } on PostgrestException catch (e) {
@@ -122,11 +123,10 @@ class AdminRepo {
   Future<ShopSituation> shopSituation(String id) async {
     final orders = await supa.from('orders').select('status, order_number').eq('restaurant_id', id);
     final cats = await supa.from('categories').select('id').eq('restaurant_id', id);
-    final items = await supa
-        .from('menu_items')
-        .select('id, categories!inner(restaurant_id)')
-        .eq('categories.restaurant_id', id)
-        .count(CountOption.exact);
+    final catIds = [for (final c in cats) c['id'] as String];
+    final items = catIds.isEmpty
+        ? 0
+        : (await supa.from('menu_items').select('id').inFilter('category_id', catIds).count(CountOption.exact)).count;
     var delivered = 0, cancelled = 0;
     final active = <String>[];
     for (final o in orders) {
@@ -145,7 +145,7 @@ class AdminRepo {
       cancelled: cancelled,
       activeNumbers: active,
       categories: cats.length,
-      items: items.count,
+      items: items,
     );
   }
 
