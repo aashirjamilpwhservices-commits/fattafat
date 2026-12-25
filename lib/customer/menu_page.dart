@@ -133,7 +133,6 @@ class _MenuViewState extends ConsumerState<_MenuView> {
   Widget build(BuildContext context) {
     final r = widget.menu.restaurant;
     final cart = ref.watch(cartProvider);
-    final cartHere = cart.restaurantId == r.id && !cart.isEmpty;
     final store = ref.watch(storeStatusProvider).value;
     // A shop that doesn't deliver to the saved location opens from a link, but Add is off (v2.0).
     final loc = ref.watch(deliveryLocationProvider);
@@ -143,10 +142,10 @@ class _MenuViewState extends ConsumerState<_MenuView> {
     final panelTop = Space.s + (isTouchPlatform(context) ? Sizes.touch : Sizes.breadcrumb) + Space.s;
 
     // How tall the cart panel gets with at most 2 items, and each notice it
-    // may show (changed items, closed, minimum order, another shop's cart).
+    // may show (changed items, closed, minimum order, a second shop).
     final short = (store?.minOrder ?? 0) > cart.subtotal;
     final closed = store != null && !store.ordering.canOrder;
-    final notices = [cart.hasChanges, closed, short, !cartHere && !cart.isEmpty].where((x) => x).length;
+    final notices = [cart.hasChanges, closed, short, cart.shops.length > 1].where((x) => x).length;
     final panelNeeds = cart.isEmpty
         ? 0.0
         : Sizes.cartPanelFixed +
@@ -221,7 +220,7 @@ class _MenuViewState extends ConsumerState<_MenuView> {
                         child: Center(
                           child: _CategoryChip(
                             name: cat?.name ?? S.allCategories,
-                            inCart: cat == null || !cartHere
+                            inCart: cat == null
                                 ? 0
                                 : widget.menu.itemsIn(cat.id).fold(0, (a, m) => a + cart.quantityOf(m.id)),
                             selected: _active == cat?.id,
@@ -253,7 +252,7 @@ class _MenuViewState extends ConsumerState<_MenuView> {
                             if (i > 0) const Divider(),
                             _ItemRow(
                               item: item,
-                              quantity: cartHere ? cart.quantityOf(item.id) : 0,
+                              quantity: cart.quantityOf(item.id),
                               canAdd: canAdd,
                               onAdd: () => _add(item),
                               typeIcon: widget.menu.restaurant.storeTypeIcon,
@@ -272,16 +271,7 @@ class _MenuViewState extends ConsumerState<_MenuView> {
         final cartPanel = AppCard(
           child: cart.isEmpty
               ? const EmptyState(icon: AppIcons.cart, message: S.cartEmpty, helper: S.cartEmptyPanel)
-              : CartContents(
-                  panel: true,
-                  header: [
-                    const SectionHeader(title: S.cartTitle),
-                    if (!cartHere) ...[
-                      Text(S.startNewCartBody(cart.restaurantName ?? ''), style: AppText.bodySmall),
-                      const SizedBox(height: Space.l),
-                    ],
-                  ],
-                ),
+              : const CartContents(header: [SectionHeader(title: S.cartTitle)]),
         );
 
         final scroll = CustomScrollView(
@@ -312,32 +302,22 @@ class _MenuViewState extends ConsumerState<_MenuView> {
           ],
         );
 
-        if (wide) return scroll;
-
+        // Phones get the order bar from the page frame; between phone and computer sizes
+        // the shop page shows it here, under the menu.
+        final shellBar = MediaQuery.sizeOf(context).width < Breakpoints.medium;
+        if (wide || shellBar || cart.isEmpty) return scroll;
         return Column(
           children: [
             Expanded(child: scroll),
-            if (!cart.isEmpty)
-              StickyBottomBar(
-                maxWidth: Sizes.readingMaxWidth + Space.xxxl,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        S.itemsAndTotal(cart.count, formatPrice(cart.subtotal)),
-                        style: AppText.tabular(AppText.itemTitle),
-                      ),
-                    ),
-                    const SizedBox(width: Space.m),
-                    AppButton(
-                      label: S.viewCart,
-                      icon: AppIcons.cart,
-                      large: true,
-                      onPressed: () => context.go('/cart'),
-                    ),
-                  ],
-                ),
-              ),
+            LayoutBuilder(
+              builder: (context, c) {
+                final insets = pageInsets(c.maxWidth, Sizes.readingMaxWidth + Space.xxxl, top: 0, bottom: 0);
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(insets.left, Space.s, insets.right, Space.m),
+                  child: const CartBar(),
+                );
+              },
+            ),
           ],
         );
       },

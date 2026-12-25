@@ -78,7 +78,7 @@ class SiteFooter extends ConsumerWidget {
           links: [
             _Link(S.navOrders, () => context.go('/orders')),
             _Link(S.findOrderTitle, () => context.go('/orders')),
-            _Link(S.navCart, () => context.go('/cart')),
+            _Link(S.navCart, () => context.go('/order')),
           ],
         );
         final contact = _Column(

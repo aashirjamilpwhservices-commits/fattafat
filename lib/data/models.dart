@@ -525,8 +525,64 @@ class ItemWithShop {
   final RestaurantSummary shop;
 }
 
+/// One shop of an order (v2.0: an order can have items from two shops).
+class OrderStore {
+  const OrderStore({
+    required this.id,
+    required this.name,
+    this.restaurantId,
+    this.position = 1,
+    this.subtotal = 0,
+    this.cancelled = false,
+    this.cancelReason,
+    this.pickedAt,
+  });
+  final String id;
+  final String name;
+
+  /// Empty once the shop was deleted.
+  final String? restaurantId;
+
+  /// Pickup order for the rider.
+  final int position;
+  final num subtotal;
+
+  /// This shop couldn't deliver: its items are crossed out, the rest of the order goes on.
+  final bool cancelled;
+  final String? cancelReason;
+  final DateTime? pickedAt;
+  bool get picked => pickedAt != null;
+
+  /// From order_stores rows, or from track_order (picked is a yes or no there).
+  factory OrderStore.fromJson(Map<String, dynamic> j) => OrderStore(
+    id: j['id'] as String,
+    name: (j['name'] as String?) ?? '',
+    restaurantId: j['restaurant_id'] as String?,
+    position: (j['position'] as num?)?.toInt() ?? 1,
+    subtotal: _nn(j['subtotal']) ?? 0,
+    cancelled: j['status'] == 'cancelled',
+    cancelReason: j['cancel_reason'] as String?,
+    pickedAt: j['picked'] == true ? DateTime.fromMillisecondsSinceEpoch(0) : _dt(j['picked_at']),
+  );
+}
+
+/// The shops of an order in pickup order.
+List<OrderStore> _stores(Object? raw) =>
+    ((raw as List?) ?? const []).map((e) => OrderStore.fromJson(Map<String, dynamic>.from(e as Map))).toList()
+      ..sort((a, b) => a.position.compareTo(b.position));
+
 class OrderItem {
-  const OrderItem({required this.name, required this.price, required this.quantity, this.menuItemId, this.unitLabel});
+  const OrderItem({
+    required this.name,
+    required this.price,
+    required this.quantity,
+    this.menuItemId,
+    this.unitLabel,
+    this.storeId,
+  });
+
+  /// The order_stores row this item belongs to; empty for orders before v2.0 part 2.
+  final String? storeId;
   final String? unitLabel;
   final String? menuItemId;
   final String name;
@@ -539,10 +595,28 @@ class OrderItem {
     price: _n(j['price']),
     quantity: j['quantity'] as int,
     unitLabel: j['unit_label'] as String?,
+    storeId: (j['order_store_id'] ?? j['store_id']) as String?,
   );
 }
 
-class Order {
+/// What the order pages need to know about shops, for orders and tracked orders alike.
+mixin OrderShops {
+  List<OrderStore> get stores;
+  List<OrderItem> get items;
+
+  /// More than one shop: items are shown under each shop's name.
+  bool get manyShops => stores.length > 1;
+
+  List<OrderItem> itemsOf(OrderStore s) => [
+    for (final i in items)
+      if (i.storeId == s.id) i,
+  ];
+
+  /// The shop of an item, when known.
+  OrderStore? storeOf(OrderItem i) => stores.where((s) => s.id == i.storeId).firstOrNull;
+}
+
+class Order with OrderShops {
   const Order({
     required this.id,
     required this.orderNumber,
@@ -580,7 +654,31 @@ class Order {
     this.receiverName,
     this.receiverPhone,
     this.cancelledBy,
+    this.stores = const [],
+    this.kind = 'shop',
+    this.source = 'app',
+    this.tripKm,
+    this.officeKm,
+    this.feeParts = const {},
   });
+
+  /// shop, parcel or errand (v2.0).
+  final String kind;
+
+  /// app, or phone when the admin typed it in.
+  final String source;
+  bool get byPhone => source == 'phone';
+
+  /// Road distances: what the customer pays for, and from the office to the first stop.
+  final num? tripKm;
+  final num? officeKm;
+
+  /// The rates used when the order was placed: base, per_km, km, shop_extra, extra_shops,
+  /// extra_shop_fee, set_by_hand. New rates never change an old order.
+  final Map<String, dynamic> feeParts;
+
+  @override
+  final List<OrderStore> stores;
 
   /// Ordering for someone else: who receives and pays. The person who
   /// ordered stays the customer (calls, tracking link, Find my order).
@@ -628,6 +726,7 @@ class Order {
   final DateTime? deliveredAt;
   final DateTime? cancelledAt;
   final DateTime createdAt;
+  @override
   final List<OrderItem> items;
   final OrderAdmin? admin;
 
@@ -692,6 +791,12 @@ class Order {
       receiverName: j['receiver_name'] as String?,
       receiverPhone: j['receiver_phone'] as String?,
       cancelledBy: j['cancelled_by'] as String?,
+      stores: _stores(j['order_stores']),
+      kind: (j['kind'] as String?) ?? 'shop',
+      source: (j['source'] as String?) ?? 'app',
+      tripKm: _nn(j['trip_km']),
+      officeKm: _nn(j['office_km']),
+      feeParts: j['fee_parts'] is Map ? Map<String, dynamic>.from(j['fee_parts'] as Map) : const {},
     );
   }
 }
@@ -773,7 +878,7 @@ class OrderAdmin {
 }
 
 /// What the public tracking link returns. No personal details.
-class TrackedOrder {
+class TrackedOrder with OrderShops {
   const TrackedOrder({
     required this.orderNumber,
     required this.status,
@@ -788,8 +893,13 @@ class TrackedOrder {
     this.deliveredAt,
     this.cancelledAt,
     required this.items,
+    this.stores = const [],
+    this.kind = 'shop',
   });
 
+  @override
+  final List<OrderStore> stores;
+  final String kind;
   final String orderNumber;
   final OrderStatus status;
   final String restaurantName;
@@ -802,6 +912,7 @@ class TrackedOrder {
   final DateTime? outAt;
   final DateTime? deliveredAt;
   final DateTime? cancelledAt;
+  @override
   final List<OrderItem> items;
 
   Map<OrderStatus, DateTime?> get times => {
@@ -825,6 +936,8 @@ class TrackedOrder {
     deliveredAt: _dt(j['delivered_at']),
     cancelledAt: _dt(j['cancelled_at']),
     items: ((j['items'] as List?) ?? const []).map((e) => OrderItem.fromJson(e as Map<String, dynamic>)).toList(),
+    stores: _stores(j['stores']),
+    kind: (j['kind'] as String?) ?? 'shop',
   );
 
   factory TrackedOrder.fromOrder(Order o) => TrackedOrder(
@@ -841,6 +954,8 @@ class TrackedOrder {
     deliveredAt: o.deliveredAt,
     cancelledAt: o.cancelledAt,
     items: o.items,
+    stores: o.stores,
+    kind: o.kind,
   );
 }
 
@@ -980,20 +1095,6 @@ class TestSummary {
   );
 }
 
-/// A fee band: up to [upToKm] costs [fee].
-class DeliveryBand {
-  const DeliveryBand({this.id, required this.upToKm, required this.fee});
-  final String? id;
-  final num upToKm;
-  final num fee;
-
-  /// Fields the fee form edits.
-  List<Object?> get editFields => [upToKm, fee];
-
-  factory DeliveryBand.fromJson(Map<String, dynamic> j) =>
-      DeliveryBand(id: j['id'] as String?, upToKm: _n(j['up_to_km']), fee: _n(j['fee']));
-}
-
 /// What delivery_quote returns. [reason] is LOCATION_REQUIRED, OUT_OF_RANGE or RIDER_UNAVAILABLE.
 class DeliveryQuote {
   const DeliveryQuote({required this.ok, this.reason, this.distanceKm, this.fee, this.radiusKm, this.riderOff = false});
@@ -1013,6 +1114,71 @@ class DeliveryQuote {
     fee: _nn(j['fee']),
     radiusKm: _nn(j['radius_km']),
   );
+}
+
+/// The delivery fee for the shops in the cart to one point, from `shop_quote` (v2.0).
+/// The app shows these numbers; it never works a fee out itself.
+class ShopQuote {
+  const ShopQuote({
+    required this.ok,
+    this.reason,
+    this.fee,
+    this.tripKm,
+    this.base,
+    this.perKm,
+    this.shopExtra,
+    this.extraShops = 0,
+    this.extraShopFee,
+    this.shopId,
+    this.maxShops,
+    this.maxGapKm,
+  });
+  final bool ok;
+
+  /// Why not, such as SHOP_OUT_OF_RANGE, SHOPS_TOO_FAR, OUT_OF_RANGE, RIDER_UNAVAILABLE.
+  final String? reason;
+  final num? fee;
+
+  /// Road distance the customer pays for.
+  final num? tripKm;
+  final num? base;
+  final num? perKm;
+
+  /// The shops' own extra delivery fees together.
+  final num? shopExtra;
+
+  /// How many shops beyond the first, and what each of them adds.
+  final int extraShops;
+  final num? extraShopFee;
+
+  /// The shop that doesn't deliver to this point (SHOP_OUT_OF_RANGE).
+  final String? shopId;
+  final int? maxShops;
+  final num? maxGapKm;
+
+  /// The extra shops' part of [fee], straight from the rates the database used.
+  num get extraShopsFee => (extraShopFee ?? 0) * extraShops;
+
+  /// [fee] without the extra shops' part: what the trip costs.
+  num? get tripFee => fee == null ? null : fee! - extraShopsFee;
+
+  factory ShopQuote.fromJson(Map<String, dynamic> j) {
+    final parts = j['parts'] is Map ? Map<String, dynamic>.from(j['parts'] as Map) : const <String, dynamic>{};
+    return ShopQuote(
+      ok: j['ok'] == true,
+      reason: j['reason'] as String?,
+      fee: _nn(j['fee']),
+      tripKm: _nn(j['trip_km']),
+      base: _nn(parts['base']),
+      perKm: _nn(parts['per_km']),
+      shopExtra: _nn(parts['shop_extra']),
+      extraShops: (_nn(parts['extra_shops']) ?? 0).toInt(),
+      extraShopFee: _nn(parts['extra_shop_fee']),
+      shopId: j['shop_id'] as String?,
+      maxShops: _nn(j['max_shops'])?.toInt(),
+      maxGapKm: _nn(j['max_gap_km']),
+    );
+  }
 }
 
 /// Where the customer wants delivery, chosen on the map.

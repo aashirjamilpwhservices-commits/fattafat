@@ -148,9 +148,11 @@ class _OrderThumb extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final shop = ref.watch(restaurantsProvider).value?.where((r) => r.id == order.restaurantId).firstOrNull;
+    // Two shops: the first shop's picture; the name says both.
+    final id = order.restaurantId ?? order.stores.firstOrNull?.restaurantId;
+    final shop = ref.watch(restaurantsProvider).value?.where((r) => r.id == id).firstOrNull;
     return ShopImage(
-      id: order.restaurantId ?? order.restaurantName,
+      id: id ?? order.restaurantName,
       name: order.restaurantName,
       imageUrl: shop?.imageUrl,
       typeIcon: shop?.storeTypeIcon,

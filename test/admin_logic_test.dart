@@ -81,10 +81,9 @@ void main() {
 
   test('cart totals', () {
     const cart = Cart(
-      restaurantId: 'r',
       lines: [
-        CartLine(menuItemId: 'a', name: 'Karahi', price: 900, quantity: 2),
-        CartLine(menuItemId: 'b', name: 'Naan', price: 60, quantity: 3),
+        CartLine(menuItemId: 'a', name: 'Karahi', price: 900, quantity: 2, shopId: 'r', shopName: 'Shop'),
+        CartLine(menuItemId: 'b', name: 'Naan', price: 60, quantity: 3, shopId: 'r', shopName: 'Shop'),
       ],
     );
     expect(cart.count, 5);

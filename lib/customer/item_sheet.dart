@@ -100,7 +100,7 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
     setState(() => _busy = false);
     if (!ok) return;
     if (orderNow) {
-      context.go('/cart');
+      context.go('/order');
     } else {
       _close();
     }

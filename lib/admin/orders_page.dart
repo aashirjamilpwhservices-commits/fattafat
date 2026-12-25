@@ -20,6 +20,7 @@ import '../widgets/feedback.dart';
 import '../widgets/form_frame.dart';
 import '../widgets/layout.dart';
 import '../widgets/money.dart';
+import '../widgets/order_items.dart';
 import '../widgets/order_timeline.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
@@ -662,6 +663,38 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// One shop of a two-shop order can't deliver (v2.0 section 9).
+  Future<void> _cancelShop(Order o, OrderStore st) async {
+    final reason = await AppDialog.form<String>(
+      context,
+      title: S.shopCantDeliverTitle,
+      builder: (context) => _CancelForm(
+        reasons: S.shopCancelReasons,
+        confirmLabel: S.removeShopItems,
+        keepLabel: S.keepShop,
+        intro: S.shopCantDeliverBody(st.name),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final why = await ref.read(adminRepoProvider).cancelOrderStore(st.id, reason);
+      if (!mounted) return;
+      AppSnackbar.show(context, switch (why) {
+        null => S.shopRemoved(st.name),
+        'LAST_SHOP' => S.lastShopCancel,
+        'CANNOT_CANCEL' => S.cannotCancelShop,
+        _ => S.enterReason,
+      });
+      ref.invalidate(adminOrderProvider(o.id));
+      ref.read(liveProvider.notifier).catchUp();
+    } catch (_) {
+      if (mounted) AppSnackbar.show(context, S.somethingWrong);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _cancel(Order o) async {
     final reason = await AppDialog.form<String>(
       context,
@@ -677,7 +710,15 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       name: o.receiverName ?? o.customerName,
       number: o.orderNumber,
       restaurant: o.restaurantName,
-      items: o.items.map((i) => S.qtyName(i.quantity, i.name, i.unitLabel)).join('\n'),
+      // Two shops: each shop's items under its name, in pickup order; a shop that can't
+      // deliver is left out.
+      items: o.manyShops
+          ? [
+              for (final st in o.stores)
+                if (!st.cancelled)
+                  '${st.name}:\n${o.itemsOf(st).map((i) => S.qtyName(i.quantity, i.name, i.unitLabel)).join('\n')}',
+            ].join('\n\n')
+          : o.items.map((i) => S.qtyName(i.quantity, i.name, i.unitLabel)).join('\n'),
       area: o.areaName,
       address: o.address,
       landmark: (o.landmark ?? '').trim().isEmpty ? null : o.landmark,
@@ -909,17 +950,27 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionHeader(title: S.items, subtitle: o.restaurantName),
-          for (final i in o.items) ...[
-            Row(
+          OrderItemsList(order: o, status: o.status),
+          // Two shops, before pickup: one of them can be taken off the order.
+          if (o.stores.where((st) => !st.cancelled).length > 1 &&
+              (o.status == OrderStatus.placed || o.status == OrderStatus.confirmed))
+            Wrap(
+              spacing: Space.s,
+              runSpacing: Space.s,
               children: [
-                Expanded(child: Text(S.qtyName(i.quantity, i.name, i.unitLabel), style: AppText.body)),
-                PriceText(i.price * i.quantity, style: AppText.body),
+                for (final st in o.stores)
+                  if (!st.cancelled && !st.picked)
+                    AppButton.outlined(
+                      label: S.shopCantDeliverButton(st.name),
+                      icon: AppIcons.blocked,
+                      size: AppButtonSize.small,
+                      onPressed: _busy ? null : () => _cancelShop(o, st),
+                    ),
               ],
             ),
-            const SizedBox(height: Space.s),
-          ],
-          const SizedBox(height: Space.s),
+          const SizedBox(height: Space.m),
           BillSummary(subtotal: o.subtotal, deliveryFee: o.deliveryFee, showCash: true),
+          _FeeParts(order: o),
           const SizedBox(height: Space.m),
           const Text(S.cantEditItems, style: AppText.bodySmall),
         ],
@@ -1022,7 +1073,18 @@ class _NotArrivedCard extends StatelessWidget {
 }
 
 class _CancelForm extends StatefulWidget {
-  const _CancelForm();
+  const _CancelForm({
+    this.reasons = S.adminCancelReasons,
+    this.confirmLabel = S.cancelOrder,
+    this.keepLabel = S.keepOrder,
+    this.intro,
+  });
+  final List<String> reasons;
+  final String confirmLabel;
+  final String keepLabel;
+
+  /// Said above the reasons.
+  final String? intro;
 
   @override
   State<_CancelForm> createState() => _CancelFormState();
@@ -1065,12 +1127,13 @@ class _CancelFormState extends State<_CancelForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (widget.intro != null) ...[Text(widget.intro!, style: AppText.body), const SizedBox(height: Space.l)],
         // Quick reasons fill the field; it can still be changed.
         Wrap(
           spacing: Space.s,
           runSpacing: Space.s,
           children: [
-            for (final r in S.adminCancelReasons)
+            for (final r in widget.reasons)
               ChoiceChip(
                 label: Text(r),
                 selected: _c.text.trim() == r,
@@ -1098,8 +1161,8 @@ class _CancelFormState extends State<_CancelForm> {
     bar: FormBar(
       error: _error == null ? null : S.checkMarkedFields,
       buttons: [
-        AppButton.text(label: S.keepOrder, onPressed: () => Navigator.of(context).maybePop()),
-        AppButton(label: S.cancelOrder, onPressed: _submit),
+        AppButton.text(label: widget.keepLabel, onPressed: () => Navigator.of(context).maybePop()),
+        AppButton(label: widget.confirmLabel, onPressed: _submit),
       ],
     ),
   );
@@ -1341,4 +1404,39 @@ class _Person extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// Distances and how the delivery fee was worked out, from what the order saved when it
+/// was placed (v2.0 section 9). New rates never change an old order.
+class _FeeParts extends StatelessWidget {
+  const _FeeParts({required this.order});
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = order;
+    final p = o.feeParts;
+    num? n(String k) => p[k] is num ? p[k] as num : num.tryParse('${p[k] ?? ''}');
+    final parts = <String>[
+      if (p.containsKey('set_by_hand')) S.feeSetByHand,
+      if (!p.containsKey('set_by_hand') && n('base') != null) S.feeBasePart(formatPrice(n('base')!)),
+      if (!p.containsKey('set_by_hand') && n('km') != null && n('per_km') != null)
+        S.feeKmPart(formatKm(n('km')!), formatPrice(n('per_km')!)),
+      if ((n('shop_extra') ?? 0) > 0) S.feeShopPart(formatPrice(n('shop_extra')!)),
+      if ((n('extra_shops') ?? 0) > 0 && (n('extra_shop_fee') ?? 0) > 0)
+        S.feeExtraShopPart(formatPrice(n('extra_shop_fee')!)),
+    ];
+    if (o.tripKm == null && o.officeKm == null && parts.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.m),
+      child: Spaced(
+        gap: Space.xs,
+        children: [
+          if (o.officeKm != null) KeyValueRow(label: S.officeKm, value: S.kmValue(formatKm(o.officeKm!))),
+          if (o.tripKm != null) KeyValueRow(label: S.tripKm, value: S.kmValue(formatKm(o.tripKm!))),
+          if (parts.isNotEmpty) Text('${S.feeParts}: ${parts.join(' + ')}', style: AppText.bodySmall),
+        ],
+      ),
+    );
+  }
 }

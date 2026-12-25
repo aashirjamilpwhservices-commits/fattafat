@@ -7,7 +7,7 @@ import '../core/supa.dart';
 import 'live.dart';
 import 'models.dart';
 
-/// Error codes raised by place_order.
+/// Error codes raised by create_order (v2.0), including the reasons of shop_quote and point_quote.
 const placeOrderCodes = {
   'RECEIVER_DETAILS',
   'BAD_RECEIVER_PHONE',
@@ -18,6 +18,9 @@ const placeOrderCodes = {
   'BELOW_MIN_ORDER',
   'LOCATION_REQUIRED',
   'OUT_OF_RANGE',
+  'SHOP_OUT_OF_RANGE',
+  'SHOPS_TOO_FAR',
+  'TOO_MANY_SHOPS',
   'RIDER_UNAVAILABLE',
   'BAD_PHONE',
   'MISSING_DETAILS',
@@ -26,6 +29,13 @@ const placeOrderCodes = {
   'EMPTY_CART',
   'TOO_MANY_OPEN_ORDERS',
   'NOT_SIGNED_IN',
+  'NOT_ALLOWED',
+  'SERVICE_OFF',
+  'PICKUP_REQUIRED',
+  'PICKUP_OUT_OF_RANGE',
+  'BAD_PICKUP_PHONE',
+  'BAD_AMOUNT',
+  'AMOUNT_TOO_HIGH',
 };
 
 class PlaceOrderException implements Exception {
@@ -41,7 +51,7 @@ class PlaceOrderException implements Exception {
   String toString() => 'PlaceOrderException($code)';
 }
 
-const _orderSelect = '*, order_items(*), order_reviews(*)';
+const _orderSelect = '*, order_items(*), order_stores(*), order_reviews(*)';
 
 class OrderActionException implements Exception {
   const OrderActionException(this.code);
@@ -57,45 +67,11 @@ class OrderRepo {
     }
   }
 
-  Future<PlacedOrder> placeOrder({
-    required String clientRef,
-    required String restaurantId,
-    required String areaName,
-    required String name,
-    required String phone,
-    required String address,
-    String? landmark,
-    required double lat,
-    required double lng,
-    String? note,
-    required List<({String menuItemId, int quantity})> items,
-    required num expectedTotal,
-    String? receiverName,
-    String? receiverPhone,
-  }) async {
+  /// Places any order through create_order: shop items from one or more shops, a parcel or an
+  /// errand. [order] holds create_order's fields; client_ref makes a retry safe.
+  Future<PlacedOrder> createOrder(Map<String, Object?> order) async {
     Future<PlacedOrder> call() async {
-      final res = await supa.rpc(
-        'place_order',
-        params: {
-          'p_client_ref': clientRef,
-          'p_restaurant_id': restaurantId,
-          'p_area_name': areaName,
-          'p_name': name,
-          'p_phone': phone,
-          'p_address': address,
-          'p_landmark': landmark,
-          'p_lat': lat,
-          'p_lng': lng,
-          'p_note': note,
-          'p_items': [
-            for (final i in items) {'menu_item_id': i.menuItemId, 'quantity': i.quantity},
-          ],
-          'p_expected_total': expectedTotal,
-          // Only when ordering for someone else, so the request is as before otherwise.
-          'p_receiver_name': ?receiverName,
-          'p_receiver_phone': ?receiverPhone,
-        },
-      );
+      final res = await supa.rpc('create_order', params: {'p': order});
       return PlacedOrder.fromJson(Map<String, dynamic>.from(res as Map));
     }
 
@@ -103,8 +79,6 @@ class OrderRepo {
       await _ensureSession();
       try {
         return await call();
-      } on PlaceOrderException {
-        rethrow;
       } catch (e) {
         final code = _code(e);
         if (code == 'NOT_SIGNED_IN' || (e is PostgrestException && (e.code == 'PGRST301' || e.code == '401'))) {
@@ -127,8 +101,12 @@ class OrderRepo {
       PostgrestException(:final message) => message,
       _ => '$e',
     };
-    for (final c in placeOrderCodes) {
-      if (msg.contains(c)) return c;
+    // The exact code first: OUT_OF_RANGE is also part of SHOP_OUT_OF_RANGE.
+    final m = msg.trim();
+    if (placeOrderCodes.contains(m)) return m;
+    final byLength = placeOrderCodes.toList()..sort((a, b) => b.length.compareTo(a.length));
+    for (final c in byLength) {
+      if (m.contains(c)) return c;
     }
     return null;
   }

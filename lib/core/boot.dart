@@ -2,7 +2,7 @@
 //
 // index.html draws a light HTML Home at once and fetches the shop list and
 // store status while Flutter downloads. It leaves three things on `window`:
-//   ffBoot     { status, restaurants, bands }: promises of the JSON text
+//   ffBoot     { status, restaurants }: promises of the JSON text
 //   ffPending  what the customer tapped before Flutter was ready:
 //              "/r/<id>", "action:location", "action:find" or "type:<id>"
 //   ffFirstDone()  removes the HTML first screen or page skeleton

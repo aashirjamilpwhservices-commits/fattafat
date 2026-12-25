@@ -141,3 +141,33 @@ class _Pill extends StatelessWidget {
     ),
   );
 }
+
+/// One shop of a two-shop order: Preparing, Picked up, or Can't deliver (v2.0 section 5).
+enum ShopStage { preparing, picked, cancelled }
+
+class ShopStatusChip extends StatelessWidget {
+  const ShopStatusChip({super.key, required this.stage});
+  final ShopStage stage;
+
+  @override
+  Widget build(BuildContext context) => switch (stage) {
+    ShopStage.preparing => const _Pill(
+      label: S.shopPreparing,
+      icon: AppIcons.store,
+      bg: AppColors.placedBg,
+      fg: AppColors.placedFg,
+    ),
+    ShopStage.picked => const _Pill(
+      label: S.shopPicked,
+      icon: AppIcons.rider,
+      bg: AppColors.deliveredBg,
+      fg: AppColors.deliveredFg,
+    ),
+    ShopStage.cancelled => const _Pill(
+      label: S.shopCantDeliver,
+      icon: AppIcons.blocked,
+      bg: AppColors.cancelledBg,
+      fg: AppColors.cancelledFg,
+    ),
+  };
+}

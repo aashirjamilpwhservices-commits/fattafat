@@ -32,7 +32,27 @@ Steps from the owner's v2.0 request. Each finished step is committed and pushed.
     (compared pixel by pixel at 390 and 1366).
   - Test: tool/testdb/tests/t22_step3.js, 32/32 on the test database; t21 still 16/16;
     flutter test 43/43.
-- [ ] 4. Your order on one page, orders from two shops through tracking, My orders, admin and reports
+- [x] 4. Your order on one page, orders from two shops through tracking, My orders, admin and reports
+  - Your order at /order (/cart and /checkout lead there): items by shop, Deliver to, House, street or shop,
+    Nearby landmark, Your details (a returning customer sees one card with Change), Order for someone else,
+    note, payment with Items, Delivery x km, Second shop and Total from shop_quote (shimmers while it loads,
+    Place order waits), Place order, Need help? Call us. Missing fields scroll to the first one. Each
+    create_order refusal has its own sentence; a shop out of range shows under that shop with Remove its
+    items; PRICE_CHANGED shows the new total once and the next tap orders at it.
+  - Cart: up to max_shops shops; one too many asks to remove the shop added first (Remove / Keep); shops too
+    far apart are refused through shop_quote when a location is set; "Second shop adds Rs 60 to delivery"
+    is said once per device. A v1.5 cart opens under its shop.
+  - Phones: "2 items, Rs 1,350, View order" bar on every page but Your order; bottom navigation is Home and
+    My orders, as in the picture. Computers: Home, My orders, Your order; the shop page panel groups by
+    shop and its button opens Your order. The HTML first screen matches.
+  - Tracking: each shop shows Preparing or Picked up; a shop that couldn't deliver has its items crossed out
+    with the reason, and the new total. My orders shows both names; Order again restores every shop's
+    available items and says how many are gone.
+  - Admin order: items by shop, "<shop> can't deliver" with a reason (cancel_order_store) while placed or
+    confirmed and more than one shop is left, distances and how the fee was worked out, Copy for rider by
+    shop. The shop filter and shop delete checks include two-shop orders. order_admin rows already exist,
+    so the admin saves update them (upsert). Reports read item_sales, which splits by shop in the database.
+  - Test: tool/testdb/tests/t23_step4.js on the test database; flutter test 46/46.
 - [ ] 5. Rider bulao, errand money steps, rider link
 - [ ] 6. Call strip, floating button, phone orders, items from a CSV file
 - [ ] 7. Every check on phone and computer sizes, all older tests

@@ -16,6 +16,7 @@ import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/money.dart';
+import '../widgets/order_items.dart';
 import '../widgets/order_timeline.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
@@ -104,18 +105,8 @@ class OrderView extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(title: S.items, subtitle: o.restaurantName),
-          for (final i in o.items) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: Text(S.qtyName(i.quantity, i.name, i.unitLabel), style: AppText.body)),
-                const SizedBox(width: Space.l),
-                PriceText(i.price * i.quantity, style: AppText.body),
-              ],
-            ),
-            const SizedBox(height: Space.s),
-          ],
+          SectionHeader(title: S.items, subtitle: o.manyShops ? null : o.restaurantName),
+          OrderItemsList(order: o, status: o.status),
           const SizedBox(height: Space.s),
           BillSummary(subtotal: o.subtotal, deliveryFee: o.deliveryFee, showCash: true),
         ],

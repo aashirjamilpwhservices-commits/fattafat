@@ -11,7 +11,15 @@ void main() {
   });
 
   test('a saved cart keeps the unit label', () {
-    const line = CartLine(menuItemId: 'a', name: 'Rusk', price: 300, quantity: 2, unitLabel: 'Set of 6');
+    const line = CartLine(
+      menuItemId: 'a',
+      name: 'Rusk',
+      price: 300,
+      quantity: 2,
+      unitLabel: 'Set of 6',
+      shopId: 'r',
+      shopName: 'Shop',
+    );
     final back = CartLine.fromJson(line.toJson());
     expect(back.unitLabel, 'Set of 6');
     expect(back.lineTotal, 600);

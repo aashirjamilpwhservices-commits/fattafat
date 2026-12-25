@@ -9,8 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'admin/admin.dart' deferred as admin;
 import 'core/supa.dart';
 import 'widgets/form_frame.dart';
-import 'customer/cart_page.dart';
-import 'customer/checkout_page.dart' deferred as checkout;
+import 'customer/order_page.dart' deferred as order;
 import 'customer/confirmed_page.dart' deferred as confirmed;
 import 'customer/customer_shell.dart';
 import 'customer/home_page.dart';
@@ -111,11 +110,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               MenuPage(restaurantId: s.pathParameters['restaurantId']!, category: s.uri.queryParameters['c']),
             ),
           ),
-          GoRoute(path: '/cart', pageBuilder: (c, s) => _page(s, const CartPage())),
-          GoRoute(
-            path: '/checkout',
-            pageBuilder: (c, s) => _page(s, _later(checkout.loadLibrary, () => checkout.CheckoutPage())),
-          ),
+          // v2.0: cart and checkout are one page, Your order. Old links open it.
+          GoRoute(path: '/cart', redirect: (c, s) => '/order'),
+          GoRoute(path: '/checkout', redirect: (c, s) => '/order'),
+          GoRoute(path: '/order', pageBuilder: (c, s) => _page(s, _later(order.loadLibrary, () => order.OrderPage()))),
           GoRoute(
             path: '/order/:orderId/confirmed',
             pageBuilder: (c, s) => _page(

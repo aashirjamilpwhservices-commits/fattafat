@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../core/map_config.dart';
-import '../core/boot.dart';
 import '../core/supa.dart';
 import 'cart.dart';
 import 'live.dart';
@@ -45,30 +44,10 @@ class LocationRepo {
     return LocationCheck.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
-  Future<DeliveryQuote> quote(double lat, double lng) async {
-    final res = await supa.rpc('delivery_quote', params: {'p_lat': lat, 'p_lng': lng});
-    final q = DeliveryQuote.fromJson(Map<String, dynamic>.from(res as Map));
-    if (q.reason != 'RIDER_UNAVAILABLE' || q.distanceKm == null) return q;
-    // No rider is said once, at the start of the visit (v1.5 section 3). The
-    // map checks only the distance against the radius in the settings, and
-    // the fee follows the bands the way delivery_quote picks them.
-    final row = await supa.from('store_status').select('delivery_radius_km').single();
-    final radius = row['delivery_radius_km'] as num? ?? 5;
-    final d = q.distanceKm!;
-    if (d > radius) return DeliveryQuote(ok: false, reason: 'OUT_OF_RANGE', distanceKm: d, radiusKm: radius);
-    final bands = await this.bands();
-    final fee = feeForDistance(bands, d);
-    if (fee == null) return q;
-    return DeliveryQuote(ok: true, distanceKm: d, fee: fee, riderOff: true);
-  }
-
-  Future<List<DeliveryBand>> bands() async {
-    // The first load uses what the HTML first screen already fetched.
-    final boot = await takeBootData('bands');
-    final rows = boot is List
-        ? boot.whereType<Map<String, dynamic>>().toList()
-        : await supa.from('delivery_bands').select().order('up_to_km', ascending: true);
-    return rows.map(DeliveryBand.fromJson).toList();
+  /// The fee for these shops to this point (v2.0). Reasons come back with ok false.
+  Future<ShopQuote> shopQuote(List<String> shops, double lat, double lng) async {
+    final res = await supa.rpc('shop_quote', params: {'p_shops': shops, 'p_lat': lat, 'p_lng': lng});
+    return ShopQuote.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
   /// Runs Nominatim requests one at a time, at least a second apart.
@@ -177,40 +156,18 @@ class DeliveryLocationNotifier extends Notifier<DeliveryLocation?> {
   }
 }
 
-/// The fee of the smallest band that reaches [km], else of the farthest band,
-/// as delivery_quote chooses it.
-num? feeForDistance(List<DeliveryBand> bands, num km) {
-  if (bands.isEmpty) return null;
-  final sorted = [...bands]..sort((a, b) => a.upToKm.compareTo(b.upToKm));
-  for (final b in sorted) {
-    if (b.upToKm >= km) return b.fee;
-  }
-  return sorted.last.fee;
-}
-
 final deliveryLocationProvider = NotifierProvider<DeliveryLocationNotifier, DeliveryLocation?>(
   DeliveryLocationNotifier.new,
 );
 
-final deliveryBandsProvider = FutureProvider<List<DeliveryBand>>((ref) {
-  ref.watch(liveCatalogProvider);
-  return ref.watch(locationRepoProvider).bands();
-});
-
-/// Lowest fee, for "From Rs 100" before a location is set.
-final minDeliveryFeeProvider = Provider<num?>((ref) {
-  final bands = ref.watch(deliveryBandsProvider).value;
-  if (bands == null || bands.isEmpty) return null;
-  return bands.map((b) => b.fee).reduce((a, b) => a < b ? a : b);
-});
-
-/// Fee and distance for the saved location, from the database. Null until a
-/// location is set. Refetched whenever settings or bands change.
-final deliveryQuoteProvider = FutureProvider<DeliveryQuote?>((ref) async {
+/// The fee for the shops in the cart to the saved location, from `shop_quote`. Null without
+/// a location or with an empty cart. Asked again when the shops, the location or the rates change.
+final cartQuoteProvider = FutureProvider<ShopQuote?>((ref) async {
   final loc = ref.watch(deliveryLocationProvider);
+  final shops = ref.watch(cartProvider.select((c) => c.shopIds.join(',')));
   ref.watch(liveCatalogProvider);
-  if (loc == null) return null;
-  return ref.watch(locationRepoProvider).quote(loc.lat, loc.lng);
+  if (loc == null || shops.isEmpty) return null;
+  return ref.watch(locationRepoProvider).shopQuote(shops.split(','), loc.lat, loc.lng);
 });
 
 /// Is the saved location inside the city circle (v2.0)? Null until a location is set.

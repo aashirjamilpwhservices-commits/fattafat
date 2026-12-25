@@ -14,7 +14,7 @@ import '../widgets/feedback.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/logo.dart';
-import 'cart_page.dart' show refreshCart;
+import 'cart_view.dart' show CartBar, refreshCart;
 import 'order_alerts.dart';
 import '../data/live.dart';
 import 'site_footer.dart';
@@ -27,14 +27,12 @@ class CustomerShell extends ConsumerWidget {
   final Widget child;
 
   int get _index {
-    if (location == '/cart' || location == '/checkout') return 1;
+    if (location == '/order') return 1;
     if (location == '/orders' || location.startsWith('/order/')) return 2;
     // Home and the shop pages under it; Privacy and unknown pages select none.
     if (location == '/' || location.startsWith('/r/')) return 0;
     return -1;
   }
-
-  static const _paths = ['/', '/cart', '/orders'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -89,18 +87,18 @@ class CustomerShell extends ConsumerWidget {
                                 onTap: () => context.go('/'),
                               ),
                               _TopLink(
-                                label: S.navCart,
-                                icon: AppIcons.cart,
-                                selected: idx == 1,
-                                badge: count,
-                                onTap: () => context.go('/cart'),
-                              ),
-                              _TopLink(
                                 label: S.navOrders,
                                 icon: AppIcons.orders,
                                 selected: idx == 2,
                                 badge: active,
                                 onTap: () => context.go('/orders'),
+                              ),
+                              _TopLink(
+                                label: S.navCart,
+                                icon: AppIcons.cart,
+                                selected: idx == 1,
+                                badge: count,
+                                onTap: () => context.go('/order'),
                               ),
                               const SizedBox(width: Space.s),
                             ],
@@ -140,7 +138,7 @@ class CustomerShell extends ConsumerWidget {
               children: [
                 Positioned.fill(
                   child: FooterScope(
-                    footer: location == '/checkout' ? null : const SiteFooter(),
+                    footer: location == '/order' ? null : const SiteFooter(),
                     child: _CartWatcher(child: child),
                   ),
                 ),
@@ -152,35 +150,42 @@ class CustomerShell extends ConsumerWidget {
       ),
       bottomNavigationBar: wide
           ? null
-          : NavigationBar(
-              selectedIndex: idx < 0 ? 0 : idx,
-              indicatorColor: idx < 0 ? AppColors.surface : null,
-              height: Sizes.touch + Space.xl,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (i) => context.go(_paths[i]),
-              destinations: [
-                const NavigationDestination(icon: Icon(AppIcons.home), label: S.navHome),
-                NavigationDestination(
-                  icon: Badge(
-                    isLabelVisible: count > 0,
-                    label: Text('$count'),
-                    backgroundColor: AppColors.primary,
-                    textColor: AppColors.onPrimary,
-                    child: const Icon(AppIcons.cart),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // "2 items, Rs 1,350, View order" on every page but Your order (v2.0).
+                if (count > 0 && idx != 1)
+                  LayoutBuilder(
+                    builder: (context, c) {
+                      final insets = pageInsets(c.maxWidth, Sizes.readingMaxWidth, top: 0, bottom: 0);
+                      return Padding(
+                        padding: EdgeInsets.fromLTRB(insets.left, Space.s, insets.right, Space.s),
+                        child: const CartBar(),
+                      );
+                    },
                   ),
-                  label: S.navCart,
-                  tooltip: S.cartWithCount(count),
-                ),
-                NavigationDestination(
-                  icon: Badge(
-                    isLabelVisible: active > 0,
-                    label: Text('$active'),
-                    backgroundColor: AppColors.primary,
-                    textColor: AppColors.onPrimary,
-                    child: const Icon(AppIcons.orders),
-                  ),
-                  label: S.navOrders,
-                  tooltip: S.ordersWithCount(active),
+                NavigationBar(
+                  // Home and My orders, as in the picture; Your order opens from the bar above.
+                  selectedIndex: idx == 2 ? 1 : 0,
+                  indicatorColor: idx == 0 || idx == 2 ? null : AppColors.surface,
+                  height: Sizes.touch + Space.xl,
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                  onDestinationSelected: (i) => context.go(i == 0 ? '/' : '/orders'),
+                  destinations: [
+                    const NavigationDestination(icon: Icon(AppIcons.home), label: S.navHome),
+                    NavigationDestination(
+                      icon: Badge(
+                        isLabelVisible: active > 0,
+                        label: Text('$active'),
+                        backgroundColor: AppColors.primary,
+                        textColor: AppColors.onPrimary,
+                        child: const Icon(AppIcons.orders),
+                      ),
+                      label: S.navOrders,
+                      tooltip: S.ordersWithCount(active),
+                    ),
+                  ],
                 ),
               ],
             ),

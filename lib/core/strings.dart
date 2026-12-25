@@ -35,9 +35,9 @@ abstract final class S {
 
   // Navigation
   static const navHome = 'Home';
-  static const navCart = 'Cart';
+  static const navCart = 'Your order';
   static const navOrders = 'My orders';
-  static String cartWithCount(int n) => n == 0 ? 'Cart' : 'Cart, $n ${n == 1 ? 'item' : 'items'}';
+  static String cartWithCount(int n) => n == 0 ? 'Your order' : 'Your order, $n ${n == 1 ? 'item' : 'items'}';
 
   // Money and bill
   static const subtotal = 'Subtotal';
@@ -106,7 +106,9 @@ abstract final class S {
   static const usePhoto = 'Use photo';
   static const track = 'Track';
   static const orderAgain = 'Order again';
-  static String orderAgainDone(int n) => n == 1 ? '1 item added to your cart' : '$n items added to your cart';
+  static String orderAgainDone(int n) => n == 1 ? '1 item added to your order' : '$n items added to your order';
+  static String orderAgainSome(int n, int gone) =>
+      '${orderAgainDone(n)}. ${gone == 1 ? '1 item is' : '$gone items are'} not available any more.';
   static const orderAgainNone = 'These items are not available right now.';
   static const shopGone = 'This shop is no longer available';
   static String inShop(String shop) => 'at $shop';
@@ -189,8 +191,10 @@ abstract final class S {
   static String hours(String opens, String closes) => opens == closes ? open24 : '$opens to $closes';
   static const noMenu = 'This shop is still adding its items';
   static const restaurantNotFound = "We couldn't find this shop";
+  static const oneItem = '1 item';
+  static String nItems(int n) => '$n items';
   static String itemsAndTotal(int n, String total) => n == 1 ? '1 item, $total' : '$n items, $total';
-  static const viewCart = 'View cart';
+  static const viewCart = 'View order';
   static const startNewCartTitle = 'Start a new cart?';
   static String startNewCartBody(String name) => 'Your cart has items from $name.';
   static const keepCart = 'Keep cart';
@@ -202,15 +206,15 @@ abstract final class S {
   static const categories = 'Categories';
 
   // Cart
-  static const cartTitle = 'Your cart';
+  static const cartTitle = 'Your order';
   static const cartEmptyPanel = 'Tap Add on any item.';
-  static const cartEmpty = 'Your cart is empty';
+  static const cartEmpty = 'Nothing in your order yet';
   static const cartEmptyAction = 'See shops';
   static String addMore(String amount) => 'Add $amount more to order';
   static const checkout = 'Checkout';
   static const priceChangedMark = 'Price changed';
   static const nowUnavailable = 'No longer available. Remove it to continue.';
-  static const cartChanged = 'Some items changed since you added them. Please check your cart.';
+  static const cartChanged = 'Some items changed since you added them. Please check them below.';
   static String fromRestaurant(String name) => 'From $name';
   static const restaurantClosedCart = 'This shop is closed now. You can order when it opens.';
 
@@ -241,14 +245,14 @@ abstract final class S {
       opens == closes ? "We're closed right now." : "We're closed right now. We take orders from $opens to $closes.";
   static const errClosedForNow = "We're closed for now. Please try again later.";
   static const errRestaurantClosed = 'This shop just closed. Please choose another one.';
-  static const errItemUnavailable = 'Something in your cart just ran out. Please check your cart.';
+  static const errItemUnavailable = 'Something in your order just ran out. Please check the items above.';
   static const errPriceChanged = 'A price has changed. Please check the new total.';
   static String errBelowMin(String min) => 'The minimum order is $min.';
   static const errBadPhone = 'Start with 03, for example 03001234567';
   static const errMissingDetails = 'Please fill in your name and address.';
   static const errTooLong = 'Please shorten your address or note.';
   // Ordering for someone else
-  static const forSomeoneElse = 'Ordering for someone else?';
+  static const forSomeoneElse = 'Order for someone else';
   static const receiverName = "Receiver's name";
   static const receiverPhone = "Receiver's phone";
   static String receiverPays(String total) => 'The receiver pays $total in cash. Please let them know.';
@@ -261,7 +265,7 @@ abstract final class S {
   static const errTooManyOpen = "You already have orders waiting. We'll call you soon.";
   static const errNotSignedIn = 'Something went wrong. Please try again.';
   static const errUnknown = 'Something went wrong. Please try again or call us.';
-  static const goToCart = 'Go to cart';
+  static const goToCart = 'Check the items';
   static const seeMyOrders = 'See my orders';
   static const chooseAnother = 'Choose another shop';
 
@@ -1106,4 +1110,58 @@ abstract final class S {
   static String searchNoMatchItems(String q) => 'Nothing matches "$q"';
   static String itemShopFee(String fee) => '$fee delivery';
   static const itemPageTitle = 'Item';
+
+  // ---- v2.0 Your order, one page (section 3) and two shops (section 5)
+  static const houseStreetShop = 'House, street or shop';
+  static const houseStreetShopHint = 'House 12, Street 3';
+  static const nearbyLandmark = 'Nearby landmark';
+  static const nearbyLandmarkHint = 'Near Jamia Masjid';
+  static const itemsLabel = 'Items';
+  static String deliveryKm(String km) => 'Delivery, $km km';
+  static String extraShops(int n) => n == 1 ? 'Second shop' : '$n more shops';
+  static const payCashAtDoor = 'Pay cash at your door';
+  static const needHelpShort = 'Need help?';
+  static String shopDoesntDeliver(String shop) => "$shop doesn't deliver to this location";
+  static const removeItsItems = 'Remove its items';
+  static String removeShop(String shop) => 'Remove $shop';
+  static String maxShopsAdd(int n, String shop) =>
+      'One order can have items from $n ${n == 1 ? 'shop' : 'shops'}. Remove $shop to add this.';
+  static String maxShopsCart(int n) => 'One order can have items from $n ${n == 1 ? 'shop' : 'shops'}.';
+  static const tooManyShopsTitle = 'One more shop?';
+  static const keep = 'Keep';
+  static const remove = 'Remove';
+  static const shopsTooFar = 'These shops are too far from each other for one order.';
+  static String secondShopAdds(String fee) => 'Second shop adds $fee to delivery';
+  static String priceChangedTotal(String total) =>
+      'A price or the delivery fee has changed. The new total is $total. Tap Place order to order at this price.';
+  static const shopClosedNow = 'Closed now';
+  static String shopClosedRemove(String shop) => '$shop is closed now. Remove its items or order when it opens.';
+  static const workingOutFee = 'Working out the delivery fee';
+  static const feeWhenRider = 'Shown when a rider is free';
+  static String itemsRemoved(String shop) => 'Items from $shop removed';
+  static const fixToPlace = 'Please check what is marked above.';
+  static const shopPreparing = 'Preparing';
+  static const shopPicked = 'Picked up';
+  static const shopCantDeliver = "Can't deliver";
+  static String shopCancelledWhy(String reason) => "This shop couldn't deliver: $reason";
+  // ---- v2.0 admin: two shops in one order
+  static String shopCantDeliverButton(String shop) => "$shop can't deliver";
+  static const shopCantDeliverTitle = "This shop can't deliver";
+  static String shopCantDeliverBody(String shop) =>
+      "$shop's items come off the order and the customer pays less. Tell the customer why.";
+  static const removeShopItems = 'Remove its items';
+  static const keepShop = 'Keep it';
+  static const shopCancelReasons = ['Item ran out', 'Shop closed early', 'Shop too busy', 'Customer asked'];
+  static String shopRemoved(String shop) => "$shop's items removed from the order";
+  static const lastShopCancel = 'This is the last shop of the order. Cancel the whole order instead.';
+  static const cannotCancelShop = 'This shop was already picked up, or the order has moved on.';
+  static const officeKm = 'Office to first shop';
+  static const tripKm = 'Shop to customer';
+  static String kmValue(String km) => '$km km';
+  static const feeParts = 'How the fee was worked out';
+  static String feeBasePart(String base) => 'Base $base';
+  static String feeKmPart(String km, String perKm) => '$km km × $perKm';
+  static String feeShopPart(String fee) => 'Shop extra $fee';
+  static String feeExtraShopPart(String fee) => 'Second shop $fee';
+  static const feeSetByHand = 'Set by hand';
 }

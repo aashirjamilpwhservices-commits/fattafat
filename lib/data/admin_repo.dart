@@ -12,7 +12,7 @@ import '../widgets/status_chip.dart';
 import 'models.dart';
 import 'live.dart';
 
-const _orderSelect = '*, order_items(*), order_admin(*), order_reviews(*)';
+const _orderSelect = '*, order_items(*), order_stores(*), order_admin(*), order_reviews(*)';
 
 /// Admin reads and writes. Database rules decide what is allowed.
 class AdminRepo {
@@ -106,7 +106,17 @@ class AdminRepo {
 
   Future<bool> restaurantHasOrders(String id) async {
     final rows = await supa.from('orders').select('id').eq('restaurant_id', id).limit(1);
-    return rows.isNotEmpty;
+    if (rows.isNotEmpty) return true;
+    final stores = await supa.from('order_stores').select('id').eq('restaurant_id', id).limit(1);
+    return stores.isNotEmpty;
+  }
+
+  /// A shop's orders as one filter: its own orders, and orders from two shops it is part of
+  /// (v2.0: those have no single restaurant_id).
+  Future<String> _shopOrdersFilter(String id) async {
+    final rows = await supa.from('order_stores').select('order_id').eq('restaurant_id', id).limit(500);
+    final ids = {for (final r in rows) r['order_id'] as String};
+    return ids.isEmpty ? 'restaurant_id.eq.$id' : 'restaurant_id.eq.$id,id.in.(${ids.join(',')})';
   }
 
   /// Deletes the shop, its categories and items, then their photos.
@@ -131,7 +141,7 @@ class AdminRepo {
 
   /// What deleting a shop would touch: its orders by state, categories, items.
   Future<ShopSituation> shopSituation(String id) async {
-    final orders = await supa.from('orders').select('status, order_number').eq('restaurant_id', id);
+    final orders = await supa.from('orders').select('status, order_number').or(await _shopOrdersFilter(id));
     final cats = await supa.from('categories').select('id').eq('restaurant_id', id);
     final catIds = [for (final c in cats) c['id'] as String];
     final items = catIds.isEmpty
@@ -305,9 +315,14 @@ class AdminRepo {
   }) async {
     var q = supa.from('orders').select(_orderSelect);
     if (status != null) q = q.eq('status', status.db);
-    if (shopId != null) q = q.eq('restaurant_id', shopId);
     final f = search == null ? null : orderSearchFilter(search);
-    if (f != null) q = q.or(f);
+    final shop = shopId == null ? null : await _shopOrdersFilter(shopId);
+    // Both: one expression, so the shop and the search must both match.
+    if (shop != null && f != null) {
+      q = q.or('and(or($shop),or($f))');
+    } else if (shop != null || f != null) {
+      q = q.or((shop ?? f)!);
+    }
     if (fromUtc != null) q = q.gte('created_at', fromUtc.toIso8601String());
     if (toUtc != null) q = q.lt('created_at', toUtc.toIso8601String());
     final rows = await q.order('created_at', ascending: false).limit(limit);
@@ -361,6 +376,20 @@ class AdminRepo {
         .from('orders')
         .update({'status': status.db, if (status == OrderStatus.cancelled) 'cancel_reason': cancelReason})
         .eq('id', id);
+  }
+
+  /// v2.0: one shop of a two-shop order can't deliver. Its items come off the order and the
+  /// total goes down. Returns null when done, or why not: LAST_SHOP, CANNOT_CANCEL.
+  Future<String?> cancelOrderStore(String storeId, String reason) async {
+    try {
+      await supa.rpc('cancel_order_store', params: {'p_store_id': storeId, 'p_reason': reason});
+      return null;
+    } on PostgrestException catch (e) {
+      for (final c in const ['LAST_SHOP', 'CANNOT_CANCEL', 'CANCEL_REASON_REQUIRED']) {
+        if (e.message.contains(c)) return c;
+      }
+      rethrow;
+    }
   }
 
   Future<void> saveOrderAdmin(String orderId, Map<String, dynamic> values) async {

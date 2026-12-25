@@ -17,6 +17,8 @@ class CartLine {
     required this.name,
     required this.price,
     required this.quantity,
+    required this.shopId,
+    required this.shopName,
     this.imageUrl,
     this.unitLabel,
     this.oldPrice,
@@ -27,6 +29,10 @@ class CartLine {
   final String name;
   final num price;
   final int quantity;
+
+  /// The shop this item comes from (v2.0: one order can hold items from several shops).
+  final String shopId;
+  final String shopName;
   final String? imageUrl;
 
   /// Such as "1 kg" or "Set of 6".
@@ -54,6 +60,8 @@ class CartLine {
     name: name ?? this.name,
     price: price ?? this.price,
     quantity: quantity ?? this.quantity,
+    shopId: shopId,
+    shopName: shopName,
     imageUrl: imageUrl ?? this.imageUrl,
     unitLabel: unitLabel ?? this.unitLabel,
     oldPrice: clearOld ? null : (oldPrice ?? this.oldPrice),
@@ -67,26 +75,29 @@ class CartLine {
     'qty': quantity,
     'img': imageUrl,
     'unit': unitLabel,
+    'shop': shopId,
+    'shopName': shopName,
   };
 
-  factory CartLine.fromJson(Map<String, dynamic> j) => CartLine(
+  /// [shopId] and [shopName] are the cart's one shop in a cart saved by v1.5, whose lines have none.
+  factory CartLine.fromJson(Map<String, dynamic> j, {String? shopId, String? shopName}) => CartLine(
     menuItemId: j['id'] as String,
     name: j['name'] as String,
     price: j['price'] as num,
     quantity: j['qty'] as int,
+    shopId: (j['shop'] as String?) ?? shopId ?? '',
+    shopName: (j['shopName'] as String?) ?? shopName ?? '',
     imageUrl: j['img'] as String?,
     unitLabel: j['unit'] as String?,
   );
 }
 
 class Cart {
-  const Cart({this.restaurantId, this.restaurantName, this.lines = const [], this.version = 0});
+  const Cart({this.lines = const [], this.version = 0});
 
-  final String? restaurantId;
-  final String? restaurantName;
   final List<CartLine> lines;
 
-  /// Changes whenever the contents change, so checkout knows to make a new client_ref.
+  /// Changes whenever the contents change, so Your order knows to make a new client_ref.
   final int version;
 
   bool get isEmpty => lines.isEmpty;
@@ -95,19 +106,42 @@ class Cart {
   bool get hasProblems => lines.any((l) => l.unavailable);
   bool get hasChanges => lines.any((l) => l.unavailable || l.oldPrice != null);
 
+  /// The shops in the cart, in the order their first item was added.
+  List<({String id, String name})> get shops {
+    final seen = <String>{};
+    return [
+      for (final l in lines)
+        if (seen.add(l.shopId)) (id: l.shopId, name: l.shopName),
+    ];
+  }
+
+  List<String> get shopIds => [for (final s in shops) s.id];
+  List<CartLine> linesOf(String shopId) => [
+    for (final l in lines)
+      if (l.shopId == shopId) l,
+  ];
+  num subtotalOf(String shopId) => linesOf(shopId).fold<num>(0, (a, l) => a + l.lineTotal);
+
   int quantityOf(String id) => lines.where((l) => l.menuItemId == id).fold(0, (a, l) => a + l.quantity);
 
   Map<String, dynamic> toJson() => {
-    'restaurantId': restaurantId,
-    'restaurantName': restaurantName,
+    // The first shop stays at the top too, as v1.5 saved it.
+    'restaurantId': shops.firstOrNull?.id,
+    'restaurantName': shops.firstOrNull?.name,
     'lines': lines.map((l) => l.toJson()).toList(),
   };
 
-  factory Cart.fromJson(Map<String, dynamic> j) => Cart(
-    restaurantId: j['restaurantId'] as String?,
-    restaurantName: j['restaurantName'] as String?,
-    lines: ((j['lines'] as List?) ?? const []).map((e) => CartLine.fromJson(e as Map<String, dynamic>)).toList(),
-  );
+  /// Reads both the v2.0 cart and a cart saved by v1.5 (one shop at the top, none on the lines).
+  factory Cart.fromJson(Map<String, dynamic> j) {
+    final id = j['restaurantId'] as String?;
+    final name = j['restaurantName'] as String?;
+    return Cart(
+      lines: [
+        for (final e in (j['lines'] as List?) ?? const [])
+          CartLine.fromJson(Map<String, dynamic>.from(e as Map), shopId: id, shopName: name),
+      ].where((l) => l.shopId.isNotEmpty).toList(),
+    );
+  }
 }
 
 class CartNotifier extends Notifier<Cart> {
@@ -124,26 +158,19 @@ class CartNotifier extends Notifier<Cart> {
     }
   }
 
-  void _set(Cart c, {bool bump = true}) {
-    state = Cart(
-      restaurantId: c.lines.isEmpty ? null : c.restaurantId,
-      restaurantName: c.lines.isEmpty ? null : c.restaurantName,
-      lines: c.lines,
-      version: bump ? state.version + 1 : state.version,
-    );
+  void _set(List<CartLine> lines, {bool bump = true}) {
+    state = Cart(lines: lines, version: bump ? state.version + 1 : state.version);
     prefs.setString(_key, jsonEncode(state.toJson()));
   }
 
-  /// True when adding from [restaurantId] would replace the current cart.
-  bool conflictsWith(String restaurantId) =>
-      !state.isEmpty && state.restaurantId != null && state.restaurantId != restaurantId;
+  /// True when an item from [shopId] would add a shop to the cart.
+  bool isNewShop(String shopId) => !state.isEmpty && !state.shopIds.contains(shopId);
 
   /// Most of one item per order, set by the admin.
   int get maxQuantity => ref.read(maxQuantityProvider);
 
-  void add(MenuItem item, {required String restaurantId, required String restaurantName}) {
-    final base = conflictsWith(restaurantId) ? const Cart() : state;
-    final lines = [...base.lines];
+  void add(MenuItem item, {required String shopId, required String shopName}) {
+    final lines = [...state.lines];
     final i = lines.indexWhere((l) => l.menuItemId == item.id);
     if (i >= 0) {
       if (lines[i].quantity >= maxQuantity) return;
@@ -155,50 +182,65 @@ class CartNotifier extends Notifier<Cart> {
           name: item.name,
           price: item.price,
           quantity: 1,
+          shopId: shopId,
+          shopName: shopName,
           imageUrl: item.imageUrl,
           unitLabel: item.unitLabel,
         ),
       );
     }
-    _set(Cart(restaurantId: restaurantId, restaurantName: restaurantName, lines: lines));
+    _set(lines);
   }
 
-  void setQuantity(String id, int qty) {
-    final lines = [
-      for (final l in state.lines)
-        if (l.menuItemId == id) l.copyWith(quantity: qty.clamp(1, maxQuantity)) else l,
-    ];
-    _set(Cart(restaurantId: state.restaurantId, restaurantName: state.restaurantName, lines: lines));
+  /// Puts back lines from an earlier order (Order again), all shops at once.
+  void addLines(List<CartLine> add) {
+    final lines = [...state.lines];
+    for (final a in add) {
+      final i = lines.indexWhere((l) => l.menuItemId == a.menuItemId);
+      if (i >= 0) {
+        lines[i] = lines[i].copyWith(quantity: (lines[i].quantity + a.quantity).clamp(1, maxQuantity));
+      } else {
+        lines.add(a.copyWith(quantity: a.quantity.clamp(1, maxQuantity)));
+      }
+    }
+    _set(lines);
   }
+
+  void setQuantity(String id, int qty) => _set([
+    for (final l in state.lines)
+      if (l.menuItemId == id) l.copyWith(quantity: qty.clamp(1, maxQuantity)) else l,
+  ]);
 
   /// Removes a line and returns it with its position, for Undo.
   (CartLine, int)? remove(String id) {
     final i = state.lines.indexWhere((l) => l.menuItemId == id);
     if (i < 0) return null;
     final removed = state.lines[i];
-    final lines = [...state.lines]..removeAt(i);
-    final keepName = state.restaurantName;
-    final keepId = state.restaurantId;
-    _set(Cart(restaurantId: keepId, restaurantName: keepName, lines: lines));
-    _lastRestaurant = (keepId, keepName);
+    _set([...state.lines]..removeAt(i));
     return (removed, i);
   }
 
-  (String?, String?) _lastRestaurant = (null, null);
+  /// Removes every item of one shop and returns them, for Undo.
+  List<CartLine> removeShop(String shopId) {
+    final gone = state.linesOf(shopId);
+    if (gone.isNotEmpty) {
+      _set([
+        for (final l in state.lines)
+          if (l.shopId != shopId) l,
+      ]);
+    }
+    return gone;
+  }
 
   void restore(CartLine line, int index) {
     final lines = [...state.lines];
     lines.insert(index.clamp(0, lines.length), line);
-    _set(
-      Cart(
-        restaurantId: state.restaurantId ?? _lastRestaurant.$1,
-        restaurantName: state.restaurantName ?? _lastRestaurant.$2,
-        lines: lines,
-      ),
-    );
+    _set(lines);
   }
 
-  void clear() => _set(const Cart());
+  void restoreAll(List<CartLine> back) => _set([...state.lines, ...back]);
+
+  void clear() => _set(const []);
 
   /// Reloads prices and availability. Marks what changed.
   void applyFresh(List<MenuItem> fresh) {
@@ -226,10 +268,7 @@ class CartNotifier extends Notifier<Cart> {
         lines.add(l.copyWith(unavailable: false, name: m.name, imageUrl: m.imageUrl, unitLabel: m.unitLabel));
       }
     }
-    _set(
-      Cart(restaurantId: state.restaurantId, restaurantName: state.restaurantName, lines: lines),
-      bump: changed,
-    );
+    _set(lines, bump: changed);
   }
 }
 
