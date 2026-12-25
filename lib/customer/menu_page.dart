@@ -337,6 +337,9 @@ class _Header extends StatelessWidget {
     final phone = MediaQuery.sizeOf(context).width < Breakpoints.medium;
     // The photo is a square beside the name: 128 px on computers, 88 on phones.
     final side = phone ? Sizes.shopPhotoPhone : Sizes.shopPhoto;
+    // Switched off by hand: no opening time anywhere, and the shop reads Closed
+    // like its card on Home (v1.5 section 1).
+    final offByHand = store?.ordering == Ordering.closedByHand;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -367,11 +370,12 @@ class _Header extends StatelessWidget {
                     runSpacing: Space.s,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      OpenChip(open: r.openNow),
-                      IconText(
-                        icon: AppIcons.schedule,
-                        text: S.hours(formatTimeOfDay(r.opensAt), formatTimeOfDay(r.closesAt)),
-                      ),
+                      OpenChip(open: r.openNow && !offByHand),
+                      if (!offByHand)
+                        IconText(
+                          icon: AppIcons.schedule,
+                          text: S.hours(formatTimeOfDay(r.opensAt), formatTimeOfDay(r.closesAt)),
+                        ),
                       IconText(icon: AppIcons.outForDelivery, text: S.aboutMinutes(r.etaMinutes)),
                     ],
                   ),
