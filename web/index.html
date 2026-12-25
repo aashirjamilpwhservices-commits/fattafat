@@ -154,7 +154,8 @@
       background: #C62F1B; color: #FFFFFF; font-size: 11px; line-height: 16px; text-align: center; font-weight: 500; }
     .ff-badge:empty { display: none; }
     .ff-body { flex: 1; overflow: hidden; padding: 16px 0 32px; }
-    .ff-hero { background: #C62F1B; border-radius: 24px; padding: 16px; color: #FFFFFF; display: flex; flex-direction: column; }
+    /* Hero slide 1, painted exactly like lib/customer/home_hero.dart. */
+    .ff-hero { background: #C62F1B; border-radius: 24px; padding: 16px 16px 12px; color: #FFFFFF; display: flex; flex-direction: column; }
     .ff-pill { width: fit-content; max-width: 100%; background: #FFFFFF; border-radius: 999px; padding: 6px 12px; display: flex; gap: 8px;
       align-items: center; font-size: 12px; line-height: 16px; font-weight: 500; color: #1B6B3A; min-height: 28px; }
     .ff-pill.closed { color: #1F1B1A; }
@@ -163,22 +164,48 @@
     .ff-grid > p { grid-column: 1 / -1; }
     .ff-h1 { margin: 16px 0 0; font-size: 32px; line-height: 40px; font-weight: 700; white-space: pre-line; }
     .ff-tag { margin: 8px 0 0; font-size: 14px; line-height: 20px; max-width: 512px; }
-    .ff-find { margin-top: 16px; max-width: 536px; min-height: 56px; background: #FFFFFF; border-radius: 999px; padding: 4px 12px 4px 0;
-      display: flex; align-items: center; color: #1F1B1A; }
-    .ff-loc { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
-      border-radius: 999px; text-align: left; }
-    .ff-loc .i { color: #C62F1B; font-size: 20px; }
-    .ff-loc span:last-child { color: #5E5653; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ff-loc.set span:last-child { color: #1F1B1A; font-size: 14px; line-height: 20px; font-weight: 500; }
-    .ff-btn { position: relative; height: 36px; padding: 0 16px; border-radius: 999px; background: #C62F1B; color: #FFFFFF;
-      font-size: 14px; font-weight: 600; line-height: 20px; flex: none; }
-    .ff-btn::after { content: ''; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+    .ff-acts { margin-top: 20px; margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 12px; }
+    .ff-hb { position: relative; height: 40px; padding: 0 20px; border-radius: 999px; background: #FFFFFF; color: #C62F1B;
+      font-size: 14px; font-weight: 500; line-height: 20px; display: inline-flex; align-items: center; gap: 8px; }
+    .ff-hb::after { content: ''; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
+    .ff-hb.out { display: none; background: transparent; color: #FFFFFF; border: 1px solid #FFFFFF; padding: 0 20px 0 16px; }
+    .ff-hb .i { font-size: 20px; }
     .ff-mosaic { margin-top: 16px; display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 12px; }
     .ff-tile { height: 52px; border-radius: 20px; display: flex; align-items: center; justify-content: center; }
     .ff-tile .i { font-size: 28px; }
     .ff-tile:nth-child(n+4) { display: none; }
     .t0 { background: #FFB81C; color: #2A1F00; } .t1 { background: #FFFFFF; color: #C62F1B; }
     .t2, .t3 { background: #A3200F; color: #FFFFFF; } .t4 { background: #FDE7E3; color: #A3200F; } .t5 { background: #FFB81C; color: #2A1F00; }
+    .ff-home { padding-top: 8px; }
+    /* Every slide is the same height: all three are stacked in one cell, only slide 1 visible. */
+    .ff-slides { display: grid; }
+    .ff-slides > div { grid-area: 1 / 1; }
+    .ff-slides > div + div { visibility: hidden; }
+    .ff-tilesph { height: 52px; margin-top: 20px; }
+    .ff-slides .ff-mosaic { margin-top: 20px; }
+    .ff-items { display: flex; gap: 12px; overflow: hidden; }
+    .ff-items .ff-skel { flex: none; width: calc((100% - 12px) / 2); aspect-ratio: 1 / 1.5; }
+    @media (min-width: 600px) { .ff-items .ff-skel { width: 188px; } }
+    .ff-ctl { height: 48px; display: flex; align-items: center; justify-content: space-between; }
+    .ff-dots { display: flex; align-items: center; }
+    .ff-dots i { display: block; width: 28.8px; height: 48px; position: relative; }
+    .ff-dots i::after { content: ''; position: absolute; left: 50%; top: 21px; width: 8px; height: 6px; margin-left: -4px; border-radius: 3px; background: rgba(255,255,255,.5); }
+    .ff-dots i.on::after { width: 16px; margin-left: -8px; background: #FFFFFF; }
+    .ff-pause { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
+    .ff-pause .i { font-size: 24px; }
+    @media (prefers-reduced-motion: reduce) { .ff-pause { display: none; } }
+    /* Location bar and the three services (phones: icon over the label). */
+    .ff-locbar { margin-top: 12px; min-height: 56px; border: 1px solid #E7E1DF; border-radius: 16px; display: flex; align-items: center;
+      gap: 12px; padding: 4px 8px 4px 16px; text-align: left; width: 100%; }
+    .ff-locbar > .i { color: #C62F1B; font-size: 20px; }
+    .ff-locbar span[data-loc] { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; color: #5E5653; }
+    .ff-locbar.set span[data-loc] { color: #1F1B1A; font-weight: 500; }
+    .ff-locbar b { color: #C62F1B; font-size: 14px; font-weight: 600; padding: 0 12px; line-height: 48px; }
+    .ff-svcs { margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .ff-svc { background: #F6F3F2; border-radius: 16px; padding: 12px; min-height: 72px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px; text-align: center; font-size: 12px; line-height: 16px; font-weight: 500; }
+    .ff-svc small { display: none; }
+    .ff-svc[hidden] { display: none; }
     .ff-sec { margin-top: 32px; }
     .ff-h2 { margin: 0 0 12px; font-size: 18px; line-height: 24px; font-weight: 700; }
     .ff-steps { display: grid; gap: 12px; }
@@ -242,23 +269,29 @@
       .ff-mosaic { grid-template-columns: repeat(6, 1fr); }
       .ff-tile:nth-child(n+4) { display: flex; }
       .ff-fail { bottom: 16px; }
+      .ff-locbar { display: none; }
+      .ff-svcs { gap: 16px; }
+      .ff-svc { flex-direction: row; justify-content: flex-start; text-align: left; padding: 16px; gap: 12px; font-size: 14px; line-height: 20px; }
+      .ff-svc small { display: block; font-size: 12px; line-height: 16px; color: #5E5653; }
     }
     @media (min-width: 840px) {
-      .ff-hero { padding: 48px; display: grid; grid-template-columns: 11fr 9fr; gap: 24px; align-items: center; }
+      .ff-hero { padding: 48px; display: block; position: relative; }
+      .ff-slides { width: calc((100% - 24px) * .55); }
+      .ff-tilesph { display: none; }
       .ff-h1 { margin-top: 24px; font-size: 48px; line-height: 56px; }
       .ff-tag { margin-top: 12px; font-size: 16px; line-height: 24px; }
-      .ff-find { margin-top: 24px; }
-      .ff-mosaic { margin-top: 0; grid-template-columns: 1fr 1fr 1fr 1fr; grid-auto-rows: 96px; }
+      .ff-acts { margin-top: 28px; padding-bottom: 60px; }
+      .ff-slides .ff-mosaic { margin-top: 0; }
+      .ff-hb.out { display: inline-flex; }
+      .ff-mosaic { margin-top: 0; grid-template-columns: 1fr 1fr 1fr 1fr; grid-auto-rows: 96px; position: absolute;
+        right: 48px; top: 50%; transform: translateY(-50%); width: calc((100% - 120px) * .45); }
       .ff-tile { height: 96px; } .ff-tile .i { font-size: 48px; }
       .t1, .t5 { grid-column: span 2; }
+      .ff-ctl { position: absolute; left: 48px; bottom: 48px; margin: 0; gap: 8px; justify-content: flex-start; }
       .ff-steps { grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-      .ff-home .ff-steps-wide { margin-top: 24px; }
-      .ff-home .ff-steps-narrow { display: none; }
     }
-    /* No steps on phones; tablets and computers show them under the hero. */
-    .ff-home .ff-steps-narrow { display: none; }
-    @media (max-width: 599px) { .ff-home .ff-steps-wide { display: none; } }
-    @media (min-width: 600px) and (max-width: 839px) { .ff-home .ff-steps-wide { margin-top: 32px; } }
+    /* How it works: computers only, under the shops. */
+    @media (max-width: 599px) { .ff-home .ff-steps-sec { display: none; } }
     @media (min-width: 1200px) { .ff-grid { grid-template-columns: 1fr 1fr 1fr 1fr; } }
     @media (prefers-reduced-motion: reduce) { .ff-progress i { animation: none; width: 100%; } }
   </style>
@@ -284,38 +317,66 @@
     <main class="ff-body"><div class="ff-wrap">
       <div class="ff-home">
         <section class="ff-hero">
-          <div>
-            <div class="ff-pill" data-pill></div>
-            <h1 class="ff-h1">Bhook lagi?
+          <div class="ff-slides">
+            <div>
+              <div class="ff-pill" data-pill></div>
+              <h1 class="ff-h1">Bhook lagi?
 FattaFat mangwao.</h1>
-            <p class="ff-tag" data-tag>Talagang ki pasandeeda dukanon se, seedha aap ke darwaze par.</p>
-            <div class="ff-find">
-              <button class="ff-loc" data-go="action:location"><span class="i fill">&#xf1db;</span><span data-loc>Set your location</span></button>
-              <button class="ff-btn" data-go="action:find">See shops</button>
+              <p class="ff-tag" data-tag>Talagang ki dukanon se, aap ke darwaze par.</p>
+              <div class="ff-acts">
+                <button class="ff-hb" data-go="action:find">See shops</button>
+                <button class="ff-hb out" data-go="action:location"><span class="i">&#xf1db;</span><span data-loc>Set your location</span></button>
+              </div>
+            <div class="ff-mosaic" aria-hidden="true">
+              <div class="ff-tile t0"><span class="i fill">&#xea61;</span></div>
+              <div class="ff-tile t1"><span class="i fill">&#xe9f9;</span></div>
+              <div class="ff-tile t2"><span class="i fill">&#xea53;</span></div>
+              <div class="ff-tile t3"><span class="i fill">&#xea64;</span></div>
+              <div class="ff-tile t4"><span class="i fill">&#xea12;</span></div>
+              <div class="ff-tile t5"><span class="i fill">&#xe552;</span></div>
+            </div>
+            </div>
+            <div aria-hidden="true" data-slide="parcel">
+              <div class="ff-pill">x</div>
+              <p class="ff-h1">Kuch bhejna hai?
+Rider bulao.</p>
+              <p class="ff-tag">Hum aap se le kar un tak pohanchate hain.</p>
+              <div class="ff-acts"><span class="ff-hb">Send a parcel</span><span class="ff-hb out"><span class="i">&#xf1db;</span><span data-loc>Set your location</span></span></div>
+              <div class="ff-tilesph"></div>
+            </div>
+            <div aria-hidden="true" data-slide="errand">
+              <div class="ff-pill">x</div>
+              <p class="ff-h1">Kuch mangwana hai?
+Hum le aate hain.</p>
+              <p class="ff-tag">List likhein, rider khareed kar pohancha dega.</p>
+              <div class="ff-acts"><span class="ff-hb">Buy for me</span><span class="ff-hb out"><span class="i">&#xf1db;</span><span data-loc>Set your location</span></span></div>
+              <div class="ff-tilesph"></div>
             </div>
           </div>
-          <div class="ff-mosaic" aria-hidden="true">
-            <div class="ff-tile t0"><span class="i fill">&#xea61;</span></div>
-            <div class="ff-tile t1"><span class="i fill">&#xe9f9;</span></div>
-            <div class="ff-tile t2"><span class="i fill">&#xe552;</span></div>
-            <div class="ff-tile t3"><span class="i fill">&#xea53;</span></div>
-            <div class="ff-tile t4"><span class="i fill">&#xea64;</span></div>
-            <div class="ff-tile t5"><span class="i fill">&#xea47;</span></div>
-          </div>
+          <div class="ff-ctl" data-ctl aria-hidden="true"><span class="ff-dots" data-dots><i class="on"></i><i></i><i></i></span><span class="ff-pause"><span class="i fill">&#xe034;</span></span></div>
         </section>
-        <div class="ff-steps ff-steps-wide" data-steps></div>
+        <button class="ff-locbar" data-go="action:location"><span class="i fill">&#xf1db;</span><span data-loc>Set your location to see delivery fees</span><b data-locbtn>Set</b></button>
+        <div class="ff-svcs">
+          <a class="ff-svc" data-go="action:find"><span class="ff-sicon"><span class="i fill">&#xea12;</span></span><span>Order from shops<small>Food, bakery and more</small></span></a>
+          <a class="ff-svc" data-svc="parcel" href="/rider?for=parcel" data-go="/rider?for=parcel"><span class="ff-sicon y"><span class="i fill">&#xf569;</span></span><span>Send a parcel<small>Door to door in Talagang</small></span></a>
+          <a class="ff-svc" data-svc="errand" href="/rider?for=errand" data-go="/rider?for=errand"><span class="ff-sicon"><span class="i fill">&#xe8cb;</span></span><span>Buy for me<small>We shop, you pay the receipt price</small></span></a>
+        </div>
         <section class="ff-sec">
           <h2 class="ff-h2">What do you need?</h2>
-          <div class="ff-search"><span class="i">&#xef7a;</span>Search shops and items</div>
+          <div class="ff-search"><span class="i">&#xef7a;</span>Search items and shops</div>
           <div class="ff-chips" data-chips hidden></div>
         </section>
         <section class="ff-sec">
+          <h2 class="ff-h2">Popular near you</h2>
+          <div class="ff-grid ff-items"><div class="ff-card ff-skel"></div><div class="ff-card ff-skel"></div><div class="ff-card ff-skel"></div><div class="ff-card ff-skel"></div></div>
+        </section>
+        <section class="ff-sec">
           <div data-shops>
-            <h2 class="ff-h2">Open near you</h2>
+            <h2 class="ff-h2">Shops near you</h2>
             <div class="ff-grid"><div class="ff-card ff-skel"></div><div class="ff-card ff-skel"></div><div class="ff-card ff-skel"></div><div class="ff-card ff-skel"></div></div>
           </div>
         </section>
-        <section class="ff-sec ff-steps-narrow"><div class="ff-steps" data-steps></div></section>
+        <section class="ff-sec ff-steps-sec"><div class="ff-steps" data-steps></div></section>
       </div>
       <div class="ff-page" aria-hidden="true">
         <div class="ff-skel" style="width:40%"></div>
@@ -417,9 +478,8 @@ FattaFat mangwao.</h1>
     q('[data-cart]').forEach(function (b) { b.textContent = n ? n : ''; });
     var loc = read('ff_location');
     if (loc && (loc.area || loc.line)) {
-      var l = root.querySelector('[data-loc]');
-      l.textContent = loc.area || loc.line;
-      l.parentNode.classList.add('set');
+      q('[data-loc]').forEach(function (l) { l.textContent = loc.area || loc.line; l.parentNode.classList.add('set'); });
+      root.querySelector('[data-locbtn]').textContent = 'Change';
     }
     var steps = [[0xea12, 'Pick what you need', 'From shops you know', ''], [0xf0d4, 'We call to confirm', 'In a few minutes', ' y'],
       [0xef63, 'Pay cash at your door', 'No card needed', '']];
@@ -429,7 +489,7 @@ FattaFat mangwao.</h1>
       }).join('');
     });
 
-    var status = null, shops = null, minFee = null, type = null, typeList = null;
+    var status = null, shops = null, near = null, type = null, typeList = null;
     function contact(num) {
       var d = String(num || '').replace(/\D/g, '');
       if (d.indexOf('0') === 0) d = '92' + d.slice(1);
@@ -453,6 +513,16 @@ FattaFat mangwao.</h1>
         pill.innerHTML = '<span class="i fill">' + (st === 'rider' ? '&#xe9f9;' : '&#xefd6;') + '</span>' + esc(m[0]);
         if (m[1]) root.querySelector('[data-tag]').textContent = m[1];
         contact(status.contact_number);
+        // A service switched off in Rates loses its slide and its tile; with one slide, no dots and no Pause.
+        var slides = 1 + (status.parcel_on === false ? 0 : 1) + (status.errand_on === false ? 0 : 1);
+        q('[data-slide="parcel"]').forEach(function (a) { a.style.display = status.parcel_on === false ? 'none' : ''; });
+        q('[data-slide="errand"]').forEach(function (a) { a.style.display = status.errand_on === false ? 'none' : ''; });
+        q('[data-svc="parcel"]').forEach(function (a) { a.hidden = status.parcel_on === false; });
+        q('[data-svc="errand"]').forEach(function (a) { a.hidden = status.errand_on === false; });
+        root.querySelector('[data-ctl]').style.visibility = slides > 1 ? '' : 'hidden';
+        root.querySelector('[data-dots]').innerHTML = slides > 1 ? '<i class="on"></i>' + new Array(slides).join('<i></i>') : '';
+        var svcs = root.querySelector('.ff-svcs');
+        svcs.style.gridTemplateColumns = 'repeat(' + slides + ', 1fr)';
       }
       if (!shops) return;
       var storeOpen = !status || status.open_now;
@@ -469,14 +539,16 @@ FattaFat mangwao.</h1>
         order.map(function (id) {
           return '<a class="ff-chip' + (type === id ? ' on' : '') + '" data-go="type:' + esc(id) + '"><span class="i">' + icon(types[id].store_type_icon) + '</span>' + esc(types[id].store_type) + '</a>';
         }).join('');
-      var list = shops.filter(function (r) { return !type || r.store_type_id === type; });
+      // With a saved location, only the shops that deliver there, each with its own fee (nearby_shops).
+      var list = shops.filter(function (r) { return (!type || r.store_type_id === type) && (!near || near[r.id]); });
       var open = list.filter(function (r) { return r.open_now && storeOpen; });
       var later = list.filter(function (r) { return !(r.open_now && storeOpen); });
       function card(r) {
         var on = r.open_now && storeOpen;
         var opens = status && status.opens_at > r.opens_at ? status.opens_at : r.opens_at;
         var first = on ? 'Open' : ordering(status || {is_open: true, open_now: true}) === 'hand' ? 'Closed' : 'Opens at ' + time(opens);
-        var rest = 'About ' + r.eta_minutes + ' min' + (minFee != null ? ' · From ' + money(minFee) + ' delivery' : '');
+        var fee = near && near[r.id] ? near[r.id].fee : null;
+        var rest = 'About ' + r.eta_minutes + ' min' + (fee != null ? ' · ' + money(fee) + ' delivery' : '');
         var img;
         if (r.image_url) {
           img = '<div class="ff-img" style="background-image:url(' + encodeURI(r.image_url).replace(/'/g, '%27') + ')' + (on ? '' : ';filter:grayscale(1);opacity:.6') + '"></div>';
@@ -487,7 +559,15 @@ FattaFat mangwao.</h1>
         return '<a class="ff-card' + (on ? '' : ' muted') + '" href="/r/' + esc(r.id) + '" data-go="/r/' + esc(r.id) + '">' + img +
           '<div class="ff-meta"><div class="ff-name">' + esc(r.name) + '</div><div class="ff-line"><b>' + first + '</b> · ' + esc(rest) + '</div></div></a>';
       }
-      var html = '<h2 class="ff-h2">Open near you</h2><div class="ff-grid">' +
+      if (near && !list.length && !type) {
+        var none = '<div class="ff-grid"><div class="ff-soon"><b>No shop delivers to this location yet</b>' +
+          '<p>Try another location, or call us and we will help.</p></div></div>';
+        var bx = root.querySelector('[data-shops]');
+        bx.innerHTML = '<h2 class="ff-h2">Shops near you</h2>' + none;
+        bx.setAttribute('data-ff-shops', '1');
+        return;
+      }
+      var html = '<h2 class="ff-h2">Shops near you</h2><div class="ff-grid">' +
         (open.length ? open.map(card).join('') : '<p style="margin:0">All shops are closed right now. You can still look around.</p>') + '</div>';
       if (type && !list.length) {
         html = '<div class="ff-grid"><div class="ff-soon"><b>' + esc(types[type].store_type) + ' are coming soon</b>' +
@@ -511,12 +591,18 @@ FattaFat mangwao.</h1>
       if (key) window.ffBoot[key] = text;
       return text.then(function (t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } });
     }
-    Promise.all([
-      get('store_status', 'select=*', 'status').then(function (s) { status = s && s[0]; draw(); }),
-      get('delivery_bands', 'select=*&order=up_to_km.asc', 'bands').then(function (b) {
-        (b || []).forEach(function (x) { if (minFee == null || +x.fee < minFee) minFee = +x.fee; });
-      }),
-    ]).then(function () { draw(); });
+    get('store_status', 'select=*', 'status').then(function (s) { status = s && s[0]; draw(); });
+    if (loc && loc.lat != null && loc.lng != null) {
+      fetch(URL_ + '/rest/v1/rpc/nearby_shops', {
+        method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_lat: loc.lat, p_lng: loc.lng }),
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+        if (!rows) return;
+        near = {};
+        rows.forEach(function (x) { near[x.id] = { fee: x.fee == null ? null : +x.fee }; });
+        draw();
+      }).catch(function () {});
+    }
     get('store_types', 'select=id,name,icon,is_active,sort_order&is_active=eq.true&order=sort_order.asc,name.asc', 'types')
       .then(function (rows) { if (rows) { typeList = rows; draw(); } });
     // Customers see only shops with at least one available item (v1.4).

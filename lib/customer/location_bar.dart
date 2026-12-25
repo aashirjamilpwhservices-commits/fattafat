@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/formatters.dart';
 import '../core/icons.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
@@ -28,52 +27,53 @@ Future<DeliveryLocation?> openLocationPicker(BuildContext context, WidgetRef ref
 String placeName(DeliveryLocation l) =>
     l.areaName.isNotEmpty ? l.areaName : (l.line.isNotEmpty ? l.line : S.pinnedLocation);
 
-/// One line about delivery to the saved location: fee, or why not.
+/// One line about the saved location: without one, "Set your location to see delivery fees";
+/// outside the delivery area, why. Fees are each shop's own (v2.0).
 String? locationStatusLine(WidgetRef ref) {
   final loc = ref.watch(deliveryLocationProvider);
+  if (loc == null) return S.setLocationForFees;
+  final c = ref.watch(locationCheckProvider).value;
+  if (c == null || c.ok) return null;
   final s = ref.watch(storeStatusProvider).value ?? StoreStatus.fallback;
-  if (loc == null) {
-    final min = ref.watch(minDeliveryFeeProvider);
-    return min == null ? null : S.fromPrice(formatPrice(min));
-  }
-  final q = ref.watch(deliveryQuoteProvider).value;
-  if (q == null) return null;
-  return q.ok ? S.deliveryFeeIs(formatPrice(q.fee ?? 0)) : quoteMessage(q, s);
+  return quoteMessage(DeliveryQuote(ok: false, reason: c.reason, distanceKm: c.distanceKm, radiusKm: c.radiusKm), s);
 }
 
-/// "Deliver to: Main Bazaar · Delivery Rs 100" with Change.
+/// Phones: the delivery location under the hero, with Change.
 class LocationBar extends ConsumerWidget {
   const LocationBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = ref.watch(deliveryLocationProvider);
-    final quote = ref.watch(deliveryQuoteProvider).value;
+    final check = ref.watch(locationCheckProvider).value;
     final line = locationStatusLine(ref);
-    final bad = loc != null && quote != null && !quote.ok;
+    final bad = loc != null && check != null && !check.ok;
     return AppCard(
       onTap: () => openLocationPicker(context, ref),
-      padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
+      semanticLabel: [loc == null ? S.setYourLocation : S.deliverToPlace(placeName(loc)), ?line].join(', '),
+      padding: const EdgeInsets.fromLTRB(Space.l, Space.xs, Space.xs, Space.xs),
       child: Row(
         children: [
-          const Icon(AppIcons.locationOn, color: AppColors.primary),
+          const Icon(AppIcons.locationOn, color: AppColors.primary, size: Sizes.iconSmall, fill: 1),
           const SizedBox(width: Space.m),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  loc == null ? S.setYourLocation : S.deliverToPlace(placeName(loc)),
-                  style: AppText.itemTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                if (loc != null)
+                  Text(placeName(loc), style: AppText.label, maxLines: 1, overflow: TextOverflow.ellipsis),
                 if (line != null)
-                  Text(line, style: AppText.bodySmall.copyWith(color: bad ? AppColors.primary : AppColors.textMuted)),
+                  Text(
+                    line,
+                    style: (loc == null ? AppText.body : AppText.bodySmall).copyWith(
+                      color: bad ? AppColors.primary : AppColors.textMuted,
+                    ),
+                  ),
               ],
             ),
           ),
-          const SizedBox(width: Space.m),
+          const SizedBox(width: Space.s),
           AppButton.text(
             label: loc == null ? S.setLocationShort : S.change,
             onPressed: () => openLocationPicker(context, ref),

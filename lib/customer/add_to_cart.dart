@@ -21,16 +21,20 @@ Future<bool> okToAddFrom(BuildContext context, WidgetRef ref, String restaurantI
   );
 }
 
-/// Adds one [item] to the cart, after asking if the cart holds another shop.
-Future<void> addToCart(
+/// Adds [quantity] of [item] to the cart, after asking if the cart holds another shop.
+/// False when the customer kept the cart as it was.
+Future<bool> addToCart(
   BuildContext context,
   WidgetRef ref,
   MenuItem item, {
   required String restaurantId,
   required String restaurantName,
+  int quantity = 1,
 }) async {
-  if (!await okToAddFrom(context, ref, restaurantId)) return;
-  ref.read(cartProvider.notifier).add(item, restaurantId: restaurantId, restaurantName: restaurantName);
+  if (!await okToAddFrom(context, ref, restaurantId)) return false;
+  final n = ref.read(cartProvider.notifier)..add(item, restaurantId: restaurantId, restaurantName: restaurantName);
+  if (quantity > 1) n.setQuantity(item.id, ref.read(cartProvider).quantityOf(item.id) + quantity - 1);
+  return true;
 }
 
 /// Puts the available items of a past order back in the cart, then opens it.

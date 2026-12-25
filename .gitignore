@@ -55,3 +55,4 @@ env.json
 # Test database helper
 tool/testdb/node_modules/
 tool/testdb/package-lock.json
+tool/testdb/tests/s2*.png

@@ -13,7 +13,7 @@ class QtyStepper extends StatelessWidget {
     super.key,
     required this.quantity,
     required this.onChanged,
-    required this.onRemove,
+    this.onRemove,
     required this.itemName,
     this.max = 100,
     this.onEdit,
@@ -23,7 +23,9 @@ class QtyStepper extends StatelessWidget {
 
   final int quantity;
   final ValueChanged<int> onChanged;
-  final VoidCallback onRemove;
+
+  /// Null keeps at least one: minus is off at 1 (the item sheet).
+  final VoidCallback? onRemove;
   final String itemName;
   final int max;
   final VoidCallback? onEdit;
@@ -78,13 +80,15 @@ class QtyStepper extends StatelessWidget {
               children: [
                 IconButton(
                   icon: Icon(
-                    quantity <= 1 ? AppIcons.delete : AppIcons.remove,
+                    quantity <= 1 && onRemove != null ? AppIcons.delete : AppIcons.remove,
                     size: Sizes.iconInButton,
                     color: AppColors.onPrimaryContainer,
                   ),
-                  tooltip: quantity <= 1 ? S.delete : S.decrease,
+                  tooltip: quantity <= 1 && onRemove != null ? S.delete : S.decrease,
                   style: iconStyle,
-                  onPressed: !enabled ? null : () => quantity <= 1 ? onRemove() : onChanged(quantity - 1),
+                  onPressed: !enabled || (quantity <= 1 && onRemove == null)
+                      ? null
+                      : () => quantity <= 1 ? onRemove!() : onChanged(quantity - 1),
                 ),
                 if (onEdit != null && enabled)
                   Semantics(

@@ -25,6 +25,10 @@ import 'crumbs.dart';
 import '../widgets/shop_image.dart';
 import '../widgets/sliver_side_panel.dart';
 import 'add_to_cart.dart';
+import 'item_card.dart' show openItem, OldPrice;
+import 'location_bar.dart' show openLocationPicker;
+import '../data/find_repo.dart';
+import '../data/location_repo.dart';
 
 class MenuPage extends ConsumerWidget {
   const MenuPage({super.key, required this.restaurantId, this.category});
@@ -120,9 +124,9 @@ class _MenuViewState extends ConsumerState<_MenuView> {
     context.replace(Uri(path: '/r/${r.id}', queryParameters: id == null ? null : {'c': id}).toString());
   }
 
-  Future<void> _add(MenuItem item) {
+  Future<void> _add(MenuItem item) async {
     final r = widget.menu.restaurant;
-    return addToCart(context, ref, item, restaurantId: r.id, restaurantName: r.name);
+    await addToCart(context, ref, item, restaurantId: r.id, restaurantName: r.name);
   }
 
   @override
@@ -131,7 +135,11 @@ class _MenuViewState extends ConsumerState<_MenuView> {
     final cart = ref.watch(cartProvider);
     final cartHere = cart.restaurantId == r.id && !cart.isEmpty;
     final store = ref.watch(storeStatusProvider).value;
-    final canAdd = r.openNow;
+    // A shop that doesn't deliver to the saved location opens from a link, but Add is off (v2.0).
+    final loc = ref.watch(deliveryLocationProvider);
+    final near = ref.watch(nearbyShopsProvider).value;
+    final outOfRange = loc != null && near != null && !near.containsKey(r.id);
+    final canAdd = r.openNow && !outOfRange;
     final panelTop = Space.s + (isTouchPlatform(context) ? Sizes.touch : Sizes.breadcrumb) + Space.s;
 
     // How tall the cart panel gets with at most 2 items, and each notice it
@@ -181,6 +189,17 @@ class _MenuViewState extends ConsumerState<_MenuView> {
                     ),
                     const SizedBox(height: Space.s),
                     _Header(restaurant: r, store: store),
+                    if (outOfRange) ...[
+                      const SizedBox(height: Space.l),
+                      InfoBanner.warning(
+                        text: S.shopNoDeliver,
+                        icon: AppIcons.locationOn,
+                        action: AppButton.text(
+                          label: S.changeLocation,
+                          onPressed: () => openLocationPicker(context, ref),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -423,41 +442,61 @@ class _ItemRow extends ConsumerWidget {
     final muted = !available || !canAdd;
     final desc = item.description?.trim();
     final phone = MediaQuery.sizeOf(context).width < Breakpoints.medium;
+    final old = item.dealPrice;
     return Padding(
       padding: const EdgeInsets.all(Space.cardPadding),
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.name, style: AppText.itemTitle.copyWith(color: muted ? AppColors.textMuted : AppColors.text)),
-                if (desc != null && desc.isNotEmpty)
-                  Text(desc, style: AppText.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: Space.xs),
-                Wrap(
-                  spacing: Space.s,
-                  runSpacing: Space.s,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    PriceText(item.price, color: muted ? AppColors.textMuted : AppColors.text, unit: item.unitLabel),
-                    if (!available) const AppBadge(label: S.unavailable),
+            // The name, price and photo open the item sheet.
+            child: InkWell(
+              borderRadius: Radii.inputAll,
+              onTap: () => openItem(context, item.id),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          style: AppText.itemTitle.copyWith(color: muted ? AppColors.textMuted : AppColors.text),
+                        ),
+                        if (desc != null && desc.isNotEmpty)
+                          Text(desc, style: AppText.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        const SizedBox(height: Space.xs),
+                        Wrap(
+                          spacing: Space.s,
+                          runSpacing: Space.s,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            PriceText(
+                              item.price,
+                              color: muted ? AppColors.textMuted : AppColors.text,
+                              unit: item.unitLabel,
+                            ),
+                            if (old != null) OldPrice(old),
+                            if (!available) const AppBadge(label: S.unavailable),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  // No photo: no image box at all, the text uses the full width.
+                  if ((item.imageUrl ?? '').isNotEmpty) ...[
+                    const SizedBox(width: Space.m),
+                    FoodImage.square(
+                      url: item.imageUrl,
+                      semanticLabel: item.name,
+                      greyed: muted,
+                      typeIcon: typeIcon,
+                      size: phone ? Sizes.menuItemImagePhone : Sizes.menuItemImage,
+                    ),
                   ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          // No photo: no image box at all, the text uses the full width.
-          if ((item.imageUrl ?? '').isNotEmpty) ...[
-            const SizedBox(width: Space.m),
-            FoodImage.square(
-              url: item.imageUrl,
-              semanticLabel: item.name,
-              greyed: muted,
-              typeIcon: typeIcon,
-              size: phone ? Sizes.menuItemImagePhone : Sizes.menuItemImage,
-            ),
-          ],
           const SizedBox(width: Space.m),
           if (quantity > 0 && available)
             CartStepper(id: item.id, name: item.name, quantity: quantity, enabled: canAdd)

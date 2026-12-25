@@ -31,6 +31,8 @@ class AppButton extends StatelessWidget {
     this.semanticLabel,
     this.padX,
     this.touch48 = false,
+    this.background,
+    this.foreground,
   });
 
   const AppButton.tonal({
@@ -45,7 +47,9 @@ class AppButton extends StatelessWidget {
     this.semanticLabel,
   }) : kind = AppButtonKind.tonal,
        padX = null,
-       touch48 = false;
+       touch48 = false,
+       background = null,
+       foreground = null;
 
   const AppButton.outlined({
     super.key,
@@ -59,7 +63,9 @@ class AppButton extends StatelessWidget {
     this.semanticLabel,
   }) : kind = AppButtonKind.outlined,
        padX = null,
-       touch48 = false;
+       touch48 = false,
+       background = null,
+       foreground = null;
 
   const AppButton.text({
     super.key,
@@ -73,7 +79,9 @@ class AppButton extends StatelessWidget {
     this.semanticLabel,
   }) : kind = AppButtonKind.text,
        padX = null,
-       touch48 = false;
+       touch48 = false,
+       background = null,
+       foreground = null;
 
   final String label;
   final VoidCallback? onPressed;
@@ -95,13 +103,20 @@ class AppButton extends StatelessWidget {
   /// Keeps a 48 px high touch area on computers too, not only on phones.
   final bool touch48;
 
+  /// Only for the hero, whose slides have their own colours: a filled button's fill and text,
+  /// or an outlined button's line and text.
+  final Color? background;
+  final Color? foreground;
+
   @override
   Widget build(BuildContext context) {
-    final fg = switch (kind) {
-      AppButtonKind.filled => AppColors.onPrimary,
-      AppButtonKind.tonal => AppColors.onPrimaryContainer,
-      _ => AppColors.primary,
-    };
+    final fg =
+        foreground ??
+        switch (kind) {
+          AppButtonKind.filled => AppColors.onPrimary,
+          AppButtonKind.tonal => AppColors.onPrimaryContainer,
+          _ => AppColors.primary,
+        };
     final content = Stack(
       alignment: Alignment.center,
       children: [
@@ -142,7 +157,17 @@ class AppButton extends StatelessWidget {
     final tap = loading ? () {} : onPressed;
 
     final Widget button = switch (kind) {
-      AppButtonKind.filled => FilledButton(onPressed: tap, style: style, child: content),
+      AppButtonKind.filled => FilledButton(
+        onPressed: tap,
+        style: background == null
+            ? style
+            : style.copyWith(
+                backgroundColor: WidgetStateProperty.all(background),
+                foregroundColor: WidgetStateProperty.all(fg),
+                overlayColor: WidgetStateProperty.all(fg.withValues(alpha: 0.08)),
+              ),
+        child: content,
+      ),
       AppButtonKind.tonal => FilledButton(
         onPressed: tap,
         style: style.copyWith(
@@ -159,7 +184,17 @@ class AppButton extends StatelessWidget {
         ),
         child: content,
       ),
-      AppButtonKind.outlined => OutlinedButton(onPressed: tap, style: style, child: content),
+      AppButtonKind.outlined => OutlinedButton(
+        onPressed: tap,
+        style: foreground == null
+            ? style
+            : style.copyWith(
+                foregroundColor: WidgetStateProperty.all(fg),
+                side: WidgetStateProperty.all(BorderSide(color: fg, width: Sizes.border)),
+                overlayColor: WidgetStateProperty.all(fg.withValues(alpha: 0.08)),
+              ),
+        child: content,
+      ),
       AppButtonKind.text => TextButton(onPressed: tap, style: style, child: content),
     };
 

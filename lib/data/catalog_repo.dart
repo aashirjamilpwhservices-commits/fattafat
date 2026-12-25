@@ -110,20 +110,6 @@ class CatalogRepo {
     return rows.map(MenuItem.fromJson).toList();
   }
 
-  /// Every item of the visible shops with its shop id, for Home search and
-  /// FattaFat picks. Only the columns those need.
-  Future<List<ShopItem>> shopItems() async {
-    final rows = await supa
-        .from('menu_items')
-        .select(
-          'id, category_id, name, price, unit_label, image_url, is_available, is_featured, sort_order, '
-          'categories!inner(restaurant_id)',
-        )
-        .order('sort_order', ascending: true)
-        .limit(3000);
-    return rows.map(ShopItem.fromJson).toList();
-  }
-
   Future<List<MenuItem>> itemsById(List<String> ids) async {
     if (ids.isEmpty) return const [];
     final rows = await supa.from('menu_items').select().inFilter('id', ids);
@@ -170,11 +156,6 @@ final storeTypesProvider = FutureProvider<List<StoreType>>((ref) {
 final restaurantsProvider = FutureProvider<List<RestaurantSummary>>((ref) {
   ref.watch(liveCatalogProvider);
   return ref.watch(catalogRepoProvider).restaurants();
-});
-
-final shopItemsProvider = FutureProvider<List<ShopItem>>((ref) {
-  ref.watch(liveCatalogProvider);
-  return ref.watch(catalogRepoProvider).shopItems();
 });
 
 final restaurantMenuProvider = FutureProvider.family<RestaurantMenu?, String>((ref, id) async {

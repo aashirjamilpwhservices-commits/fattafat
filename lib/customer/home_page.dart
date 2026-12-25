@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +11,8 @@ import '../core/icons.dart';
 import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
-import '../data/cart.dart';
 import '../data/catalog_repo.dart';
+import '../data/find_repo.dart';
 import '../data/location_repo.dart';
 import '../data/models.dart';
 import '../data/order_repo.dart';
@@ -22,12 +23,13 @@ import '../widgets/search_field.dart';
 import '../widgets/money.dart';
 import '../widgets/shop_image.dart';
 import '../widgets/states.dart';
-import '../widgets/store_banner.dart';
 import 'active_orders_bar.dart';
-import 'add_to_cart.dart';
+import 'home_hero.dart';
+import 'item_card.dart';
 import 'location_bar.dart';
 
-/// Home: hero, active order, how it works, shop types, search, picks, shops.
+/// Home (v2.0 section 1): hero, location bar (phones), three services, search, category chips,
+/// Popular near you, Deals, shops, How it works (computers), footer.
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key, this.section, this.type});
 
@@ -50,6 +52,14 @@ class _HomePageState extends ConsumerState<HomePage> {
   String? _pending;
   bool _handedOver = false;
 
+  // Search: asked 300 ms after typing stops; an older answer never replaces a newer one.
+  Timer? _debounce;
+  int _ask = 0;
+  String _query = '';
+  List<FoundItem>? _found;
+  bool _searching = false;
+  bool _searchFailed = false;
+
   @override
   void initState() {
     super.initState();
@@ -66,9 +76,61 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _scroll.dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  void _typed(String _) {
+    _debounce?.cancel();
+    final q = _search.text.trim();
+    if (q.isEmpty) {
+      _ask++;
+      setState(() {
+        _query = '';
+        _found = null;
+        _searching = false;
+        _searchFailed = false;
+      });
+      return;
+    }
+    _debounce = Timer(Motion.filterDelay, _runSearch);
+  }
+
+  Future<void> _runSearch() async {
+    final q = _search.text.trim();
+    if (q.isEmpty) return;
+    final ask = ++_ask;
+    setState(() {
+      _query = q;
+      _searching = true;
+    });
+    final loc = ref.read(deliveryLocationProvider);
+    try {
+      final r = await ref
+          .read(findRepoProvider)
+          .findItems(query: q, lat: loc?.lat, lng: loc?.lng, type: _type, limit: 8);
+      if (mounted && ask == _ask) {
+        setState(() {
+          _found = r;
+          _searching = false;
+          _searchFailed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && ask == _ask) {
+        setState(() {
+          _searching = false;
+          _searchFailed = true;
+        });
+      }
+    }
+  }
+
+  void _setType(String? t) {
+    setState(() => _type = t);
+    if (_search.text.trim().isNotEmpty) _runSearch();
   }
 
   /// Scrolls a section into view. Sections far down the page are built only
@@ -97,9 +159,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _goTo(key));
   }
 
-  /// See shops only scrolls to the shops, with or without a location (v1.5
-  /// section 2). The location is asked for by Set your location and at checkout.
-  void _findFood() => _goTo(_shopsKey);
+  /// See shops and Order from shops only scroll to the shops; they never open the map.
+  void _seeShops() => _goTo(_shopsKey);
+  void _parcel() => context.go('/rider?for=parcel');
+  void _errand() => context.go('/rider?for=errand');
 
   /// Replaces the HTML first screen once the shops are drawn, then does what
   /// the customer tapped there before Flutter was ready.
@@ -113,16 +176,17 @@ class _HomePageState extends ConsumerState<HomePage> {
     } else if (tap == 'action:location') {
       openLocationPicker(context, ref);
     } else if (tap == 'action:find') {
-      _findFood();
+      _seeShops();
     } else if (tap.startsWith('type:')) {
-      setState(() => _type = tap.substring(5));
+      _setType(tap.substring(5));
     }
   }
 
   Future<void> _reload() async {
     ref.invalidate(storeStatusProvider);
     ref.invalidate(restaurantsProvider);
-    ref.invalidate(shopItemsProvider);
+    ref.invalidate(nearbyShopsProvider);
+    ref.invalidate(homeItemsProvider);
     ref.invalidate(storeTypesProvider);
     ref.invalidate(myOrdersProvider);
     await ref.read(restaurantsProvider.future);
@@ -132,10 +196,13 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final status = ref.watch(storeStatusProvider).value;
     final restaurants = ref.watch(restaurantsProvider);
-    final items = ref.watch(shopItemsProvider).value ?? const <ShopItem>[];
+    final nearby = ref.watch(nearbyShopsProvider);
+    final loc = ref.watch(deliveryLocationProvider);
     final orders = ref.watch(myOrdersProvider).value ?? const <Order>[];
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < Breakpoints.expanded;
+    final phone = width < Breakpoints.medium;
+    final rates = status?.rates ?? Rates.defaults;
 
     final all = restaurants.value ?? const <RestaurantSummary>[];
     // Every type that is turned on, in the admin's order, even with no shop
@@ -149,61 +216,104 @@ class _HomePageState extends ConsumerState<HomePage> {
           if (r.storeTypeId != null) r.storeTypeId!: (name: r.storeType ?? '', icon: r.storeTypeIcon),
     };
     final type = types.containsKey(_type) ? _type : null;
-    final shops = type == null ? all : all.where((r) => r.storeTypeId == type).toList();
-    final byId = {for (final r in all) r.id: r};
-    final visibleItems = [
-      for (final i in items)
-        if (byId[i.restaurantId] case final r? when type == null || r.storeTypeId == type) i,
-    ];
-    final picks = [
-      for (final i in visibleItems)
-        if (i.item.isFeatured && i.item.isAvailable) i,
-    ];
+    // nearby_shops decides which shops show: with a location, only those that deliver there.
+    final near = nearby.value;
+    final reachable = loc == null || near == null
+        ? all
+        : [
+            for (final r in all)
+              if (near.containsKey(r.id)) r,
+          ];
+    final shops = type == null ? reachable : reachable.where((r) => r.storeTypeId == type).toList();
+    final noneDeliver = loc != null && near != null && all.isNotEmpty && reachable.isEmpty;
 
     final active = [
       for (final o in orders)
         if (!o.status.isFinished) o,
     ];
-    final hero = _Hero(status: status, onFindFood: _findFood);
-    // Active orders float in one bar at the bottom, so the hero never moves.
-    // Nothing else about past orders takes space on Home (section 14).
+    final hero = HomeHero(status: status, onSeeShops: _seeShops, onParcel: _parcel, onErrand: _errand);
+    final services = _Services(
+      wide: !phone,
+      onShops: _seeShops,
+      onParcel: rates.parcelOn ? _parcel : null,
+      onErrand: rates.errandOn ? _errand : null,
+    );
     final how = KeyedSubtree(
       key: _howKey,
       child: _HowItWorks(compact: compact),
     );
     // All and every category that is turned on, from the first one (v1.5 section 5).
     final typeChips = types.isNotEmpty
-        ? _TypeChips(types: types, selected: type, compact: compact, onSelected: (t) => setState(() => _type = t))
+        ? _TypeChips(types: types, selected: type, compact: compact, onSelected: _setType)
         : null;
-    final searchResults = _HomeSearch(
-      store: status,
-      controller: _search,
-      shops: shops,
-      items: visibleItems,
-      byId: byId,
-      onChanged: () => setState(() {}),
-    );
-    // Search and shop types together: heading, field, then the chips 12 px below.
     final search = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(title: S.whatDoYouNeed),
-        searchResults,
+        SearchField(controller: _search, hint: S.searchHome, onChanged: _typed),
+        if (_search.text.trim().isNotEmpty) ...[
+          const SizedBox(height: Space.m),
+          _SearchResults(
+            query: _query.isEmpty ? _search.text.trim() : _query,
+            shops: _query.isEmpty
+                ? const []
+                : shops.where((r) => r.name.toLowerCase().contains(_query.toLowerCase())).take(5).toList(),
+            found: _found,
+            loading: _searching || (_debounce?.isActive ?? false),
+            failed: _searchFailed,
+            store: status,
+            onRetry: _runSearch,
+          ),
+        ],
         if (typeChips != null) ...[const SizedBox(height: Space.m), typeChips],
       ],
     );
-    // From the first pick (v1.5 section 4).
-    final pickRow = picks.isEmpty ? null : _Picks(picks: picks, byId: byId, storeOpen: status?.openNow ?? true);
+
+    final popular = ref.watch(homeItemsProvider((section: 'popular', type: type)));
+    // Nothing popular yet: every item, titled Items near you. Hidden only when there are no items.
+    final popularEmpty = popular.value?.isEmpty ?? false;
+    final fallback = popularEmpty ? ref.watch(homeItemsProvider((section: 'all', type: type))) : null;
+    final itemsRow = ItemRowSection(
+      title: popularEmpty ? S.itemsNearYou : S.popularNearYou,
+      async: fallback ?? popular,
+      onSeeAll: () => context.go(_itemsLink(popularEmpty ? 'all' : 'popular', type)),
+      onRetry: () => ref.invalidate(homeItemsProvider),
+    );
+    final deals = ItemRowSection(
+      title: S.deals,
+      async: ref.watch(homeItemsProvider((section: 'deals', type: type))),
+      onSeeAll: () => context.go(_itemsLink('deals', type)),
+      onRetry: () => ref.invalidate(homeItemsProvider),
+    );
     final shopList = KeyedSubtree(
       key: _shopsKey,
-      child: _ShopSections(async: restaurants, shops: shops, onRetry: _reload, typeName: types[type]?.name),
+      child: noneDeliver
+          ? EmptyState(
+              icon: AppIcons.locationOn,
+              message: S.noShopDelivers,
+              helper: S.noShopDeliversHelp,
+              actionLabel: S.changeLocation,
+              actionIcon: AppIcons.locationOn,
+              onAction: () => openLocationPicker(context, ref),
+              secondary: AppButton.outlined(
+                label: S.callUs,
+                icon: AppIcons.call,
+                onPressed: () => callNumber(ref.read(contactNumberProvider)),
+              ),
+            )
+          : _ShopSections(async: restaurants, shops: shops, onRetry: _reload, typeName: types[type]?.name, fees: near),
     );
 
-    // Phones have no steps: the footer says the same. Tablets and computers show them under the hero.
-    final phone = width < Breakpoints.medium;
-    final sections = phone
-        ? <Widget>[hero, search, ?pickRow, shopList]
-        : <Widget>[hero, how, search, ?pickRow, shopList];
+    final sections = <Widget>[
+      hero,
+      if (phone) const LocationBar(),
+      services,
+      search,
+      itemsRow,
+      deals,
+      shopList,
+      if (!phone) how,
+    ];
 
     if (_pending != null && restaurants.hasValue) _scrollToPending();
     if (!_handedOver && (restaurants.hasValue || restaurants.hasError)) {
@@ -217,7 +327,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       floating: active.isEmpty || orderBarClosed(ref, active) ? null : ActiveOrdersBar(orders: active),
       children: [
         for (final (i, s) in sections.indexed) ...[
-          if (i > 0) SizedBox(height: identical(s, how) && !compact ? Space.xl : Space.betweenSections),
+          if (i > 0) SizedBox(height: identical(s, services) || (phone && i == 1) ? Space.m : Space.betweenSections),
           s,
         ],
       ],
@@ -225,263 +335,102 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 }
 
-// ---------------------------------------------------------------- Hero
+String _itemsLink(String section, String? type) =>
+    Uri(path: '/items', queryParameters: {if (section != 'all') 's': section, 'type': ?type}).toString();
 
-class _Hero extends StatelessWidget {
-  const _Hero({required this.status, required this.onFindFood});
-  final StoreStatus? status;
-  final VoidCallback onFindFood;
+// ---------------------------------------------------------------- Services
 
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= Breakpoints.expanded;
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (status != null) _StatusPill(status: status!),
-        SizedBox(height: wide ? Space.xl : Space.l),
-        Semantics(header: true, container: true, child: Text(S.heroTitle, style: AppText.hero(width))),
-        SizedBox(height: wide ? Space.m : Space.s),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: Sizes.formMaxWidth - Space.xxxl),
-          child: Text(
-            // While customers can't order, the app's own line says why.
-            (status == null ? null : storeMessage(status!).line) ?? S.heroText,
-            style: (wide ? AppText.body : AppText.bodySmall).copyWith(color: AppColors.onPrimary),
-          ),
-        ),
-        SizedBox(height: wide ? Space.xl : Space.l),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: Sizes.formMaxWidth - Space.xl),
-          child: _FindFoodBar(onFindFood: onFindFood),
-        ),
-      ],
-    );
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.all(Radius.circular(Radii.hero)),
-      ),
-      padding: EdgeInsets.all(wide ? Space.xxxl : Space.l),
-      child: wide
-          ? Row(
-              children: [
-                Expanded(flex: 11, child: text),
-                const SizedBox(width: Space.xl),
-                const Expanded(flex: 9, child: _Mosaic(compact: false)),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                text,
-                const SizedBox(height: Space.l),
-                const _Mosaic(compact: true),
-              ],
-            ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.status});
-  final StoreStatus status;
+/// Order from shops, Send a parcel, Buy for me: always visible. A service switched off in
+/// Rates loses its tile.
+class _Services extends StatelessWidget {
+  const _Services({required this.wide, required this.onShops, this.onParcel, this.onErrand});
+  final bool wide;
+  final VoidCallback onShops;
+  final VoidCallback? onParcel;
+  final VoidCallback? onErrand;
 
   @override
   Widget build(BuildContext context) {
-    final m = storeMessage(status);
-    final fg = status.ordering == Ordering.open ? AppColors.deliveredFg : AppColors.text;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.xs + 2),
-      decoration: const BoxDecoration(color: AppColors.surface, borderRadius: Radii.pillAll),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(m.icon, fill: 1, size: Sizes.iconSmall - 4, color: fg),
-          const SizedBox(width: Space.s),
-          Flexible(
-            child: Text(m.label, style: AppText.caption.copyWith(color: fg)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Set your location" with Find food, in a white pill.
-class _FindFoodBar extends ConsumerWidget {
-  const _FindFoodBar({required this.onFindFood});
-  final VoidCallback onFindFood;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final loc = ref.watch(deliveryLocationProvider);
-    final line = loc == null ? null : locationStatusLine(ref);
-    final narrow = MediaQuery.sizeOf(context).width < 360;
-    final title = loc == null ? (narrow ? S.setLocationMid : S.setYourLocation) : placeName(loc);
-    return Container(
-      constraints: const BoxConstraints(minHeight: Sizes.touch + Space.s),
-      decoration: const BoxDecoration(color: AppColors.surface, borderRadius: Radii.pillAll),
-      // 12 px of white before the pin and after See shops (section 9 of v1.4).
-      padding: const EdgeInsets.fromLTRB(0, Space.xs, Space.m, Space.xs),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              container: true,
-              button: true,
-              label: loc == null ? S.setYourLocation : '${S.deliverToPlace(title)}${line == null ? '' : ', $line'}',
-              onTap: () => openLocationPicker(context, ref),
-              excludeSemantics: true,
-              child: InkWell(
-                borderRadius: Radii.pillAll,
-                onTap: () => openLocationPicker(context, ref),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: Sizes.touch),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.m),
-                    child: Row(
-                      children: [
-                        const Icon(AppIcons.locationOn, color: AppColors.primary, size: Sizes.iconSmall),
-                        const SizedBox(width: Space.s),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                title,
-                                style: loc == null ? AppText.body.copyWith(color: AppColors.textMuted) : AppText.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (line != null)
-                                Text(line, style: AppText.caption, maxLines: 2, overflow: TextOverflow.ellipsis),
-                            ],
+    final tiles = [
+      (AppIcons.store, S.orderFromShops, S.orderFromShopsHelp, AppColors.primaryContainer, AppColors.primary, onShops),
+      if (onParcel != null)
+        (AppIcons.parcel, S.sendParcel, S.sendParcelHelp, AppColors.accent, AppColors.onAccent, onParcel!),
+      if (onErrand != null)
+        (AppIcons.errand, S.buyForMe, S.buyForMeHelp, AppColors.primaryContainer, AppColors.primary, onErrand!),
+    ];
+    Widget tile((IconData, String, String, Color, Color, VoidCallback) t) {
+      final (icon, title, help, bg, fg, onTap) = t;
+      final badge = Container(
+        width: Sizes.stepIcon,
+        height: Sizes.stepIcon,
+        decoration: BoxDecoration(color: bg, borderRadius: Radii.inputAll),
+        child: Icon(icon, color: fg, fill: 1, size: Sizes.iconSmall),
+      );
+      return Semantics(
+        container: true,
+        button: true,
+        label: wide ? '$title, $help' : title,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Material(
+          color: AppColors.surfaceDim,
+          borderRadius: Radii.cardAll,
+          child: InkWell(
+            borderRadius: Radii.cardAll,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: Sizes.touch + Space.l),
+              child: Padding(
+                padding: EdgeInsets.all(wide ? Space.l : Space.m),
+                child: wide
+                    ? Row(
+                        children: [
+                          badge,
+                          const SizedBox(width: Space.m),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(title, style: AppText.label),
+                                Text(help, style: AppText.caption, maxLines: 2, overflow: TextOverflow.ellipsis),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          badge,
+                          const SizedBox(height: Space.s),
+                          Text(
+                            title,
+                            style: AppText.caption.copyWith(color: AppColors.text),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),
-          AppButton(
-            label: S.seeShops,
-            size: AppButtonSize.small,
-            padX: Sizes.heroButtonPad,
-            touch48: true,
-            onPressed: onFindFood,
-          ),
+        ),
+      );
+    }
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, t) in tiles.indexed) ...[
+            if (i > 0) SizedBox(width: wide ? Space.l : Space.s),
+            Expanded(child: tile(t)),
+          ],
         ],
       ),
     );
   }
 }
-
-/// Rounded tiles with large filled symbols. They appear one after another
-/// once (under 600 ms); with reduced motion they are simply there.
-class _Mosaic extends StatefulWidget {
-  const _Mosaic({required this.compact});
-  final bool compact;
-
-  @override
-  State<_Mosaic> createState() => _MosaicState();
-}
-
-class _MosaicState extends State<_Mosaic> with SingleTickerProviderStateMixin {
-  static const _total = Duration(milliseconds: 540);
-  static const _step = 0.12;
-  late final _c = AnimationController(vsync: this, duration: _total);
-
-  // Background and symbol colors, in the order of AppIcons.heroTiles.
-  static const _colors = [
-    (AppColors.accent, AppColors.onAccent),
-    (AppColors.surface, AppColors.primary),
-    (AppColors.primaryPressed, AppColors.onPrimary),
-    (AppColors.primaryPressed, AppColors.onPrimary),
-    (AppColors.primaryContainer, AppColors.primaryPressed),
-    (AppColors.accent, AppColors.onAccent),
-  ];
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_c.status == AnimationStatus.dismissed) {
-      if (MediaQuery.disableAnimationsOf(context)) {
-        _c.value = 1;
-      } else {
-        _c.forward();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  Widget _tile(int i, {int flex = 1}) {
-    final (bg, fg) = _colors[i];
-    final start = i * _step;
-    final anim = CurvedAnimation(
-      parent: _c,
-      curve: Interval(start, (start + 0.4).clamp(0.0, 1.0), curve: Motion.standard),
-    );
-    final h = widget.compact ? Sizes.heroTilePhone : Sizes.heroTile;
-    return Expanded(
-      flex: flex,
-      child: FadeTransition(
-        opacity: anim,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.85, end: 1.0).animate(anim),
-          child: Container(
-            height: h,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(widget.compact ? Radii.input : Radii.tile),
-            ),
-            child: Icon(
-              AppIcons.heroTiles[i],
-              fill: 1,
-              color: fg,
-              size: widget.compact ? Sizes.heroTileIconPhone : Sizes.heroTileIcon,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const gap = SizedBox(width: Space.m, height: Space.m);
-    return ExcludeSemantics(
-      child: widget.compact
-          ? (MediaQuery.sizeOf(context).width >= Breakpoints.medium
-                // Tablets: all six tiles in one row instead of three stretched ones.
-                ? Row(
-                    children: [
-                      for (var i = 0; i < AppIcons.heroTiles.length; i++) ...[if (i > 0) gap, _tile(i)],
-                    ],
-                  )
-                : Row(children: [_tile(0), gap, _tile(1, flex: 2), gap, _tile(2)]))
-          : Column(
-              children: [
-                Row(children: [_tile(0), gap, _tile(1, flex: 2), gap, _tile(2)]),
-                gap,
-                Row(children: [_tile(3), gap, _tile(4), gap, _tile(5, flex: 2)]),
-              ],
-            ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- Orders
 
 // ---------------------------------------------------------------- How it works
 
@@ -588,40 +537,37 @@ class _TypeChips extends StatelessWidget {
 
 // ---------------------------------------------------------------- Search
 
-class _HomeSearch extends StatelessWidget {
-  const _HomeSearch({
-    required this.controller,
+/// Shops and items that match, from the database, under the search field.
+class _SearchResults extends StatelessWidget {
+  const _SearchResults({
+    required this.query,
     required this.shops,
-    required this.items,
-    required this.byId,
-    required this.onChanged,
+    required this.found,
+    required this.loading,
+    required this.failed,
+    required this.onRetry,
     this.store,
   });
-  final TextEditingController controller;
+  final String query;
   final List<RestaurantSummary> shops;
-  final List<ShopItem> items;
-  final Map<String, RestaurantSummary> byId;
-  final VoidCallback onChanged;
+
+  /// The newest answer; an older one stays, faded, while a newer one comes.
+  final List<FoundItem>? found;
+  final bool loading;
+  final bool failed;
+  final VoidCallback onRetry;
   final StoreStatus? store;
 
   @override
   Widget build(BuildContext context) {
-    final q = controller.text.trim().toLowerCase();
-    final shopHits = q.isEmpty
-        ? const <RestaurantSummary>[]
-        : shops.where((r) => r.name.toLowerCase().contains(q)).take(5).toList();
-    final itemHits = q.isEmpty
-        ? const <ShopItem>[]
-        : items.where((i) => i.item.name.toLowerCase().contains(q)).take(8).toList();
-
     Widget row({
       required Widget leading,
       required String title,
       required String subtitle,
-      required String to,
+      required VoidCallback onTap,
       Widget? trailing,
     }) => InkWell(
-      onTap: () => context.go(to),
+      onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: Sizes.touch + Space.l),
         child: Padding(
@@ -664,57 +610,57 @@ class _HomeSearch extends StatelessWidget {
             ),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SearchField(controller: controller, hint: S.searchHome, onChanged: (_) => onChanged()),
-        if (q.isNotEmpty) ...[
-          const SizedBox(height: Space.m),
-          Semantics(
-            liveRegion: true,
-            container: true,
-            child: AppCard(
-              padding: const EdgeInsets.symmetric(vertical: Space.s),
-              child: shopHits.isEmpty && itemHits.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(Space.l),
-                      child: Text(S.searchNoMatch(controller.text.trim()), style: AppText.body),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (shopHits.isNotEmpty) ...[
-                          const _ResultsLabel(S.searchShops),
-                          for (final r in shopHits)
-                            row(
-                              leading: thumb(r.id, r.name, r.imageUrl, r.storeTypeIcon),
-                              title: r.name,
-                              subtitle: shopStatusLabel(r, store),
-                              to: '/r/${r.id}',
-                            ),
-                        ],
-                        if (itemHits.isNotEmpty) ...[
-                          const _ResultsLabel(S.searchItems),
-                          for (final i in itemHits)
-                            row(
-                              leading: thumb(
-                                i.item.id,
-                                i.item.name,
-                                i.item.imageUrl,
-                                byId[i.restaurantId]?.storeTypeIcon,
-                              ),
-                              title: i.item.name,
-                              subtitle: S.inShop(byId[i.restaurantId]?.name ?? ''),
-                              to: '/r/${i.restaurantId}',
-                              trailing: PriceText(i.item.price, unit: i.item.unitLabel),
-                            ),
-                        ],
-                      ],
-                    ),
-            ),
-          ),
+    final found = this.found;
+    final Widget body;
+    if (failed && !loading) {
+      body = ErrorState(onRetry: onRetry);
+    } else if (found == null) {
+      body = const Padding(padding: EdgeInsets.all(Space.l), child: SkeletonLines(lines: 3));
+    } else if (shops.isEmpty && found.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.all(Space.l),
+        child: Text(S.searchNoMatch(query), style: AppText.body),
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (shops.isNotEmpty) ...[
+            const _ResultsLabel(S.searchShops),
+            for (final r in shops)
+              row(
+                leading: thumb(r.id, r.name, r.imageUrl, r.storeTypeIcon),
+                title: r.name,
+                subtitle: shopStatusLabel(r, store),
+                onTap: () => context.go('/r/${r.id}'),
+              ),
+          ],
+          if (found.isNotEmpty) ...[
+            const _ResultsLabel(S.searchItems),
+            for (final i in found)
+              row(
+                leading: thumb(i.id, i.name, i.imageUrl, i.storeTypeIcon),
+                title: i.name,
+                subtitle: S.inShop(i.shopName),
+                onTap: () => openItem(context, i.id),
+                trailing: PriceText(i.price, unit: i.unitLabel),
+              ),
+          ],
         ],
-      ],
+      );
+    }
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: AnimatedOpacity(
+        // An older list stays, faded, while the newer answer comes.
+        opacity: loading && found != null ? 0.5 : 1,
+        duration: Motion.of(context, Motion.fast),
+        child: AppCard(
+          padding: const EdgeInsets.symmetric(vertical: Space.s),
+          child: body,
+        ),
+      ),
     );
   }
 }
@@ -728,109 +674,6 @@ class _ResultsLabel extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.xs),
     child: Semantics(header: true, container: true, child: Text(text, style: AppText.caption)),
   );
-}
-
-// ---------------------------------------------------------------- Picks
-
-class _Picks extends ConsumerWidget {
-  const _Picks({required this.picks, required this.byId, required this.storeOpen});
-  final List<ShopItem> picks;
-  final Map<String, RestaurantSummary> byId;
-  final bool storeOpen;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final cart = ref.watch(cartProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionHeader(title: S.picks),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, p) in picks.indexed) ...[
-                  if (i > 0) const SizedBox(width: Space.l),
-                  SizedBox(
-                    width: Sizes.pickCardWidth,
-                    child: _PickCard(
-                      pick: p,
-                      shop: byId[p.restaurantId]!,
-                      canAdd: storeOpen && byId[p.restaurantId]!.openNow,
-                      inCart: cart.restaurantId == p.restaurantId ? cart.quantityOf(p.item.id) : 0,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PickCard extends ConsumerWidget {
-  const _PickCard({required this.pick, required this.shop, required this.canAdd, required this.inCart});
-  final ShopItem pick;
-  final RestaurantSummary shop;
-  final bool canAdd;
-  final int inCart;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final m = pick.item;
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: Sizes.pickImage,
-            child: (m.imageUrl ?? '').isNotEmpty
-                ? FoodImage.fill(url: m.imageUrl, semanticLabel: m.name, radius: 0)
-                : ShopImage(
-                    id: m.id,
-                    name: m.name,
-                    imageUrl: null,
-                    typeIcon: shop.storeTypeIcon,
-                    height: Sizes.pickImage,
-                  ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(Space.m),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(m.name, style: AppText.itemTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  Text(S.inShop(shop.name), style: AppText.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const Spacer(),
-                  const SizedBox(height: Space.s),
-                  Row(
-                    children: [
-                      Expanded(child: PriceText(m.price, unit: m.unitLabel)),
-                      AppButton.tonal(
-                        label: inCart > 0 ? '$inCart' : S.add,
-                        icon: AppIcons.add,
-                        semanticLabel: S.addItem(m.name),
-                        onPressed: canAdd
-                            ? () => addToCart(context, ref, m, restaurantId: shop.id, restaurantName: shop.name)
-                            : null,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ---------------------------------------------------------------- Shops
@@ -852,11 +695,14 @@ String shopStatusLabel(RestaurantSummary r, StoreStatus? store) => shopOpen(r, s
     : S.opensAtTime(formatTimeOfDay(shopOpensAt(r, store)));
 
 class _ShopSections extends ConsumerWidget {
-  const _ShopSections({required this.async, required this.shops, required this.onRetry, this.typeName});
+  const _ShopSections({required this.async, required this.shops, required this.onRetry, this.typeName, this.fees});
   final AsyncValue<List<RestaurantSummary>> async;
   final List<RestaurantSummary> shops;
   final Future<void> Function() onRetry;
   final String? typeName;
+
+  /// From nearby_shops: each shop's own fee to the saved location.
+  final Map<String, NearbyShop>? fees;
 
   /// Two square cards in a row on phones, three from 600 px, four from 1200 px.
   static int columns(double width) => width >= Breakpoints.large
@@ -921,7 +767,7 @@ class _ShopSections extends ConsumerWidget {
           ResponsiveGrid(
             columns: cols,
             gap: gap,
-            children: [for (final r in open) RestaurantCard(restaurant: r)],
+            children: [for (final r in open) RestaurantCard(restaurant: r, fee: fees?[r.id]?.fee)],
           ),
         if (later.isNotEmpty) ...[
           const SizedBox(height: Space.betweenSections),
@@ -929,7 +775,7 @@ class _ShopSections extends ConsumerWidget {
           ResponsiveGrid(
             columns: cols,
             gap: gap,
-            children: [for (final r in later) RestaurantCard(restaurant: r)],
+            children: [for (final r in later) RestaurantCard(restaurant: r, fee: fees?[r.id]?.fee)],
           ),
         ],
       ],
@@ -938,8 +784,11 @@ class _ShopSections extends ConsumerWidget {
 }
 
 class RestaurantCard extends ConsumerWidget {
-  const RestaurantCard({super.key, required this.restaurant});
+  const RestaurantCard({super.key, required this.restaurant, this.fee});
   final RestaurantSummary restaurant;
+
+  /// This shop's fee to the saved location; none without a location.
+  final num? fee;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -947,12 +796,7 @@ class RestaurantCard extends ConsumerWidget {
     final store = ref.watch(storeStatusProvider).value;
     final isOpen = shopOpen(r, store);
     final muted = !isOpen;
-    final loc = ref.watch(deliveryLocationProvider);
-    final quote = ref.watch(deliveryQuoteProvider).value;
-    final min = ref.watch(minDeliveryFeeProvider);
-    final fee = loc != null && quote != null
-        ? (quote.ok ? S.deliveryShort(formatPrice(quote.fee ?? 0)) : null)
-        : (min == null ? null : S.fromDelivery(formatPrice(min)));
+    final fee = this.fee == null ? null : S.deliveryShort(formatPrice(this.fee!));
     final first = shopStatusLabel(r, store);
     final rest = [S.aboutMinutes(r.etaMinutes), ?fee].join(' · ');
     return AppCard(

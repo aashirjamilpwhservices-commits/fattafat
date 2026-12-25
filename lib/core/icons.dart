@@ -49,6 +49,11 @@ abstract final class AppIcons {
   static const IconData volumeOn = Symbols.volume_up_rounded;
   static const IconData volumeOff = Symbols.volume_off_rounded;
   static const IconData play = Symbols.play_arrow_rounded;
+  static const IconData pause = Symbols.pause_rounded;
+  static const IconData parcel = Symbols.package_2_rounded;
+  static const IconData errand = Symbols.shopping_basket_rounded;
+  static const IconData checklist = Symbols.checklist_rounded;
+  static const IconData bag = Symbols.local_mall_rounded;
   static const IconData upload = Symbols.upload_rounded;
   static const IconData image = Symbols.image_rounded;
   static const IconData arrowUp = Symbols.arrow_upward_rounded;
@@ -92,7 +97,7 @@ abstract final class AppIcons {
   static const IconData grill = Symbols.outdoor_grill_rounded;
 
   /// The hero mosaic, in order. Change here when other shop types launch.
-  static const heroTiles = [lunch, rider, pizza, bakery, ramen, grill];
+  static const heroTiles = [lunch, rider, bakery, ramen, store, pizza];
 
   /// Icons a shop type can use. Icon fonts are trimmed at build time, so the
   /// list is fixed in the app; the database stores the name.

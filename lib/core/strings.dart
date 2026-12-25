@@ -55,7 +55,7 @@ abstract final class S {
 
   // Home hero. Change these (and AppIcons.heroTiles) when other shop types launch.
   static const heroTitle = 'Bhook lagi?\nFattaFat mangwao.';
-  static const heroText = 'Talagang ki pasandeeda dukanon se, seedha aap ke darwaze par.';
+  static const heroText = 'Talagang ki dukanon se, aap ke darwaze par.';
   static String heroOpen(String closes) => 'Open now, until $closes';
   static String heroClosed(String opens) => 'Closed now. Opens at $opens';
   static const heroClosedForNow = 'Closed for now';
@@ -76,13 +76,13 @@ abstract final class S {
   static const step3Help = 'No card needed';
   static const whatDoYouNeed = 'What do you need?';
   static const allTypes = 'All';
-  static const searchHome = 'Search shops and items';
+  static const searchHome = 'Search items and shops';
   static const clearSearch = 'Clear search';
   static const searchShops = 'Shops';
   static const searchItems = 'Items';
   static String searchNoMatch(String q) => 'Nothing found for "$q"';
   static const picks = 'FattaFat picks';
-  static const openNearYou = 'Open near you';
+  static const openNearYou = 'Shops near you';
   static const openingLater = 'Opening later';
   static String opensAtTime(String t) => 'Opens at $t';
   static String deliveryShort(String fee) => '$fee delivery';
@@ -1064,4 +1064,46 @@ abstract final class S {
   static const shopClearPin = 'Remove pin';
   static const shopSetPin = 'Put the pin here';
   static const enterRadius = 'Enter km from 0.1 to 50, or leave it empty';
+
+  // ---------- v2.0 Home, item sheet, items page ----------
+  static const hero2Title = 'Kuch bhejna hai?\nRider bulao.';
+  static const hero2Text = 'Hum aap se le kar un tak pohanchate hain.';
+  static const hero3Title = 'Kuch mangwana hai?\nHum le aate hain.';
+  static const hero3Text = 'List likhein, rider khareed kar pohancha dega.';
+  static const sendParcel = 'Send a parcel';
+  static const buyForMe = 'Buy for me';
+  static const orderFromShops = 'Order from shops';
+  static const orderFromShopsHelp = 'Food, bakery and more';
+  static const sendParcelHelp = 'Door to door in Talagang';
+  static const buyForMeHelp = 'We shop, you pay the receipt price';
+  static String slideOf(int i, int n) => 'Slide $i of $n';
+  static const pauseSlides = 'Pause';
+  static const playSlides = 'Play';
+  static const heroLabel = 'What FattaFat does';
+  static const setLocationForFees = 'Set your location to see delivery fees';
+  static const popularNearYou = 'Popular near you';
+  static const itemsNearYou = 'Items near you';
+  static const deals = 'Deals';
+  static const deal = 'Deal';
+  static const seeAll = 'See all';
+  static String seeAllOf(String title) => 'See all, $title';
+  static String wasPrice(String price) => 'was $price';
+  static const noShopDelivers = 'No shop delivers to this location yet';
+  static const noShopDeliversHelp = 'Try another location, or call us and we will help.';
+  static const changeLocation = 'Change location';
+  static const seeFullMenu = 'See full menu';
+  static const orderNow = 'Order now';
+  static const quantityLabel = 'Quantity';
+  static const itemGone = "This item isn't available any more";
+  static const itemGoneHelp = 'The shop may have changed its menu.';
+  static const openTheShop = 'Open the shop';
+  static const shopNoDeliver = "This shop doesn't deliver to your location";
+  static const allItemsTitle = 'All items';
+  static const sectionAll = 'All';
+  static const sectionPopular = 'Popular';
+  static const noItemsHere = 'No items here yet';
+  static const noItemsHereHelp = 'Try another category, or clear the search.';
+  static String searchNoMatchItems(String q) => 'Nothing matches "$q"';
+  static String itemShopFee(String fee) => '$fee delivery';
+  static const itemPageTitle = 'Item';
 }

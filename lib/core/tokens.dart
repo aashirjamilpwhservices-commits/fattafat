@@ -251,6 +251,7 @@ abstract final class Sizes {
   static const double stepIcon = 40;
   static const double pickCardWidth = 220;
   static const double pickImage = 120;
+  static const double itemSheetImage = 200;
   static const double footerColumn = 200;
   static const double footerFiveColumns = 1000;
 
@@ -270,6 +271,10 @@ abstract final class Breakpoints {
 /// Motion: 150 to 250 ms with standard Material easing.
 abstract final class Motion {
   static const fast = Duration(milliseconds: 150);
+
+  /// The Home hero changes slide this often, with a slide this long (v2.0 section 1).
+  static const heroEvery = Duration(seconds: 6);
+  static const heroSlide = Duration(milliseconds: 300);
   static const normal = Duration(milliseconds: 200);
   static const slow = Duration(milliseconds: 250);
   static const snackbar = Duration(seconds: 4);

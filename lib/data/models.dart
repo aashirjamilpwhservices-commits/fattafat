@@ -402,9 +402,19 @@ class MenuItem {
     required this.sortOrder,
     this.unitLabel,
     this.isFeatured = false,
+    this.oldPrice,
+    this.isDraft = false,
   });
   final String? unitLabel;
   final bool isFeatured;
+
+  /// Shown crossed out while it is above [price] (v2.0 deals).
+  final num? oldPrice;
+
+  /// Drafts are never shown to customers (the database hides them too).
+  final bool isDraft;
+
+  num? get dealPrice => oldPrice != null && oldPrice! > price ? oldPrice : null;
   final String id;
   final String categoryId;
   final String name;
@@ -428,7 +438,91 @@ class MenuItem {
     sortOrder: (j['sort_order'] as int?) ?? 0,
     unitLabel: j['unit_label'] as String?,
     isFeatured: (j['is_featured'] as bool?) ?? false,
+    oldPrice: _nn(j['old_price']),
+    isDraft: (j['is_draft'] as bool?) ?? false,
   );
+}
+
+/// One row of `find_items`: an item with its shop, for Home, the items page and search.
+class FoundItem {
+  const FoundItem({
+    required this.id,
+    required this.name,
+    this.description,
+    required this.price,
+    this.oldPrice,
+    this.unitLabel,
+    this.imageUrl,
+    required this.category,
+    required this.shopId,
+    required this.shopName,
+    this.storeTypeId,
+    this.storeTypeIcon,
+    required this.shopOpen,
+  });
+  final String id;
+  final String name;
+  final String? description;
+  final num price;
+  final num? oldPrice;
+  final String? unitLabel;
+  final String? imageUrl;
+  final String category;
+  final String shopId;
+  final String shopName;
+  final String? storeTypeId;
+  final String? storeTypeIcon;
+  final bool shopOpen;
+
+  factory FoundItem.fromJson(Map<String, dynamic> j) => FoundItem(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    description: j['description'] as String?,
+    price: _n(j['price']),
+    oldPrice: _nn(j['old_price']),
+    unitLabel: j['unit_label'] as String?,
+    imageUrl: j['image_url'] as String?,
+    category: (j['category'] as String?) ?? '',
+    shopId: j['shop_id'] as String,
+    shopName: (j['shop_name'] as String?) ?? '',
+    storeTypeId: j['store_type_id'] as String?,
+    storeTypeIcon: j['store_type_icon'] as String?,
+    shopOpen: (j['shop_open'] as bool?) ?? false,
+  );
+
+  /// For the cart, which keeps what the customer saw.
+  MenuItem get asMenuItem => MenuItem(
+    id: id,
+    categoryId: '',
+    name: name,
+    description: description,
+    price: price,
+    imageUrl: imageUrl,
+    isAvailable: true,
+    sortOrder: 0,
+    unitLabel: unitLabel,
+    oldPrice: oldPrice,
+  );
+}
+
+/// One row of `nearby_shops`: a shop that delivers to the saved location, with its own fee.
+class NearbyShop {
+  const NearbyShop({required this.id, this.distanceKm, this.fee});
+  final String id;
+  final num? distanceKm;
+
+  /// Null without a location.
+  final num? fee;
+
+  factory NearbyShop.fromJson(Map<String, dynamic> j) =>
+      NearbyShop(id: j['id'] as String, distanceKm: _nn(j['distance_km']), fee: _nn(j['fee']));
+}
+
+/// The item sheet: one item with its shop.
+class ItemWithShop {
+  const ItemWithShop({required this.item, required this.shop});
+  final MenuItem item;
+  final RestaurantSummary shop;
 }
 
 class OrderItem {
@@ -965,18 +1059,6 @@ class StoreType {
 }
 
 /// An item with the shop it belongs to (Home search and picks).
-class ShopItem {
-  const ShopItem({required this.item, required this.restaurantId});
-  final MenuItem item;
-  final String restaurantId;
-
-  factory ShopItem.fromJson(Map<String, dynamic> j) {
-    final cat = j['categories'];
-    final c = cat is List ? (cat.isEmpty ? null : cat.first) : cat;
-    return ShopItem(item: MenuItem.fromJson(j), restaurantId: (c as Map<String, dynamic>)['restaurant_id'] as String);
-  }
-}
-
 /// Answers for the admin setup checklist.
 class SetupState {
   const SetupState({

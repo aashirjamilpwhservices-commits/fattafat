@@ -212,3 +212,11 @@ final deliveryQuoteProvider = FutureProvider<DeliveryQuote?>((ref) async {
   if (loc == null) return null;
   return ref.watch(locationRepoProvider).quote(loc.lat, loc.lng);
 });
+
+/// Is the saved location inside the city circle (v2.0)? Null until a location is set.
+final locationCheckProvider = FutureProvider<LocationCheck?>((ref) async {
+  final loc = ref.watch(deliveryLocationProvider);
+  ref.watch(liveCatalogProvider);
+  if (loc == null) return null;
+  return ref.watch(locationRepoProvider).check(loc.lat, loc.lng);
+});

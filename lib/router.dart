@@ -14,6 +14,8 @@ import 'customer/checkout_page.dart' deferred as checkout;
 import 'customer/confirmed_page.dart' deferred as confirmed;
 import 'customer/customer_shell.dart';
 import 'customer/home_page.dart';
+import 'customer/item_sheet.dart';
+import 'customer/items_page.dart';
 import 'customer/menu_page.dart';
 import 'customer/my_orders_page.dart';
 import 'customer/tracking_page.dart' deferred as tracking;
@@ -43,11 +45,15 @@ Widget _later(Future<void> Function() load, Widget Function() build) => Deferred
 
 NoTransitionPage<void> _page(GoRouterState s, Widget child) => NoTransitionPage(key: s.pageKey, child: child);
 
+/// The top navigator: the item sheet opens here, over the customer shell's bottom bar.
+final _rootNavigator = GlobalKey<NavigatorState>();
+
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _AuthRefresh();
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
+    navigatorKey: _rootNavigator,
     initialLocation: '/',
     errorPageBuilder: (c, s) => _page(s, CustomerShell(location: s.uri.path, child: const NotFoundPage())),
     refreshListenable: refresh,
@@ -72,6 +78,25 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/',
             pageBuilder: (c, s) =>
                 _page(s, HomePage(section: s.uri.queryParameters['s'], type: s.uri.queryParameters['type'])),
+            routes: [
+              // v2.0: the item sheet over the page it was opened from (Home after a refresh).
+              GoRoute(
+                path: 'item/:itemId',
+                parentNavigatorKey: _rootNavigator,
+                pageBuilder: (c, s) => ItemSheetPage<void>(key: s.pageKey, itemId: s.pathParameters['itemId']!),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/items',
+            pageBuilder: (c, s) => _page(
+              s,
+              ItemsPage(
+                section: s.uri.queryParameters['s'],
+                type: s.uri.queryParameters['type'],
+                query: s.uri.queryParameters['q'],
+              ),
+            ),
           ),
           GoRoute(
             path: '/privacy',
