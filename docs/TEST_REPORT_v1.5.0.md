@@ -85,3 +85,19 @@ The v1.4 test suites were run again on v1.5.0: admin (45 of 45), the empty-app w
 ## Screenshots
 
 In `docs/test-screenshots/v1.5.0/`.
+
+## The published zip
+
+`fattafat-web-v1.5.0.zip` was downloaded from the release, unpacked and served by Apache with its own `.htaccess`. The admin address was read from the zip without showing it.
+
+| Check | Result |
+|---|---|
+| Sections 1 to 5, the same test as above | 37 of 37 |
+| The live parts (hour reached, rider back, picks, filters, Settings) | 42 of 42 |
+| Order alerts in the browser, at the zip's admin address | 38 of 38 |
+| The Checks (opening times, switched off, See shops, filters, customer and admin together) | 102 of 102 |
+| The open hero next to the published v1.4.0 zip | Same pixels at 390 and 1366 px |
+| `admin-push-sw.js` and `admin.webmanifest` | Served with `Cache-Control: no-cache`; neither contains the admin address |
+| `/admin` | Not the admin panel; the panel is only at the private address |
+| Release notes | Contain neither key nor the admin address |
+| Live database | No Autotest rows left; the owner's real orders FF-0010 and FF-0011 each reached the alert function (status 200, nothing sent because no device is turned on yet) |
