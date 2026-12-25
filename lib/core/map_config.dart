@@ -1,16 +1,21 @@
 // The free map services, in one place so the provider can be changed later.
-// OpenStreetMap only: no Google Maps, no Mapbox, no API key.
+// OpenFreeMap vector tiles with OpenStreetMap data, and Nominatim for addresses:
+// no Google Maps, no Mapbox, no API key.
 
 abstract final class MapConfig {
-  /// Map pictures. Never preload or bulk download them.
-  static const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  /// The map style (v2.0): OpenFreeMap, free and without a key. Its credits
+  /// ("OpenFreeMap", "OpenStreetMap") show on every map.
+  static const styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
+
+  /// MapLibre GL JS, shipped with the app and loaded only when a map opens.
+  static const mapLibreJs = 'assets/maplibre/maplibre-gl.js';
+  static const mapLibreCss = 'assets/maplibre/maplibre-gl.css';
+
+  /// A map that hasn't drawn after this long counts as not loaded.
+  static const loadTimeout = Duration(seconds: 20);
 
   /// Address lookup. At most 1 request a second, never while typing.
   static const nominatimUrl = 'https://nominatim.openstreetmap.org';
-
-  /// Shown on every map.
-  static const attribution = '© OpenStreetMap contributors';
-  static const copyrightUrl = 'https://www.openstreetmap.org/copyright';
 
   /// Search only in Pakistan, near the hub.
   static const countryCodes = 'pk';

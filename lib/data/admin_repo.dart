@@ -39,21 +39,19 @@ class AdminRepo {
   }
 
   // ---------- Delivery area ----------
-  Future<List<DeliveryBand>> bands() async {
-    final rows = await supa.from('delivery_bands').select().order('up_to_km', ascending: true);
-    return rows.map(DeliveryBand.fromJson).toList();
+  // ---------- Rates (v2.0) ----------
+  Future<RiderRates> riderRates() async =>
+      RiderRates.fromJson(await supa.from('rider_rates').select().eq('id', 1).single());
+
+  /// Customer rates go to settings, rider pay to rider_rates. New rates count for new orders only.
+  Future<void> saveRates(Map<String, Object?> customer, Map<String, Object?> rider) async {
+    await supa.from('settings').update(customer).eq('id', 1);
+    await supa.from('rider_rates').update(rider).eq('id', 1);
   }
 
-  Future<void> saveBand(String? id, num upToKm, num fee) async {
-    final v = {'up_to_km': upToKm, 'fee': fee};
-    if (id == null) {
-      await supa.from('delivery_bands').insert(v);
-    } else {
-      await supa.from('delivery_bands').update(v).eq('id', id);
-    }
-  }
-
-  Future<void> deleteBand(String id) => supa.from('delivery_bands').delete().eq('id', id);
+  /// The admin's example while typing, from the same formula as the real quote.
+  Future<RatePreview> previewRates(Map<String, Object?> p) async =>
+      RatePreview.fromJson(Map<String, dynamic>.from(await supa.rpc('preview_rates', params: {'p': p}) as Map));
 
   // ---------- Shop types ----------
   Future<List<StoreType>> storeTypes() async {
@@ -420,7 +418,7 @@ class AdminRepo {
   Future<TestSummary> testSummary() async => TestSummary.fromJson(await supa.from('test_summary').select().single());
 
   // ---------- Reviews ----------
-  /// What the setup checklist needs: is there at least one band, shop, item,
+  /// What the setup checklist needs: are there rates, a shop, an item,
   /// photo and order. Small "is there one" queries, not counts.
   Future<SetupState> setupState() async {
     Future<bool> any(String table, [String? notNullColumn]) async {
@@ -430,7 +428,8 @@ class AdminRepo {
     }
 
     final r = await Future.wait([
-      any('delivery_bands'),
+      // Rates come with the v2.0 database update; the fee bands are no longer used.
+      supa.from('settings').select('fee_base').eq('id', 1).then((_) => true, onError: (_) => false),
       any('restaurants'),
       any('menu_items'),
       any('restaurants', 'image_url'),
@@ -527,9 +526,9 @@ final adminSettingsProvider = FutureProvider<StoreStatus>((ref) {
   ref.watch(liveCatalogProvider);
   return ref.watch(adminRepoProvider).settings();
 });
-final adminBandsProvider = FutureProvider<List<DeliveryBand>>((ref) {
+final adminRiderRatesProvider = FutureProvider<RiderRates>((ref) {
   ref.watch(liveCatalogProvider);
-  return ref.watch(adminRepoProvider).bands();
+  return ref.watch(adminRepoProvider).riderRates();
 });
 final adminShopsWithItemsProvider = FutureProvider<Set<String>>((ref) {
   ref.watch(liveCatalogProvider);

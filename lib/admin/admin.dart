@@ -6,6 +6,7 @@ import 'reports_page.dart';
 import 'reviews_page.dart';
 import 'dashboard_page.dart';
 import 'delivery_page.dart';
+import 'rates_page.dart';
 import 'orders_page.dart';
 import 'items_page.dart';
 import 'shops_page.dart';
@@ -23,6 +24,7 @@ Widget shopDetailPage(String typeId, String? shopId, {String? tab}) =>
 Widget itemsPage(Map<String, String> query) =>
     ItemsPage(query: ItemsQuery.fromUri({...query, if (query['r'] != null) 'shop': query['r']!}));
 Widget deliveryPage() => const DeliveryPage();
+Widget ratesPage() => const RatesPage();
 Widget settingsPage() => const SettingsPage();
 Widget customersPage() => const CustomersPage();
 Widget reportsPage() => const ReportsPage();

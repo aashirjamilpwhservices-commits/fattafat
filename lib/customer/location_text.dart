@@ -4,6 +4,7 @@ import '../data/models.dart';
 
 /// What to tell the customer about a delivery quote.
 String quoteMessage(DeliveryQuote q, StoreStatus s) {
+  if (q.ok && q.fee == null) return S.insideArea;
   if (q.ok) return S.deliveryHere(formatKm(q.distanceKm ?? 0), formatPrice(q.fee ?? 0));
   return switch (q.reason) {
     'OUT_OF_RANGE' => S.outOfRange(

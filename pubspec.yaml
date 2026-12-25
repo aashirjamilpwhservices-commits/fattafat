@@ -9,7 +9,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_map: ^8.4.0
   flutter_riverpod: ^3.5.0
   flutter_web_plugins:
     sdk: flutter
@@ -32,6 +31,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # MapLibre GL JS (BSD-3-Clause), loaded only when a map opens.
+  assets:
+    - assets/maplibre/maplibre-gl.js
+    - assets/maplibre/maplibre-gl.css
   fonts:
     - family: GoogleSansFlex
       fonts:

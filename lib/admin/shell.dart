@@ -25,6 +25,7 @@ final _all = [
   _Dest('$adminRoot/orders', S.navAdminOrders, AppIcons.orders),
   _Dest('$adminRoot/shops', S.navShops, AppIcons.store),
   _Dest('$adminRoot/items', S.navItems, AppIcons.menuBook),
+  _Dest('$adminRoot/rates', S.navRates, AppIcons.rates),
   _Dest('$adminRoot/delivery', S.navDelivery, AppIcons.areas),
   _Dest('$adminRoot/settings', S.navSettings, AppIcons.settings),
   _Dest('$adminRoot/customers', S.navCustomers, AppIcons.people),

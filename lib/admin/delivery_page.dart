@@ -1,4 +1,3 @@
-import 'package:flutter_map/flutter_map.dart' show MarkerLayer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,10 +12,9 @@ import '../data/models.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/async_view.dart';
-import '../widgets/feedback.dart';
 import '../widgets/form_frame.dart';
 import '../widgets/layout.dart';
-import '../widgets/osm_map.dart';
+import '../widgets/vector_map.dart';
 import '../widgets/states.dart';
 import 'admin_widgets.dart';
 
@@ -82,7 +80,6 @@ class _DeliveryPageState extends ConsumerState<DeliveryPage> {
             )
           : null,
       onRefresh: () async {
-        ref.invalidate(adminBandsProvider);
         ref.invalidate(adminSettingsProvider);
         await ref.read(adminSettingsProvider.future);
       },
@@ -103,8 +100,6 @@ class _DeliveryPageState extends ConsumerState<DeliveryPage> {
                 const SizedBox(height: Space.betweenSections),
                 // One form for the visit, so the rider switch never wipes what is typed.
                 _AreaForm(key: _form, settings: s, bar: _bar),
-                const SizedBox(height: Space.betweenSections),
-                const _Bands(),
               ],
             ),
           ),
@@ -128,6 +123,7 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
   late final _radius = TextEditingController(text: _plain(s.radiusKm));
   late final _message = TextEditingController(text: s.riderOffMessage);
   late LatLng _hub = LatLng(s.hubLat, s.hubLng);
+  final _hubMap = VectorMapController();
   late num _radiusValue = s.radiusKm;
   String? _radiusErr, _messageErr;
   final _radiusFocus = FocusNode(), _messageFocus = FocusNode();
@@ -263,52 +259,25 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
           const InfoBanner.warning(text: S.hubDefaultNote, icon: AppIcons.warning),
           const SizedBox(height: Space.m),
         ],
-        Semantics(
-          label: S.mapLabel,
-          child: ClipRRect(
-            borderRadius: Radii.cardAll,
-            child: SizedBox(
-              height: 360,
-              child: Stack(
-                children: [
-                  FlutterMap(
-                    options: MapOptions(
-                      initialCenter: _hub,
-                      initialZoom: MapConfig.zoomArea,
-                      minZoom: MapConfig.minZoom,
-                      maxZoom: MapConfig.maxZoom,
-                      backgroundColor: AppColors.surfaceDim,
-                      interactionOptions: mapGestures,
-                      onTap: (_, p) => setState(() => _hub = p),
-                    ),
-                    children: [
-                      const OsmTiles(),
-                      DeliveryCircle(center: _hub, radiusKm: _radiusValue),
-                      MarkerLayer(
-                        markers: [
-                          pinMarker(
-                            _hub,
-                            child: Builder(
-                              builder: (ctx) => GestureDetector(
-                                onPanUpdate: (d) {
-                                  final cam = MapCamera.of(ctx);
-                                  final p = cam.latLngToScreenOffset(_hub) + d.delta;
-                                  setState(() => _hub = cam.screenOffsetToLatLng(p));
-                                },
-                                child: const MouseRegion(
-                                  cursor: SystemMouseCursors.grab,
-                                  child: MapPin(label: S.hubPin),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const OsmCredit(),
-                ],
-              ),
+        ClipRRect(
+          borderRadius: Radii.cardAll,
+          child: SizedBox(
+            height: 360,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // The pin stays in the middle and the map moves under it; a tap moves the map there.
+                VectorMap(
+                  overlay: const MapCenterPin(label: S.hubPin),
+                  center: _hub,
+                  zoom: MapConfig.zoomArea,
+                  controller: _hubMap,
+                  cooperative: true,
+                  circles: [MapCircle(_hub, _radiusValue)],
+                  onIdle: (p) => setState(() => _hub = p),
+                  onTap: (p) => _hubMap.moveTo(p),
+                ),
+              ],
             ),
           ),
         ),
@@ -317,194 +286,4 @@ class _AreaFormState extends ConsumerState<_AreaForm> {
       ],
     );
   }
-}
-
-class _Bands extends ConsumerWidget {
-  const _Bands();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(adminBandsProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          title: S.feesByDistance,
-          subtitle: S.lastFeeNote,
-          trailing: AppButton.tonal(
-            label: S.addFee,
-            icon: AppIcons.add,
-            onPressed: () => _edit(context, ref, null, async.value ?? const []),
-          ),
-        ),
-        AsyncView(
-          value: async,
-          onRetry: () => ref.invalidate(adminBandsProvider),
-          loading: const AdminListSkeleton(),
-          data: (list) => Spaced(
-            gap: Space.m,
-            children: [
-              for (final b in list)
-                AppCard(
-                  onTap: () => _edit(context, ref, b, list),
-                  padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.s, Space.s),
-                  child: AdminListRow(
-                    content: Text(
-                      S.bandLine(formatKm(b.upToKm), formatPrice(b.fee)),
-                      style: AppText.tabular(AppText.itemTitle),
-                    ),
-                    controls: [
-                      AppIconButton(
-                        icon: AppIcons.edit,
-                        label: S.editFee,
-                        onPressed: () => _edit(context, ref, b, list),
-                      ),
-                      AppIconButton(
-                        icon: AppIcons.delete,
-                        label: S.deleteFee,
-                        onPressed: () => _delete(context, ref, b, list),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _edit(BuildContext context, WidgetRef ref, DeliveryBand? b, List<DeliveryBand> all) async {
-    final saved = await AppDialog.form<bool>(
-      context,
-      title: b == null ? S.addFee : S.editFee,
-      builder: (_) => _BandForm(band: b, others: all.where((x) => x.id != b?.id).toList()),
-    );
-    if (saved == true) {
-      ref.invalidate(adminBandsProvider);
-      ref.invalidate(storeStatusProvider);
-    }
-  }
-
-  Future<void> _delete(BuildContext context, WidgetRef ref, DeliveryBand b, List<DeliveryBand> all) async {
-    if (all.length <= 1) {
-      AppSnackbar.show(context, S.keepOneFee);
-      return;
-    }
-    final yes = await AppDialog.confirm(
-      context,
-      title: S.deleteFee,
-      body: S.bandLine(formatKm(b.upToKm), formatPrice(b.fee)),
-      confirmLabel: S.delete,
-      destructive: true,
-    );
-    if (!yes || !context.mounted) return;
-    await runSave(context, () => ref.read(adminRepoProvider).deleteBand(b.id!));
-    ref.invalidate(adminBandsProvider);
-    ref.invalidate(storeStatusProvider);
-  }
-}
-
-class _BandForm extends ConsumerStatefulWidget {
-  const _BandForm({this.band, required this.others});
-  final DeliveryBand? band;
-  final List<DeliveryBand> others;
-
-  @override
-  ConsumerState<_BandForm> createState() => _BandFormState();
-}
-
-class _BandFormState extends ConsumerState<_BandForm> {
-  late final _km = TextEditingController(text: widget.band == null ? '' : formatKm(widget.band!.upToKm));
-  late final _fee = TextEditingController(text: widget.band == null ? '' : formatKm(widget.band!.fee));
-  String? _kmErr, _feeErr;
-  bool _busy = false;
-  final _kmFocus = FocusNode(), _feeFocus = FocusNode();
-
-  bool get _dirty =>
-      _km.text.trim() != (widget.band == null ? '' : formatKm(widget.band!.upToKm)) ||
-      _fee.text.trim() != (widget.band == null ? '' : formatKm(widget.band!.fee));
-
-  @override
-  void initState() {
-    super.initState();
-    _km.addListener(() => setState(() {}));
-    _fee.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _kmFocus.dispose();
-    _feeFocus.dispose();
-    _km.dispose();
-    _fee.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final km = num.tryParse(_km.text);
-    final fee = num.tryParse(_fee.text);
-    setState(() {
-      _kmErr = km == null || km <= 0 || km > 999
-          ? S.enterNumber
-          : (widget.others.any((o) => o.upToKm == km) ? S.bandExists : null);
-      _feeErr = fee == null || fee < 0 ? S.enterNumber : null;
-    });
-    final first = [if (_kmErr != null) _kmFocus, if (_feeErr != null) _feeFocus].firstOrNull;
-    if (first != null) return focusField(first);
-    setState(() => _busy = true);
-    final b = widget.band;
-    if (b?.id != null) {
-      final now = await ref
-          .read(adminRepoProvider)
-          .current('delivery_bands', b!.id!, DeliveryBand.fromJson)
-          .catchError((_) => null);
-      if (!mounted) return;
-      if (!await okToSaveOver(context, b.editFields, now?.editFields)) {
-        setState(() => _busy = false);
-        return;
-      }
-      if (!mounted) return;
-    }
-    final ok = await runSave(context, () => ref.read(adminRepoProvider).saveBand(widget.band?.id, km!, fee!));
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok) Navigator.of(context).pop(true);
-  }
-
-  @override
-  Widget build(BuildContext context) => DialogForm(
-    dirty: _dirty,
-    body: Spaced(
-      gap: Space.fieldToField,
-      children: [
-        AppTextField(
-          label: S.upToKm,
-          controller: _km,
-          focusNode: _kmFocus,
-          error: _kmErr,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: decimalOnly,
-          autofocus: true,
-        ),
-        AppTextField(
-          label: S.feeRs,
-          controller: _fee,
-          focusNode: _feeFocus,
-          error: _feeErr,
-          prefixText: 'Rs ',
-          keyboardType: TextInputType.number,
-          inputFormatters: decimalOnly,
-          onSubmitted: (_) => _save(),
-        ),
-      ],
-    ),
-    bar: FormBar(
-      error: _kmErr != null || _feeErr != null ? S.checkMarkedFields : null,
-      buttons: [
-        AppButton.text(label: S.cancel, onPressed: () => Navigator.of(context).maybePop()),
-        AppButton(label: S.save, loading: _busy, onPressed: _save),
-      ],
-    ),
-  );
 }

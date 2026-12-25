@@ -16,3 +16,14 @@ only Autotest data.
   without touching live data.
 
 Setup: `cd tool/testdb && npm install`, then the three commands above.
+
+## Browser tests
+
+`tests/` holds the browser tests that run against this database through the gateway
+(Playwright, with every Supabase call routed by `route.js`). Start the gateway first, then:
+
+    cd tool/testdb/tests
+    node t21_step2.js          # v2.0 step 2: Rates, shop pin, the map (app on :8080)
+    BASE=http://localhost:8090 node t20_zip.js run   # a published zip orders on the test database
+
+They use only Autotest data and put back what they change.

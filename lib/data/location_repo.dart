@@ -39,6 +39,12 @@ class LocationRepo {
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
   Future<void> _queue = Future.value();
 
+  /// Is this point inside the city circle, and how far from the office (straight line).
+  Future<LocationCheck> check(double lat, double lng) async {
+    final res = await supa.rpc('location_check', params: {'p_lat': lat, 'p_lng': lng});
+    return LocationCheck.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
   Future<DeliveryQuote> quote(double lat, double lng) async {
     final res = await supa.rpc('delivery_quote', params: {'p_lat': lat, 'p_lng': lng});
     final q = DeliveryQuote.fromJson(Map<String, dynamic>.from(res as Map));

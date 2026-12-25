@@ -178,7 +178,7 @@ class DashboardPage extends ConsumerWidget {
               s.hubLat != StoreStatus.defaultHubLat || s.hubLng != StoreStatus.defaultHubLng,
               '$adminRoot/delivery',
             ),
-            (S.setupFees, setup.fees, '$adminRoot/delivery'),
+            (S.setupFees, setup.fees, '$adminRoot/rates'),
             (S.setupShop, setup.shop, '$adminRoot/shops'),
             (S.setupItem, setup.item, '$adminRoot/items'),
             (S.setupPhotos, setup.photos, '$adminRoot/shops'),
@@ -191,6 +191,15 @@ class DashboardPage extends ConsumerWidget {
         : settings.hasError
         ? ErrorState(onRetry: () => ref.invalidate(adminSettingsProvider))
         : const SizedBox(height: Sizes.touch);
+
+    // Shortcuts the owner needs while taking calls.
+    final shortcuts = Wrap(
+      spacing: Space.s,
+      runSpacing: Space.s,
+      children: [
+        AppButton.outlined(label: S.ratesOpen, icon: AppIcons.rates, onPressed: () => context.go('$adminRoot/rates')),
+      ],
+    );
 
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,6 +236,8 @@ class DashboardPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: Space.xl),
                   figureGrid(4),
+                  const SizedBox(height: Space.l),
+                  shortcuts,
                   const SizedBox(height: Space.xl),
                   if (checklist != null) ...[checklist, const SizedBox(height: Space.xl)],
                   Row(
@@ -258,6 +269,8 @@ class DashboardPage extends ConsumerWidget {
                     header,
                     const SizedBox(height: Space.l),
                     switches(short: true),
+                    const SizedBox(height: Space.m),
+                    shortcuts,
                   ],
                 ),
                 ?checklist,

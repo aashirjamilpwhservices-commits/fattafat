@@ -179,6 +179,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ),
           ),
+          GoRoute(
+            path: '$adminRoot/rates',
+            onExit: _askBeforeLeaving,
+            pageBuilder: (c, s) => _page(s, _admin(() => admin.ratesPage())),
+          ),
           GoRoute(path: '$adminRoot/areas', redirect: (c, s) => '$adminRoot/delivery'),
           GoRoute(
             path: '$adminRoot/delivery',

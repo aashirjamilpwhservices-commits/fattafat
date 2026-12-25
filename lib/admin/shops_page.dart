@@ -25,11 +25,13 @@ import '../widgets/async_view.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_frame.dart';
 import '../widgets/layout.dart';
+import '../widgets/vector_map.dart' show LatLng;
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_widgets.dart';
 import 'delete_dialogs.dart';
 import 'menu_page.dart';
+import 'shop_location.dart';
 
 /// The id used in addresses for shops that have no category.
 const _noType = 'none';
@@ -453,6 +455,8 @@ class _ShopRow extends ConsumerWidget {
                   if (!hasItems) const AppBadge(label: S.noItemsHidden, icon: AppIcons.warning, accent: true),
                   if (!r.isActive) const AppBadge(label: S.hidden, icon: AppIcons.visibilityOff),
                   if ((r.imageUrl ?? '').isEmpty) const AddPhotoBadge(),
+                  if (!r.hasPin && (ref.watch(adminSettingsProvider).value?.rates.loaded ?? false))
+                    const AppBadge(label: S.shopLocationNotSet, icon: AppIcons.areas),
                   IconText(
                     icon: AppIcons.schedule,
                     text: S.hours(formatTimeOfDay(r.opensAt), formatTimeOfDay(r.closesAt)),
@@ -867,6 +871,11 @@ class ShopFormState extends ConsumerState<ShopForm> {
   late final _phone = TextEditingController(text: r?.phone ?? '');
   late final _eta = TextEditingController(text: '${r?.etaMinutes ?? 40}');
   late final _sort = TextEditingController(text: '${r?.sortOrder ?? widget.nextSort}');
+  late final _radius = TextEditingController(text: r?.radiusKm == null ? '' : formatKm(r!.radiusKm!));
+  late final _extraFee = TextEditingController(text: r == null || r!.extraFee == 0 ? '' : formatKm(r!.extraFee));
+  late LatLng? _pin = r?.hasPin == true ? LatLng(r!.lat!, r!.lng!) : null;
+  final _radiusFocus = FocusNode(), _extraFeeFocus = FocusNode();
+  String? _radiusErr, _extraFeeErr;
   final _nameFocus = FocusNode(), _typeFocus = FocusNode(), _phoneFocus = FocusNode(), _etaFocus = FocusNode();
   late String _opens = (r?.opensAt ?? '12:00').substring(0, 5);
   late String _closes = (r?.closesAt ?? '23:00').substring(0, 5);
@@ -881,6 +890,9 @@ class ShopFormState extends ConsumerState<ShopForm> {
   /// What the form held when it opened, to tell whether anything changed.
   late final List<Object?> _start = [..._values];
 
+  /// Where the shop category sits in [_values].
+  static const _typeAt = 9;
+
   List<Object?> get _values => [
     _name.text.trim(),
     _phone.text.trim(),
@@ -892,6 +904,10 @@ class ShopFormState extends ConsumerState<ShopForm> {
     _isActive,
     _image,
     _typeId,
+    _pin?.latitude,
+    _pin?.longitude,
+    _radius.text.trim(),
+    _extraFee.text.trim(),
   ];
 
   void _changed() {
@@ -930,19 +946,39 @@ class ShopFormState extends ConsumerState<ShopForm> {
       _changed();
     });
     _sort.addListener(_changed);
+    _radius.addListener(() {
+      if (_radiusErr != null) setState(() => _radiusErr = null);
+      _clearBarError();
+      _changed();
+    });
+    _extraFee.addListener(() {
+      if (_extraFeeErr != null) setState(() => _extraFeeErr = null);
+      _clearBarError();
+      _changed();
+    });
   }
 
+  /// Empty: the city radius.
+  num? get _radiusValue => num.tryParse(_radius.text.trim());
+
   void _clearBarError() {
-    if (_nameErr == null && _etaErr == null && _phoneErr == null && _typeErr == null) widget.bar.error = null;
+    if (_nameErr == null &&
+        _etaErr == null &&
+        _phoneErr == null &&
+        _typeErr == null &&
+        _radiusErr == null &&
+        _extraFeeErr == null) {
+      widget.bar.error = null;
+    }
   }
 
   @override
   void dispose() {
     Unsaved.mark(this, false);
-    for (final c in [_name, _phone, _eta, _sort]) {
+    for (final c in [_name, _phone, _eta, _sort, _radius, _extraFee]) {
       c.dispose();
     }
-    for (final f in [_nameFocus, _typeFocus, _phoneFocus, _etaFocus]) {
+    for (final f in [_nameFocus, _typeFocus, _phoneFocus, _etaFocus, _radiusFocus, _extraFeeFocus]) {
       f.dispose();
     }
     super.dispose();
@@ -958,6 +994,12 @@ class ShopFormState extends ConsumerState<ShopForm> {
       _typeErr = _typeId == null ? S.chooseShopType : null;
       _phoneErr = phoneError(_phone.text, optional: true);
       _etaErr = eta == null || eta <= 0 ? S.enterNumber : null;
+      final rad = _radius.text.trim();
+      final radN = num.tryParse(rad);
+      _radiusErr = rad.isNotEmpty && (radN == null || radN < 0.1 || radN > 50) ? S.enterRadius : null;
+      final fee = _extraFee.text.trim();
+      final feeN = num.tryParse(fee);
+      _extraFeeErr = fee.isNotEmpty && (feeN == null || feeN < 0 || feeN > 100000) ? S.enterRupees : null;
     });
     // The first wrong field, from the top.
     final first = [
@@ -965,6 +1007,8 @@ class ShopFormState extends ConsumerState<ShopForm> {
       if (_typeErr != null) _typeFocus,
       if (_phoneErr != null) _phoneFocus,
       if (_etaErr != null) _etaFocus,
+      if (_radiusErr != null) _radiusFocus,
+      if (_extraFeeErr != null) _extraFeeFocus,
     ].firstOrNull;
     if (first != null) {
       widget.bar.error = S.checkMarkedFields;
@@ -1014,6 +1058,13 @@ class ShopFormState extends ConsumerState<ShopForm> {
         'is_open': _isOpen,
         'is_active': _isActive,
         'sort_order': int.tryParse(_sort.text) ?? 0,
+        // v2.0: where the shop is and how far it delivers. Only after the v2.0 database update.
+        if (ref.read(adminSettingsProvider).value?.rates.loaded ?? false) ...{
+          'lat': _pin == null ? null : double.parse(_pin!.latitude.toStringAsFixed(6)),
+          'lng': _pin == null ? null : double.parse(_pin!.longitude.toStringAsFixed(6)),
+          'radius_km': _radiusValue,
+          'extra_fee': num.tryParse(_extraFee.text.trim()) ?? 0,
+        },
       });
       // Delete replaced photos only after a successful save.
       if (r?.imageUrl != null && r!.imageUrl != _image) await repo.deleteImageByUrl(r!.imageUrl);
@@ -1064,7 +1115,7 @@ class ShopFormState extends ConsumerState<ShopForm> {
             final types = ref.watch(adminStoreTypesProvider).value ?? const <StoreType>[];
             if (_typeId == null && types.isNotEmpty && r == null) {
               _typeId = types.first.id;
-              _start[_start.length - 1] = _typeId;
+              _start[_typeAt] = _typeId;
             }
             return AppDropdown<String>(
               label: S.shopType,
@@ -1148,6 +1199,41 @@ class ShopFormState extends ConsumerState<ShopForm> {
             ),
           ],
         ),
+        if (ref.watch(adminSettingsProvider).value?.rates.loaded ?? false) ...[
+          ShopLocationField(pin: _pin, radiusKm: _radiusValue, onChanged: (p) => _setState(() => _pin = p)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: AppTextField(
+                  label: S.shopRadius,
+                  controller: _radius,
+                  focusNode: _radiusFocus,
+                  error: _radiusErr,
+                  optional: true,
+                  helper: S.shopRadiusHelp(formatKm(ref.watch(adminSettingsProvider).value?.radiusKm ?? 5)),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: decimalOnly,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: Space.l),
+              Expanded(
+                child: AppTextField(
+                  label: S.shopExtraFee,
+                  controller: _extraFee,
+                  focusNode: _extraFeeFocus,
+                  error: _extraFeeErr,
+                  optional: true,
+                  prefixText: 'Rs ',
+                  helper: S.shopExtraFeeHelp,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: digitsOnly,
+                ),
+              ),
+            ],
+          ),
+        ],
         SwitchRow(
           label: S.openToday,
           helper: S.openTodayHelp,

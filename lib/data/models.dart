@@ -37,7 +37,11 @@ class StoreStatus {
     this.riderOffMessage = '',
     this.maxQuantity = defaultMaxQuantity,
     this.hasMaxQuantity = false,
+    this.rates = Rates.defaults,
   });
+
+  /// What customers pay and the limits, set on the admin Rates page (v2.0).
+  final Rates rates;
 
   /// Most of one item per order, until the admin sets another number.
   static const defaultMaxQuantity = 100;
@@ -99,6 +103,7 @@ class StoreStatus {
     riderOffMessage: (j['rider_off_message'] as String?) ?? '',
     maxQuantity: (j['max_quantity'] as num?)?.toInt() ?? defaultMaxQuantity,
     hasMaxQuantity: j.containsKey('max_quantity'),
+    rates: Rates.fromJson(j),
   );
 
   /// Used only until settings load, so contact buttons always work.
@@ -109,6 +114,113 @@ class StoreStatus {
     minOrder: 0,
     contactNumber: '03085162578',
     openNow: false,
+  );
+}
+
+/// Customer rates and limits from `settings` (v2.0). Before the v2.0 database update
+/// they are missing, and the database defaults are used.
+class Rates {
+  const Rates({
+    this.roadFactor = 1.3,
+    this.feeBase = 80,
+    this.feePerKm = 25,
+    this.extraShopFee = 60,
+    this.maxShops = 2,
+    this.maxShopGapKm = 2,
+    this.parcelOn = true,
+    this.parcelBase = 80,
+    this.parcelPerKm = 25,
+    this.errandOn = true,
+    this.errandBase = 80,
+    this.errandPerKm = 25,
+    this.errandServiceFee = 30,
+    this.errandMax = 3000,
+    this.errandAdvanceOver = 1000,
+    this.loaded = false,
+  });
+  static const defaults = Rates();
+
+  final num roadFactor, feeBase, feePerKm, extraShopFee, maxShopGapKm;
+  final int maxShops;
+  final bool parcelOn, errandOn;
+  final num parcelBase, parcelPerKm, errandBase, errandPerKm, errandServiceFee, errandMax, errandAdvanceOver;
+
+  /// False until the v2.0 database update adds the columns.
+  final bool loaded;
+
+  factory Rates.fromJson(Map<String, dynamic> j) {
+    if (!j.containsKey('fee_base')) return defaults;
+    return Rates(
+      roadFactor: _n(j['road_factor']),
+      feeBase: _n(j['fee_base']),
+      feePerKm: _n(j['fee_per_km']),
+      extraShopFee: _n(j['extra_shop_fee']),
+      maxShops: (j['max_shops'] as num).toInt(),
+      maxShopGapKm: _n(j['max_shop_gap_km']),
+      parcelOn: j['parcel_on'] as bool,
+      parcelBase: _n(j['parcel_base']),
+      parcelPerKm: _n(j['parcel_per_km']),
+      errandOn: j['errand_on'] as bool,
+      errandBase: _n(j['errand_base']),
+      errandPerKm: _n(j['errand_per_km']),
+      errandServiceFee: _n(j['errand_service_fee']),
+      errandMax: _n(j['errand_max']),
+      errandAdvanceOver: _n(j['errand_advance_over']),
+      loaded: true,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'road_factor': roadFactor,
+    'fee_base': feeBase,
+    'fee_per_km': feePerKm,
+    'extra_shop_fee': extraShopFee,
+    'max_shops': maxShops,
+    'max_shop_gap_km': maxShopGapKm,
+    'parcel_on': parcelOn,
+    'parcel_base': parcelBase,
+    'parcel_per_km': parcelPerKm,
+    'errand_on': errandOn,
+    'errand_base': errandBase,
+    'errand_per_km': errandPerKm,
+    'errand_service_fee': errandServiceFee,
+    'errand_max': errandMax,
+    'errand_advance_over': errandAdvanceOver,
+  };
+}
+
+/// What the rider earns (`rider_rates`, admin only).
+class RiderRates {
+  const RiderRates({this.perOrder = 40, this.perKm = 15, this.extraShop = 20});
+  final num perOrder, perKm, extraShop;
+
+  factory RiderRates.fromJson(Map<String, dynamic> j) =>
+      RiderRates(perOrder: _n(j['per_order']), perKm: _n(j['per_km']), extraShop: _n(j['extra_shop']));
+
+  Map<String, Object?> toJson() => {'per_order': perOrder, 'per_km': perKm, 'extra_shop': extraShop};
+}
+
+/// One example on the Rates page: what the customer pays, what the rider gets, what is left.
+class RatePreview {
+  const RatePreview({required this.fee, required this.rider});
+  final num fee;
+  final num rider;
+  num get left => fee - rider;
+  factory RatePreview.fromJson(Map<String, dynamic> j) => RatePreview(fee: _n(j['fee']), rider: _n(j['rider']));
+}
+
+/// `location_check`: inside the city circle or not, and the straight distance from the office.
+class LocationCheck {
+  const LocationCheck({required this.ok, this.distanceKm, this.radiusKm, this.reason});
+  final bool ok;
+  final num? distanceKm;
+  final num? radiusKm;
+  final String? reason;
+  factory LocationCheck.fromJson(Map<String, dynamic> j) => LocationCheck(
+    ok: j['ok'] == true,
+    distanceKm: _nn(j['distance_km']),
+    radiusKm: _nn(j['radius_km']),
+    reason: j['reason'] as String?,
   );
 }
 
@@ -198,8 +310,23 @@ class Restaurant {
     required this.isActive,
     required this.sortOrder,
     this.storeTypeId,
+    this.lat,
+    this.lng,
+    this.radiusKm,
+    this.extraFee = 0,
   });
   final String? storeTypeId;
+
+  /// The shop's pin (v2.0). Null: the office location is used.
+  final double? lat;
+  final double? lng;
+
+  /// How far it delivers. Null: the city radius.
+  final num? radiusKm;
+
+  /// Added to its delivery fee, for shops far from the office.
+  final num extraFee;
+  bool get hasPin => lat != null && lng != null;
   final String id;
   final String name;
   final String? phone;
@@ -223,6 +350,10 @@ class Restaurant {
     isOpen,
     isActive,
     sortOrder,
+    lat,
+    lng,
+    radiusKm,
+    extraFee,
   ];
 
   factory Restaurant.fromJson(Map<String, dynamic> j) => Restaurant(
@@ -237,6 +368,10 @@ class Restaurant {
     isActive: j['is_active'] as bool,
     sortOrder: (j['sort_order'] as int?) ?? 0,
     storeTypeId: j['store_type_id'] as String?,
+    lat: j['lat'] == null ? null : _d(j['lat']),
+    lng: j['lng'] == null ? null : _d(j['lng']),
+    radiusKm: _nn(j['radius_km']),
+    extraFee: _nn(j['extra_fee']) ?? 0,
   );
 }
 

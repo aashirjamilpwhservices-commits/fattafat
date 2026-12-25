@@ -50,7 +50,7 @@ class _LocationPicker extends ConsumerStatefulWidget {
 }
 
 class _LocationPickerState extends ConsumerState<_LocationPicker> {
-  final _map = MapController();
+  final _map = VectorMapController();
   final _search = TextEditingController();
   // One focus node for the life of the picker, so a smaller window (keyboard) never recreates the field.
   final _searchFocus = FocusNode();
@@ -66,7 +66,6 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
   bool _quoteFailed = false;
   bool _locating = false;
   String? _locMessage;
-  bool _tilesFailed = false;
   bool _searching = false;
   String? _searchMessage;
   List<FoundPlace> _results = const [];
@@ -100,8 +99,9 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
     super.dispose();
   }
 
-  void _moved(MapCamera camera, bool _) {
-    _center = camera.center;
+  void _moved(LatLng center) {
+    if (center == _center) return;
+    _center = center;
     _seq++;
     _quoteTimer?.cancel();
     _lookupTimer?.cancel();
@@ -119,7 +119,9 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
     _quoteTimer = Timer(Motion.slow, () async {
       setState(() => _quoting = true);
       try {
-        final q = await ref.read(locationRepoProvider).quote(p.latitude, p.longitude);
+        // v2.0: the picker only checks the city circle; each shop has its own fee and radius.
+        final c = await ref.read(locationRepoProvider).check(p.latitude, p.longitude);
+        final q = DeliveryQuote(ok: c.ok, reason: c.reason, distanceKm: c.distanceKm, radiusKm: c.radiusKm);
         if (mounted && seq == _seq) {
           setState(() {
             _quote = q;
@@ -163,9 +165,9 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
   }
 
   void _goTo(LatLng p, {double zoom = MapConfig.zoomPick}) {
-    try {
-      _map.move(p, zoom);
-    } catch (_) {
+    if (_map.center != null) {
+      _map.moveTo(p, zoom: zoom);
+    } else {
       // The map isn't ready yet; use the point directly.
       _center = p;
       _seq++;
@@ -270,29 +272,15 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
 
     final map = Stack(
       children: [
-        FlutterMap(
-          mapController: _map,
-          options: MapOptions(
-            initialCenter: _center,
-            initialZoom: widget.initial == null ? MapConfig.zoomArea + 1 : MapConfig.zoomPick,
-            minZoom: MapConfig.minZoom,
-            maxZoom: MapConfig.maxZoom,
-            backgroundColor: AppColors.surfaceDim,
-            interactionOptions: mapGestures,
-            onPositionChanged: _moved,
-          ),
-          children: [
-            OsmTiles(
-              onError: () {
-                if (!_tilesFailed && mounted) setState(() => _tilesFailed = true);
-              },
-            ),
-            DeliveryCircle(center: hub, radiusKm: s.radiusKm),
-          ],
+        VectorMap(
+          overlay: const MapCenterPin(),
+          center: _center,
+          zoom: widget.initial == null ? MapConfig.zoomArea + 1 : MapConfig.zoomPick,
+          controller: _map,
+          circles: [MapCircle(hub, s.radiusKm)],
+          onMove: _moved,
+          callNumber: ref.watch(contactNumberProvider),
         ),
-        const CenterPin(),
-        // Outside the map widget, which hides its children from screen readers.
-        const OsmCredit(),
         Positioned(
           left: Space.m,
           right: Space.m,
@@ -383,9 +371,9 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
             style: AppText.bodySmall,
             color: bad ? AppColors.primary : AppColors.textMuted,
           ),
-          if (_tilesFailed || _locMessage != null || _searchMessage != null) ...[
+          if (_locMessage != null || _searchMessage != null) ...[
             const SizedBox(height: Space.m),
-            InfoBanner(text: _locMessage ?? _searchMessage ?? S.mapUnavailable, icon: AppIcons.info),
+            InfoBanner(text: _locMessage ?? _searchMessage!, icon: AppIcons.info),
           ],
           const SizedBox(height: Space.l),
           Wrap(

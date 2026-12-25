@@ -39,6 +39,7 @@ abstract final class AppIcons {
   static const IconData menuBook = Symbols.menu_book_rounded;
   static const IconData dashboard = Symbols.dashboard_rounded;
   static const IconData areas = Symbols.pin_drop_rounded;
+  static const IconData rates = Symbols.price_change_rounded;
   static const IconData settings = Symbols.settings_rounded;
   static const IconData people = Symbols.group_rounded;
   static const IconData reports = Symbols.bar_chart_rounded;

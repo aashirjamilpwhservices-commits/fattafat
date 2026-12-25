@@ -422,7 +422,7 @@ abstract final class S {
   static const setupTitle = 'Finish setting up';
   static String setupProgress(int done, int all) => '$done of $all done';
   static const setupHub = 'Set the start point on the map';
-  static const setupFees = 'Set delivery fees';
+  static const setupFees = 'Check delivery rates';
   static const setupShop = 'Add your first shop';
   static const setupItem = 'Add your first item';
   static const setupPhotos = 'Add photos';
@@ -492,17 +492,20 @@ abstract final class S {
   static const findingAddress = 'Finding the address';
   static const addressUnknown = 'Address not found. You can type it at checkout.';
   static const checkingDelivery = 'Checking delivery';
+  static const mapDidntLoad = "The map didn't load";
+  static const mapCtrlScroll = 'Use Ctrl + scroll to zoom the map';
+  static const mapCmdScroll = 'Use ⌘ + scroll to zoom the map';
+  static const mapTwoFingers = 'Use two fingers to move the map';
+  static const insideArea = 'Inside the delivery area. Each shop shows its own fee.';
   static String deliveryHere(String km, String fee) => '$km km away, delivery $fee';
   static String outOfRange(String radius, String km) =>
       'Sorry, we deliver within $radius km today. You are $km km away.';
   static const locationRequired = 'Please set your location on the map.';
   static const locationPermissionHelp = "We couldn't get your location. You can move the map to your home instead.";
-  static const mapUnavailable = "The map isn't loading. Use your current location, then type your address.";
   static String deliveryFeeIs(String fee) => 'Delivery $fee';
   static const mapLabel = 'Map';
   static const deliveryPin = 'Delivery pin';
   static const hubPin = 'Start point';
-  static const openStreetMapCredit = 'Map data from OpenStreetMap contributors. Opens the copyright page.';
   static const setLocationForFee = 'Set your location to see the delivery fee';
   static const setLocationMid = 'Set location';
 
@@ -999,4 +1002,66 @@ abstract final class S {
   static String repeatCustomersLine(int n) => n == 1 ? '1 repeat customer' : '$n repeat customers';
   static const noDelivered = 'No delivered orders in this date range';
   static const restaurant = 'Shop';
+
+  // ---------- v2.0: Rates ----------
+  static const navRates = 'Rates';
+  static const ratesTitle = 'Rates';
+  static const ratesNewOnly = 'New rates count for new orders only.';
+  static const ratesShops = 'Delivery from shops';
+  static const ratesRider = 'Rider pay';
+  static const ratesParcel = 'Send a parcel';
+  static const ratesErrand = 'Buy for me';
+  static const ratesBaseFee = 'Base fee';
+  static const ratesPerKm = 'Per km';
+  static const ratesShopToCustomer = 'Shop to customer';
+  static const ratesSecondShop = 'Second shop';
+  static const ratesEachExtraShopHelp = 'For each extra shop';
+  static const ratesMaxShops = 'Most shops in one order';
+  static const ratesMaxGap = 'Most distance between shops';
+  static const ratesRoad = 'Road distance';
+  static const ratesRoadHelp = 'Straight line x this';
+  static const ratesEachOrder = 'Each order';
+  static const ratesWholeTrip = 'Whole trip from the office';
+  static const ratesEachExtraShop = 'Each extra shop';
+  static const ratesServiceFee = 'Service fee';
+  static const ratesMostForItems = 'Most for items';
+  static const ratesPaidFirstAbove = 'Paid first above';
+  static const ratesParcelOn = 'Customers can send a parcel';
+  static const ratesErrandOn = 'Customers can use Buy for me';
+  static const ratesServiceOffHelp = 'Off: its slide and tile leave Home, and nobody can order it.';
+  static const ratesExamples = 'Examples';
+  static const ratesExamplesHelp = 'With the rates you typed';
+  static const ratesCustomerPays = 'Customer pays';
+  static const ratesRiderGets = 'Rider gets';
+  static const ratesLeft = 'Left';
+  static const ratesLoss = 'Loss';
+  static const ratesExampleWorking = 'Working out the example';
+  static const ratesSaved = 'Rates saved. New orders use them.';
+  static const ratesOpen = 'Rates';
+  static String ratesNear(String office, String customer) => 'Near: office $office km, customer $customer km';
+  static String ratesMiddle(String office, String customer) => 'Middle: office $office km, customer $customer km';
+  static String ratesFar(String office, String customer) => 'Far shop: office $office km, customer $customer km';
+  static String ratesParcelExample(String km) => 'Parcel: office to pickup 1.3 km, trip $km km';
+  static String ratesErrandExample(String km) => 'Buy for me: trip $km km';
+  static const enterRupees = 'Enter an amount from 0 to 100,000';
+  static const enterAmountAboveZero = 'Enter an amount from 1 to 100,000';
+  static const enterRoadFactor = 'Enter a number from 1 to 3, like 1.3';
+  static const enterMaxShops = 'Enter a number from 1 to 5';
+  static const enterGapKm = 'Enter km from 0.1 to 50';
+
+  // ---------- v2.0: shop location ----------
+  static const shopLocation = 'Location';
+  static const shopLocationHelp =
+      'Tap the map or drag it to put the pin on the shop. The circle shows where it delivers.';
+  static const shopRadius = 'Delivers up to (km)';
+  static String shopRadiusHelp(String km) => 'Empty: the city radius, $km km';
+  static const shopExtraFee = 'Extra delivery fee';
+  static const shopExtraFeeHelp = 'For shops far from the office';
+  static String shopRoadToOffice(String km) => 'About $km km by road from the office';
+  static const shopLocationNotSet = 'Location not set';
+  static const shopNoPinHelp = 'Without a pin the office location is used.';
+  static const shopOutsideCity = 'This pin is outside the city circle. Customers there can\'t order.';
+  static const shopClearPin = 'Remove pin';
+  static const shopSetPin = 'Put the pin here';
+  static const enterRadius = 'Enter km from 0.1 to 50, or leave it empty';
 }
