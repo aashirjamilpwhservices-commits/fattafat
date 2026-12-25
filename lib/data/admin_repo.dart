@@ -248,6 +248,20 @@ class AdminRepo {
 
   Future<void> deleteItem(String id) => supa.from('menu_items').delete().eq('id', id);
 
+  /// Checks (apply false) or saves (apply true) items from a file through import_items: new
+  /// items become drafts, the same category and name changes only the price, wrong rows are skipped.
+  Future<ImportResult> importItems(String shopId, List<Map<String, String>> rows, {required bool apply}) async {
+    final res = await supa.rpc('import_items', params: {'p_shop_id': shopId, 'p_rows': rows, 'p_apply': apply});
+    return ImportResult.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  /// Makes draft items live; returns how many changed (v2.0).
+  Future<int> publishItems(List<String> ids) async {
+    if (ids.isEmpty) return 0;
+    final n = await supa.rpc('publish_items', params: {'p_ids': ids});
+    return (n as num?)?.toInt() ?? 0;
+  }
+
   /// Writes sort_order 0..n-1 in the given order.
   Future<void> reorder(String table, List<String> ids) async {
     for (var i = 0; i < ids.length; i++) {
@@ -312,9 +326,16 @@ class AdminRepo {
     int limit = 200,
     String? search,
     String? shopId,
+    String? kind,
   }) async {
     var q = supa.from('orders').select(_orderSelect);
     if (status != null) q = q.eq('status', status.db);
+    // v2.0 kind filter: phone orders by where they came from, the rest by kind.
+    if (kind == 'phone') {
+      q = q.eq('source', 'phone');
+    } else if (kind != null) {
+      q = q.eq('kind', kind);
+    }
     final f = search == null ? null : orderSearchFilter(search);
     final shop = shopId == null ? null : await _shopOrdersFilter(shopId);
     // Both: one expression, so the shop and the search must both match.
@@ -390,6 +411,97 @@ class AdminRepo {
       }
       rethrow;
     }
+  }
+
+  /// Runs an admin database function. Returns null when done, or the first of [codes] in the
+  /// refusal; anything else is thrown.
+  Future<String?> _rpcCode(String fn, Map<String, dynamic> params, List<String> codes) async {
+    try {
+      await supa.rpc(fn, params: params);
+      return null;
+    } on PostgrestException catch (e) {
+      for (final c in codes) {
+        if (e.message.contains(c)) return c;
+      }
+      rethrow;
+    }
+  }
+
+  // ---- v2.0 rider link and errand money (sections 7 and 9)
+
+  /// The order's rider link, or null before one is made.
+  Future<RiderLink?> riderLink(String orderId) async {
+    final row = await supa
+        .from('rider_links')
+        .select('token, rider_name, rider_phone')
+        .eq('order_id', orderId)
+        .maybeSingle();
+    return row == null ? null : RiderLink.fromJson(row);
+  }
+
+  /// Riders used before, newest first, for the name and phone suggestions.
+  Future<List<({String name, String phone})>> recentRiders() async {
+    final rows = await supa
+        .from('rider_links')
+        .select('rider_name, rider_phone')
+        .order('created_at', ascending: false)
+        .limit(100);
+    final seen = <String>{};
+    return [
+      for (final r in rows)
+        if (seen.add(r['rider_phone'] as String)) (name: r['rider_name'] as String, phone: r['rider_phone'] as String),
+    ];
+  }
+
+  /// Makes the link, or keeps it for the same rider. A new rider stops the old link. Returns the
+  /// token, or throws [AdminCodeException] with NOT_CONFIRMED, ADVANCE_NOT_PAID or MISSING_DETAILS.
+  Future<String> makeRiderLink(String orderId, String name, String phone) async {
+    try {
+      final res = await supa.rpc('make_rider_link', params: {'p_order_id': orderId, 'p_name': name, 'p_phone': phone});
+      return res as String;
+    } on PostgrestException catch (e) {
+      for (final c in const ['NOT_CONFIRMED', 'ADVANCE_NOT_PAID', 'MISSING_DETAILS']) {
+        if (e.message.contains(c)) throw AdminCodeException(c);
+      }
+      rethrow;
+    }
+  }
+
+  /// The customer agreed to spend more. Null, or BAD_AMOUNT, AMOUNT_TOO_HIGH, NOT_ALLOWED.
+  Future<String?> setGoodsLimit(String orderId, num limit) => _rpcCode(
+    'set_goods_limit',
+    {'p_order_id': orderId, 'p_limit': limit},
+    const ['BAD_AMOUNT', 'AMOUNT_TOO_HIGH', 'NOT_ALLOWED'],
+  );
+
+  /// Payment first arrived. Null, or ADVANCE_TOO_LOW, BAD_AMOUNT.
+  Future<String?> setAdvancePaid(String orderId, num amount) => _rpcCode(
+    'set_advance_paid',
+    {'p_order_id': orderId, 'p_amount': amount},
+    const ['ADVANCE_TOO_LOW', 'BAD_AMOUNT'],
+  );
+
+  /// The price on the receipt. Null, or ADVANCE_NOT_PAID, BAD_AMOUNT, OVER_LIMIT, NOT_ALLOWED.
+  Future<String?> setGoodsCost(String orderId, num amount) => _rpcCode(
+    'set_goods_cost',
+    {'p_order_id': orderId, 'p_amount': amount},
+    const ['ADVANCE_NOT_PAID', 'BAD_AMOUNT', 'OVER_LIMIT', 'NOT_ALLOWED'],
+  );
+
+  /// Is this number asked to pay first for Buy for me?
+  Future<bool> advanceOnly(String phone) async {
+    final row = await supa.from('customer_flags').select('errand_advance_only').eq('phone', phone).maybeSingle();
+    return row?['errand_advance_only'] == true;
+  }
+
+  Future<void> setAdvanceOnly(String phone, bool on) async {
+    await supa.from('customer_flags').upsert({'phone': phone, 'errand_advance_only': on});
+  }
+
+  /// "The customer didn't take it": cancels the order and saves what was lost.
+  Future<void> customerDidntTake(String orderId, {required String reason, required num loss}) async {
+    await saveOrderAdmin(orderId, {'loss': loss});
+    await setStatus(orderId, OrderStatus.cancelled, cancelReason: reason);
   }
 
   Future<void> saveOrderAdmin(String orderId, Map<String, dynamic> values) async {
@@ -492,6 +604,17 @@ class AdminRepo {
     return rows.map(CustomerStat.fromJson).toList();
   }
 }
+
+class AdminCodeException implements Exception {
+  const AdminCodeException(this.code);
+  final String code;
+}
+
+/// The rider link of one order, or null.
+final riderLinkProvider = FutureProvider.autoDispose.family<RiderLink?, String>((ref, id) {
+  ref.watch(liveOrdersProvider);
+  return ref.read(adminRepoProvider).riderLink(id);
+});
 
 final adminRepoProvider = Provider((ref) => const AdminRepo());
 

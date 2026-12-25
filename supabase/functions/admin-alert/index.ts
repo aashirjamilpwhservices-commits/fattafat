@@ -57,7 +57,7 @@ async function alertFor(event: string, orderId: string | null): Promise<Alert | 
   }
   if (!orderId) return null;
   const rows = await rest(
-    `orders?id=eq.${encodeURIComponent(orderId)}&select=id,order_number,restaurant_name,total,order_items(quantity)`,
+    `orders?id=eq.${encodeURIComponent(orderId)}&select=id,order_number,restaurant_name,total,kind,order_items(quantity)`,
   );
   const o = rows?.[0];
   if (!o) return null;
@@ -67,6 +67,9 @@ async function alertFor(event: string, orderId: string | null): Promise<Alert | 
     case "new_order": {
       const n = (o.order_items ?? []).reduce((s: number, i: { quantity: number }) => s + (i.quantity ?? 0), 0);
       const items = n === 1 ? "1 item" : `${n} items`;
+      // v2.0: a parcel or an errand says so; no name, phone or address on a locked screen.
+      if (o.kind === "parcel") return { title: `New parcel ${o.order_number}`, body: `Rider fee ${rs(Number(o.total))}`, tag, path };
+      if (o.kind === "errand") return { title: `New errand ${o.order_number}`, body: "Buy for me", tag, path };
       return { title: `New order ${o.order_number}`, body: `${o.restaurant_name}, ${items}, ${rs(Number(o.total))}`, tag, path };
     }
     case "customer_cancelled":

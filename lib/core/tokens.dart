@@ -103,6 +103,7 @@ abstract final class Space {
 abstract final class Radii {
   static const double input = 12;
   static const double smallImage = 12;
+  static const smallImageAll = BorderRadius.all(Radius.circular(smallImage));
   static const double card = 16;
   static const double dialog = 24;
   static const double hero = 24;
@@ -179,6 +180,12 @@ abstract final class Sizes {
   static const double cartPanelWidth = 360;
   static const double floatingBarWidth = 400;
 
+  /// The floating Call button on phone pages (v2.0 section 8).
+  static const double callFab = 56;
+
+  /// Items from a file: the preview table (v2.0 section 9).
+  static const double importDialogWidth = 1100;
+
   /// The new order banner that floats over admin pages.
   static const double bannerMaxWidth = 640;
 
@@ -252,6 +259,9 @@ abstract final class Sizes {
   static const double pickCardWidth = 220;
   static const double pickImage = 120;
   static const double itemSheetImage = 200;
+
+  /// The errand receipt photo on tracking and admin (v2.0).
+  static const double receiptThumb = 160;
   static const double footerColumn = 200;
   static const double footerFiveColumns = 1000;
 

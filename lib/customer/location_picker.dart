@@ -16,14 +16,19 @@ import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/layout.dart';
 import '../widgets/osm_map.dart';
+import 'call_us.dart';
 import 'location_text.dart';
 
 /// Full-screen page on phones, a dialog on larger screens.
-Future<DeliveryLocation?> showLocationPicker(BuildContext context, {DeliveryLocation? initial}) {
+/// [title] names what is being placed, such as the pickup point; default "Your location".
+Future<DeliveryLocation?> showLocationPicker(BuildContext context, {DeliveryLocation? initial, String? title}) {
   final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
   if (!wide) {
     return Navigator.of(context, rootNavigator: true).push<DeliveryLocation>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _LocationPicker(initial: initial, asPage: true)),
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _LocationPicker(initial: initial, asPage: true, title: title),
+      ),
     );
   }
   return showDialog<DeliveryLocation>(
@@ -34,16 +39,17 @@ Future<DeliveryLocation?> showLocationPicker(BuildContext context, {DeliveryLoca
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Sizes.readingMaxWidth + Space.xxxl, maxHeight: 720),
-        child: _LocationPicker(initial: initial, asPage: false),
+        child: _LocationPicker(initial: initial, asPage: false, title: title),
       ),
     ),
   );
 }
 
 class _LocationPicker extends ConsumerStatefulWidget {
-  const _LocationPicker({required this.initial, required this.asPage});
+  const _LocationPicker({required this.initial, required this.asPage, this.title});
   final DeliveryLocation? initial;
   final bool asPage;
+  final String? title;
 
   @override
   ConsumerState<_LocationPicker> createState() => _LocationPickerState();
@@ -279,7 +285,7 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
           controller: _map,
           circles: [MapCircle(hub, s.radiusKm)],
           onMove: _moved,
-          callNumber: ref.watch(contactNumberProvider),
+          onCall: () => callUs(context),
         ),
         Positioned(
           left: Space.m,
@@ -292,9 +298,10 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
               shape: const StadiumBorder(),
               elevation: Shadows.elevation,
               shadowColor: AppColors.shadow,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
-                child: Text(S.moveMapHint, style: AppText.label),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
+                // A pick-up or a shop is not "your home".
+                child: Text(widget.title == null ? S.moveMapHint : S.moveMapHintPlace, style: AppText.label),
               ),
             ),
           ),
@@ -341,7 +348,8 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
     } else if (_quoteFailed) {
       status = S.loadError;
     } else if (_quote != null) {
-      status = quoteMessage(_quote!, s);
+      // A pick-up or a shop: inside our area is all that matters, not a delivery fee.
+      status = widget.title != null && _quote!.ok ? S.insideOurArea : quoteMessage(_quote!, s);
     } else {
       status = S.checkingDelivery;
     }
@@ -425,7 +433,7 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
     if (widget.asPage) {
       return Scaffold(
         appBar: AppBar(
-          title: const Text(S.locationTitle, style: AppText.title),
+          title: Text(widget.title ?? S.locationTitle, style: AppText.title),
           leading: IconButton(
             icon: const Icon(AppIcons.close),
             tooltip: S.close,
@@ -442,7 +450,7 @@ class _LocationPickerState extends ConsumerState<_LocationPicker> {
           padding: const EdgeInsets.fromLTRB(Space.xl, Space.l, Space.s, 0),
           child: Row(
             children: [
-              const Expanded(child: Text(S.locationTitle, style: AppText.headline)),
+              Expanded(child: Text(widget.title ?? S.locationTitle, style: AppText.headline)),
               IconButton(
                 icon: const Icon(AppIcons.close),
                 tooltip: S.close,

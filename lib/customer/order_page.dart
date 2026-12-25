@@ -7,7 +7,6 @@ import 'package:uuid/uuid.dart';
 
 import '../core/formatters.dart';
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart';
@@ -24,8 +23,10 @@ import '../widgets/states.dart';
 import '../widgets/store_banner.dart';
 import 'cart_view.dart';
 import 'crumbs.dart';
+import 'order_parts.dart';
 import 'location_bar.dart';
 import 'order_alerts.dart';
+import 'call_us.dart';
 
 /// Field limits match create_order.
 const _maxName = 80, _maxAddress = 300, _maxLandmark = 150, _maxNote = 300;
@@ -331,7 +332,6 @@ class _OrderPageState extends ConsumerState<OrderPage> {
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
-    final phone = ref.watch(contactNumberProvider);
     final loc = ref.watch(deliveryLocationProvider);
     final quoteAsync = ref.watch(cartQuoteProvider);
     final quote = quoteAsync.value;
@@ -408,7 +408,7 @@ class _OrderPageState extends ConsumerState<OrderPage> {
             ],
             button,
             const SizedBox(height: Space.xs),
-            _HelpLine(onCall: () => callNumber(phone)),
+            HelpLine(onCall: () => callUs(context)),
           ],
         ),
         children: [
@@ -452,7 +452,7 @@ class _OrderPageState extends ConsumerState<OrderPage> {
                 Focus(
                   focusNode: _focus[_F.location],
                   includeSemantics: false,
-                  child: _DeliverTo(location: loc, error: locError != null, onChange: _changeLocation),
+                  child: DeliverToCard(location: loc, error: locError != null, onChange: _changeLocation),
                 ),
                 if (locError != null) ...[
                   const SizedBox(height: Space.xs),
@@ -542,7 +542,7 @@ class _OrderPageState extends ConsumerState<OrderPage> {
                   ),
                 ],
                 const SizedBox(height: Space.s),
-                _SwitchRow(
+                SwitchRow(
                   label: S.forSomeoneElse,
                   value: _forOther,
                   onChanged: (v) {
@@ -621,11 +621,15 @@ class _OrderPageState extends ConsumerState<OrderPage> {
                         ? Wrap(
                             spacing: Space.s,
                             children: [
-                              AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
+                              AppButton.tonal(
+                                label: S.call,
+                                icon: AppIcons.call,
+                                onPressed: () => callUs(context, screen: CallScreen.error),
+                              ),
                               AppButton.tonal(
                                 label: S.whatsapp,
                                 icon: AppIcons.whatsapp,
-                                onPressed: () => whatsappNumber(phone),
+                                onPressed: () => whatsappUs(context, screen: CallScreen.error),
                               ),
                             ],
                           )
@@ -633,6 +637,8 @@ class _OrderPageState extends ConsumerState<OrderPage> {
                         ? null
                         : AppButton.tonal(label: _banner!.action!, onPressed: () => context.go(_banner!.route!)),
                   ),
+                  // A refused order can still be placed by phone (v2.0 section 8).
+                  if (!_banner!.contact && !_priceSeen) ...[const SizedBox(height: Space.xs), const OrderByPhone()],
                 ],
               ],
             ),
@@ -641,77 +647,4 @@ class _OrderPageState extends ConsumerState<OrderPage> {
       ),
     );
   }
-}
-
-/// The saved location as one card with Change, or a button to set one.
-class _DeliverTo extends StatelessWidget {
-  const _DeliverTo({required this.location, required this.error, required this.onChange});
-  final DeliveryLocation? location;
-  final bool error;
-  final VoidCallback onChange;
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = location;
-    if (loc == null) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: AppButton.outlined(label: S.setYourLocation, icon: AppIcons.locationOn, onPressed: onChange),
-      );
-    }
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(Space.l, Space.xs, Space.s, Space.xs),
-      borderColor: error ? AppColors.primary : AppColors.divider,
-      child: Row(
-        children: [
-          const Icon(AppIcons.locationOn, fill: 1, color: AppColors.primary, size: Sizes.iconSmall),
-          const SizedBox(width: Space.m),
-          Expanded(
-            child: Text(placeName(loc), style: AppText.label, maxLines: 2, overflow: TextOverflow.ellipsis),
-          ),
-          AppButton.text(label: S.change, onPressed: onChange),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Need help? Call us" under Place order.
-class _HelpLine extends StatelessWidget {
-  const _HelpLine({required this.onCall});
-  final VoidCallback onCall;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Text(S.needHelpShort, style: AppText.bodySmall.copyWith(color: AppColors.textMuted)),
-      AppButton.text(label: S.callUs, onPressed: onCall),
-    ],
-  );
-}
-
-/// A label with a switch, as one 48 px row that toggles on a tap anywhere.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({required this.label, required this.value, required this.onChanged});
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: InkWell(
-      borderRadius: Radii.inputAll,
-      onTap: () => onChanged(!value),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Sizes.touch),
-        child: Row(
-          children: [
-            Expanded(child: Text(label, style: AppText.label)),
-            Switch(value: value, onChanged: onChanged),
-          ],
-        ),
-      ),
-    ),
-  );
 }

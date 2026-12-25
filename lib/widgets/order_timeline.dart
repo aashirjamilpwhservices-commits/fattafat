@@ -13,9 +13,12 @@ class TimelineStep {
 
 /// Vertical steps with the time under each finished step.
 class OrderTimeline extends StatelessWidget {
-  const OrderTimeline({super.key, required this.current, required this.times});
+  const OrderTimeline({super.key, required this.current, required this.times, this.kind = 'shop'});
 
   final OrderStatus current;
+
+  /// shop, parcel or errand: picks the words for each step.
+  final String kind;
 
   /// Times for placed, confirmed, out for delivery and delivered.
   final Map<OrderStatus, DateTime?> times;
@@ -36,6 +39,7 @@ class OrderTimeline extends StatelessWidget {
             isLast: i == steps.length - 1,
             nextDone: i + 1 <= currentIndex,
             time: times[steps[i]],
+            label: steps[i].labelFor(kind),
           ),
       ],
     );
@@ -50,8 +54,10 @@ class _StepRow extends StatelessWidget {
     required this.isLast,
     required this.nextDone,
     required this.time,
+    required this.label,
   });
 
+  final String label;
   final OrderStatus status;
   final bool done;
   final bool isCurrent;
@@ -63,7 +69,7 @@ class _StepRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final dotColor = done ? status.foreground : AppColors.divider;
     return Semantics(
-      label: '${status.label}${done && time != null ? ', ${formatClock(time!)}' : ''}',
+      label: '$label${done && time != null ? ', ${formatClock(time!)}' : ''}',
       selected: isCurrent,
       excludeSemantics: true,
       child: IntrinsicHeight(
@@ -106,7 +112,7 @@ class _StepRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      status.label,
+                      label,
                       style: (isCurrent ? AppText.itemTitle : AppText.body).copyWith(
                         color: done ? AppColors.text : AppColors.textMuted,
                       ),

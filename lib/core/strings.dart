@@ -11,6 +11,9 @@ abstract final class S {
   static const whatsapp = 'WhatsApp';
   static const callUs = 'Call us';
   static const whatsappUs = 'WhatsApp us';
+  static const callToOrder = 'Call karke order karein';
+  static const callOrWhatsapp = 'Call or WhatsApp us';
+  static const orderByPhone = 'Or order by phone';
   static const tryAgain = 'Try again';
   static const cancel = 'Cancel';
   static const save = 'Save';
@@ -167,16 +170,16 @@ abstract final class S {
   static const privacyIntro = 'FattaFat saves only what it needs to deliver your order.';
   static const privacySaveTitle = 'What we save';
   static const privacySave =
-      'Your name, phone number, address, map location and your orders. If you order for someone else, their name and phone number too.';
+      'Your name, phone number, address, map location and your orders. If you order for someone else, or send a parcel, their name and phone number too. For Buy for me, the shop receipt price and its photo.';
   static const privacyWhyTitle = 'Why';
   static const privacyWhy =
       'To call you to confirm, to bring your order to the right door, and to show you your past orders. We never sell your details or send you adverts.';
   static const privacyMapTitle = 'Maps';
   static const privacyMap =
-      'The map and address search use OpenStreetMap. When you search or move the pin, the place is sent to OpenStreetMap to find the address. Your name and phone are never sent.';
+      'The map uses OpenFreeMap and OpenStreetMap, and address search uses OpenStreetMap. When you search or move the pin, the place is sent to OpenStreetMap to find the address. Your name and phone are never sent.';
   static const privacyWhoTitle = 'Who sees it';
   static const privacyWho =
-      'Our team, and the rider who brings your order. The rider gets the phone number and address, nothing more.';
+      'Our team, and the rider who brings your order. The rider gets a private link with the name, phone number and address of that one order, nothing more, and it stops working when the order is finished. Receipt photos are seen by our team, the rider and you.';
   static const privacyDeviceTitle = 'On your phone or computer';
   static const privacyDevice =
       'Your cart, location and sound setting are saved here. Clear my details in My orders removes your name, phone, address and location.';
@@ -476,6 +479,8 @@ abstract final class S {
   static const stepPlacedLine = 'We will call you soon to confirm';
   static const stepConfirmedLine = 'The shop is getting it ready';
   static const stepOutLine = 'On the way to you';
+  static const stepRiderOnWayToPickup = 'The rider is going to pick it up';
+  static const stepRiderShopping = 'The rider is buying your items';
 
   // Location
   static const deliverTo = 'Deliver to';
@@ -486,6 +491,8 @@ abstract final class S {
   static const pinnedLocation = 'Pinned location';
   static const locationTitle = 'Set your location';
   static const moveMapHint = 'Move the map so the pin is on your home';
+  static const moveMapHintPlace = 'Move the map so the pin is on the place';
+  static const insideOurArea = 'Inside our area.';
   static const useMyLocation = 'Use my current location';
   static const searchPlace = 'Search for a place';
   static const searchHint = 'Street, mosque, school or area';
@@ -645,8 +652,15 @@ abstract final class S {
 
   // The new order banner: shown once, gone after 8 seconds.
   static String ordersWaiting(int n) => n == 1 ? '1 order waiting' : '$n orders waiting';
-  static String newOrderBanner(String number, int waiting) =>
-      waiting <= 1 ? 'New order $number' : 'New order $number. ${ordersWaiting(waiting)}';
+  static String newOrderBanner(String number, int waiting, {String kind = 'shop'}) {
+    final what = switch (kind) {
+      'parcel' => 'New parcel',
+      'errand' => 'New errand',
+      _ => 'New order',
+    };
+    return waiting <= 1 ? '$what $number' : '$what $number. ${ordersWaiting(waiting)}';
+  }
+
   static String newOrdersBanner(int fresh, int waiting) => '$fresh new orders. ${ordersWaiting(waiting)}';
 
   // Settings: one more tone for a new order nobody opened.
@@ -1164,4 +1178,238 @@ abstract final class S {
   static String feeShopPart(String fee) => 'Shop extra $fee';
   static String feeExtraShopPart(String fee) => 'Second shop $fee';
   static const feeSetByHand = 'Set by hand';
+
+  // ---- v2.0 Rider bulao (section 6)
+  static const riderTitle = 'Rider bulao';
+
+  // Admin item form (v2.0)
+  static const oldPrice = 'Old price';
+  static const oldPriceHelp = 'Shown crossed out. The item is then in Deals.';
+  static const oldPriceAbove = 'The old price must be more than the price';
+  static const itemLive = 'Live';
+  static const itemLiveHelp = 'Customers can see and order it.';
+  static const itemDraftHelp = 'Draft: saved, but customers don\'t see it.';
+  static const draftFilter = 'Drafts';
+  static const draftBadge = 'Draft';
+  static String publishCount(int n) => n == 0 ? 'Publish' : (n == 1 ? 'Publish 1 item' : 'Publish $n items');
+  static String selectAllDrafts(int n) => n == 1 ? 'Select the draft' : 'Select all $n drafts';
+  static String itemsPublished(int n) => n == 1 ? '1 item is live' : '$n items are live';
+  static String selectNamed(String n) => 'Select $n';
+
+  // Items from a file (v2.0 section 9)
+  static const addFromFile = 'Add from a file';
+  static const addFromFileTitle = 'Add items from a file';
+  static String addFromFileFor(String shop) => 'Add items to $shop from a file';
+  static const fileHelp =
+      'A CSV file with the headings category, name and price. Unit and description can be added too. New items are saved as drafts, so customers don\'t see them until you publish them.';
+  static const downloadSample = 'Download sample';
+  static const chooseCsv = 'Choose a CSV file';
+  static const readingFile = 'Reading the file…';
+  static const checkingFile = 'Checking the items…';
+  static const fileEmpty = 'This file has no items.';
+  static const fileTooBig = 'This file is bigger than 2 MB. Split it into smaller files.';
+  static const fileTooManyRows = 'This file has more than 1,000 items. Split it into smaller files.';
+  static const fileNotText = 'This file couldn\'t be read. Save it as CSV and try again.';
+  static String fileMissingHeading(String h) =>
+      'The heading "$h" is missing. The first line must have category, name and price.';
+  static const saveAsCsvFirst = 'Save it as CSV first';
+  static const saveAsCsvSteps =
+      '1. In Excel, choose File, then Save As.\n2. Choose "CSV UTF-8 (Comma delimited)" and save. Then choose that file here.';
+  static const chooseAnotherFile = 'Choose another file';
+  static String importAll(int n) => 'All $n';
+  static String importNew(int n) => 'New $n';
+  static String importNewPrice(int n) => 'New price $n';
+  static String importSame(int n) => 'Same $n';
+  static String importMistakes(int n) => 'Mistakes $n';
+  static const colRow = 'Row';
+  static String rowNumber(int n) => 'Row $n';
+  static const colCategory = 'Category';
+  static const colItem = 'Item';
+  static const colPrice = 'Price';
+  static const colWhatHappens = 'What happens';
+  static const actNewPrice = 'New price';
+  static const actNewDraft = 'New item, saved as a draft';
+  static const actNewCategory = 'New item, new category';
+  static const actSame = 'No change';
+  static String importButton(int add, int price) {
+    final parts = [
+      if (add > 0) add == 1 ? 'add 1 item' : 'add $add items',
+      if (price > 0) price == 1 ? 'change 1 price' : 'change $price prices',
+    ];
+    final t = parts.join(', ');
+    return t.isEmpty ? 'Nothing to change' : '${t[0].toUpperCase()}${t.substring(1)}';
+  }
+
+  static const downloadMistakes = 'Download mistakes';
+  static const mistakeHeading = 'mistake';
+  static String mistakesSkipped(int n) =>
+      n == 1 ? '1 row with a mistake will be skipped.' : '$n rows with mistakes will be skipped.';
+  static String savedAsDrafts(int n) => n == 1 ? '1 item saved as a draft' : '$n items saved as drafts';
+  static String pricesChanged(int n) => n == 1 ? '1 price changed' : '$n prices changed';
+  static const publishAll = 'Publish all';
+  static const checkThemFirst = 'Check them first';
+  static const importNothingNew = 'No new items.';
+  static String importErr(String code) => switch (code) {
+    'NAME_MISSING' => 'The name is missing',
+    'NAME_TOO_LONG' => 'The name is too long, 80 letters at most',
+    'CATEGORY_MISSING' => 'The category is missing',
+    'CATEGORY_TOO_LONG' => 'The category is too long, 60 letters at most',
+    'PRICE_MISSING' => 'The price is missing',
+    'PRICE_WRONG' => 'The price must be a number, like 250',
+    'DESCRIPTION_TOO_LONG' => 'The description is too long, 300 letters at most',
+    'UNIT_TOO_LONG' => 'The size or pack is too long, 30 letters at most',
+    'TWICE_IN_FILE' => 'This item is in the file twice',
+    'TWICE_IN_SHOP' => 'This shop has this item twice in this category. Change one of them first',
+    _ => 'This row couldn\'t be read',
+  };
+
+  // Browser tab titles (v2.0).
+  static const tabShop = 'Shop';
+  static const tabTracking = 'Order status';
+  static String tabTitle(String page) => '$page · FattaFat';
+  static const whatIsIt = 'What is it?';
+  static const whatIsItHint = 'Documents, a bag of clothes, a box';
+  static const pickUpFrom = 'Pick up from';
+  static const pickupPoint = 'Pick-up point';
+  static const pickupAddress = 'Pick-up address';
+  static const setPickup = 'Set the pick-up point';
+  static const senderName = "Sender's name";
+  static const senderPhone = "Sender's phone";
+  static const receiverNameField = "Receiver's name";
+  static const receiverPhoneField = "Receiver's phone";
+  static const iAmSender = 'I am the sender';
+  static const iAmReceiver = 'I am the receiver';
+  static const whoPays = 'Who pays the rider?';
+  static const payerSender = 'Sender, at pick-up';
+  static const payerReceiver = 'Receiver, at delivery';
+  static const choosePayer = 'Choose who pays';
+  static const parcelRules = 'It must fit on a motorbike. No passengers, cash, jewellery, weapons or anything illegal.';
+  static const whatToBuy = 'What should we buy?';
+  static const whatToBuyHint = '2 kg sugar, 1 dozen eggs, 1 large bread';
+  static const fromWhichShop = 'From which shop?';
+  static const anyShop = 'Any shop';
+  static const chooseOnMap = 'Choose on the map';
+  static const shopOnMap = 'Shop on the map';
+  static const shopNameOptional = "Shop's name";
+  static const spendAtMost = "Don't spend more than";
+  static String spendHelp(String max, String over) => 'Up to $max. Above $over you pay for the items first.';
+  static const enterAmount = 'Enter an amount';
+  static String amountTooHigh(String max) => 'The most is $max.';
+  static const errandNotAllowed = 'Not allowed: prescription medicine, cigarettes or anything illegal.';
+  static const errandReceipt =
+      "You see the shop's receipt before you pay. If you order something and don't take it, you still owe its price.";
+  static String payFirst(String amount) =>
+      'We call you to confirm and tell you where to send $amount. The rider shops after it arrives.';
+  static const priceOnReceipt = 'Price on the receipt';
+  static String riderFeeKm(String km) => 'Rider fee, $km km';
+  static const riderFee = 'Rider fee';
+  static String youPayAtMost(String total) => 'You pay at most $total';
+  static const youPayAtMostLabel = 'You pay at most';
+  static const youPay = 'You pay';
+  static const callARider = 'Call a rider';
+  static const enterWhat = 'Say what it is';
+  static const enterWhatBuy = 'Say what we should buy';
+  static const enterSenderName = "Enter the sender's name";
+  static const enterReceiverNameShort = "Enter the receiver's name";
+  static const errServiceOff = 'This service is off right now. Please call us.';
+  static const errPickupRequired = 'Please set the pick-up point on the map.';
+  static const errPickupOutOfRange = "We don't pick up from there yet.";
+  static const errBadPickupPhone = "The sender's phone must be 11 digits, starting with 03.";
+  static const errBadAmount = 'Please enter how much we may spend.';
+  static const riderDetailsHelp = 'Who is ordering. We call this number to confirm.';
+  // Tracking words for parcels and errands
+  static const stepRiderConfirmed = 'Rider confirmed';
+  static const stepPickedUp = 'Picked up';
+  static const stepItemsBought = 'Items bought';
+  static const waitingForPayment = 'Waiting for payment';
+  static const paymentReceived = 'Payment received';
+  static const receipt = 'Receipt';
+  static const realPrice = 'Price on the receipt';
+  static const mostToSpend = 'Most to spend';
+  static const parcelLabel = 'Parcel';
+  static const errandLabel = 'Buy for me';
+
+  // ---- v2.0 the rider's link (section 7)
+  static String nPickups(int n) => n == 1 ? '1 pickup' : '$n pickups';
+  static const riderPickUp = '1. Pick up';
+  static const riderDeliver = '2. Deliver';
+  static const riderBuy = '1. Buy';
+  static const picked = 'Picked';
+  static const notPicked = 'Not picked';
+  static const map = 'Map';
+  static const notSentYet = 'Not sent yet';
+  static const sendingAgain = 'No internet. We send it when you are back online.';
+  static const collectFromCustomerLabel = 'Collect from the customer';
+  static const collectFromSenderLabel = 'Collect from the sender';
+  static const giveBackLabel = 'Give back to the customer';
+  static const nothingToCollect = 'Nothing to collect';
+  static const collectAfterBuying = 'You see what to collect after you buy the items.';
+  static const delivered = 'Delivered';
+  static const pickUpEverythingFirst = 'Pick up everything first';
+  static const buyFirst = 'Buy the items first';
+  static String didYouCollect(String a) => 'Did you collect $a?';
+  static String didYouGiveBack(String a) => 'Did you give back $a?';
+  static const didYouHandOver = 'Did you hand it over?';
+  static String yourPay(String a) => 'Your pay for this order: $a';
+  static const deliveredThanks = 'Delivered. Thank you.';
+  static String jobCancelled(String n) => 'Order $n was cancelled. You don\'t need to do anything.';
+  static const linkNotWorking = "This link isn't working. Ask the office for a new one.";
+  static const whatToBuyLabel = 'What to buy';
+  static String spendUpTo(String a) => 'Spend at most $a';
+  static const iBoughtIt = 'I bought it';
+  static const receiptPrice = 'Price on the receipt';
+  static const receiptPhoto = 'Photo of the receipt';
+  static const takePhoto = 'Take a photo';
+  static const retakePhoto = 'Take it again';
+  static const receiptPhotoFailed = "The photo didn't upload.";
+  static const savePriceOnly = 'Save the price without the photo';
+  static const addReceiptPhoto = 'Add the receipt photo';
+  static String overLimit(String a) => 'That is more than the most to spend ($a). Call the office first.';
+  static const callOffice = 'Call the office';
+  static const pickupFrom = 'From';
+  static const parcelPayerSenderLine = 'The sender pays at pick-up';
+
+  // ---- v2.0 admin: kinds, rider link, errand money (section 9)
+  static const kindShop = 'Shop';
+  static const allKinds = 'All kinds';
+  static const kindPhone = 'Phone';
+  static const riderCardTitle = 'Rider';
+  static const riderNameLabel = "Rider's name";
+  static const riderPhoneLabel = "Rider's phone";
+  static const makeRiderLink = 'Send the rider link';
+  static const saveNewRider = 'Send the new rider link';
+  static const copyLink = 'Copy link';
+  static const changeRider = 'Change rider';
+  static const changeRiderHelp = 'A new rider gets a new link, and the old one stops working.';
+  static const riderMissing = "Enter the rider's name and an 11-digit phone starting with 03.";
+  static const riderNotConfirmed = 'Confirm the order first.';
+  static const riderAdvanceNotPaid = 'Mark the payment as received first.';
+  static String riderLinkMessage(String name, String number, String link) =>
+      'Assalam o alaikum $name. FattaFat order $number. Open this link for the pick-up, the address and the cash: $link';
+  static const notBoughtYet = 'Not bought yet';
+  static String advanceTooLow(String a) => 'It must be at least $a.';
+  static String overLimitAdmin(String a) => 'That is more than the most to spend ($a). Change the most to spend first.';
+  static const limitTooHigh = 'That is more than the Buy for me limit on the Rates page.';
+  static const cantChangeNow = "This can't be changed now.";
+  static const changeLimitTitle = 'Change the most to spend';
+  static const changeLimitHelp = 'Only after the customer agrees on the phone.';
+  static const paymentFirst = 'Payment first';
+  static const amountReceived = 'Amount received';
+  static const markReceived = 'Received';
+  static String receivedAmount(String a) => 'Received $a';
+  static String waitingForAmount(String a) => 'Waiting for payment of $a';
+  static const officeCash = 'Office cash given to the rider';
+  static const cashReturned = 'Cash returned';
+  static String cashReturnedAt(String when) => 'Cash returned $when';
+  static const didntTake = "The customer didn't take it";
+  static const didntTakeTitle = "The customer didn't take it";
+  static const didntTakeBody = 'The order is cancelled, and what was spent counts as a loss in Reports.';
+  static const didntTakeReason = "The customer didn't take it";
+  static const didntTakeSaved = 'Cancelled and saved as a loss';
+  static const lossLabel = 'Loss';
+  static const lossHelp = 'Item price and rider pay. Change it if part was recovered.';
+  static const advanceOnlyNext = 'Payment first next time for this number';
+  static String returnAdvance(String a) => 'Return $a to the customer';
+  static const advanceReturned = 'Returned';
+  static String advanceReturnedAt(String a, String when) => '$a returned to the customer $when';
 }

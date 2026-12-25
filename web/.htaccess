@@ -26,6 +26,10 @@ Options -Indexes
 <IfModule mod_headers.c>
   Header set X-Content-Type-Options "nosniff"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
+  # The rider's private link (v2.0): never in search results, never sent on as a Referer
+  SetEnvIf Request_URI "^/rider-job/" FF_RIDER_JOB
+  Header set Referrer-Policy "no-referrer" env=FF_RIDER_JOB
+  Header set X-Robots-Tag "noindex, nofollow" env=FF_RIDER_JOB
   # The app's code, fonts and icons live in a folder named after the version
   # (v1.2.0/), which has its own .htaccess and is kept for a year. Only these
   # small entry files are checked on every visit, so an update shows at once.

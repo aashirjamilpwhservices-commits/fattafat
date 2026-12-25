@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/formatters.dart';
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/catalog_repo.dart';
@@ -21,6 +20,7 @@ import 'add_to_cart.dart';
 import 'crumbs.dart';
 import 'my_details.dart';
 import 'order_actions.dart';
+import 'call_us.dart';
 
 /// My orders (section 15): In progress and Past orders on the left; from
 /// 960 px a 360 px column on the right with Find order and Your details.
@@ -163,8 +163,12 @@ class _OrderThumb extends ConsumerWidget {
   }
 }
 
-String _stepLine(OrderStatus s) => switch (s) {
+/// One line about where the order is. Parcels and errands have no shop getting it ready.
+String _stepLine(Order o) => switch (o.status) {
+  OrderStatus.placed when o.run.waitingForPayment => S.waitingForPayment,
   OrderStatus.placed => S.stepPlacedLine,
+  OrderStatus.confirmed when o.run.isParcel => S.stepRiderOnWayToPickup,
+  OrderStatus.confirmed when o.run.isErrand => o.run.waitingForPayment ? S.waitingForPayment : S.stepRiderShopping,
   OrderStatus.confirmed => S.stepConfirmedLine,
   OrderStatus.outForDelivery => S.stepOutLine,
   _ => '',
@@ -177,9 +181,8 @@ class _ActiveCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final o = order;
-    final phone = ref.watch(contactNumberProvider);
     final narrow = MediaQuery.sizeOf(context).width < Breakpoints.compactRow;
-    final line = _stepLine(o.status);
+    final line = _stepLine(o);
     final buttons = Wrap(
       spacing: Space.s,
       runSpacing: Space.s,
@@ -188,7 +191,7 @@ class _ActiveCard extends ConsumerWidget {
       children: [
         if (o.status == OrderStatus.placed)
           AppButton.text(label: S.cancelOrder, onPressed: () => cancelOwnOrder(context, ref, o)),
-        AppButton.text(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
+        AppButton.text(label: S.call, icon: AppIcons.call, onPressed: () => callUs(context)),
         AppButton(label: S.trackOrder, size: AppButtonSize.main, onPressed: () => context.go('/order/${o.id}')),
       ],
     );
@@ -272,7 +275,7 @@ class _PastRow extends ConsumerWidget {
         ),
         Text(formatDateTime(o.createdAt), style: AppText.tabular(AppText.bodySmall)),
         const SizedBox(height: Space.s),
-        StatusChip(status: o.status),
+        StatusChip(status: o.status, kind: o.kind),
       ],
     );
     return InkWell(

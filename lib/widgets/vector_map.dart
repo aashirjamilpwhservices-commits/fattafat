@@ -17,7 +17,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/map_config.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
@@ -145,7 +144,7 @@ class VectorMap extends StatefulWidget {
     this.onIdle,
     this.onTap,
     this.controller,
-    this.callNumber,
+    this.onCall,
     this.label = S.mapLabel,
     this.cooperative = false,
     this.overlay,
@@ -161,7 +160,7 @@ class VectorMap extends StatefulWidget {
   final VectorMapController? controller;
 
   /// For "Call us" when the map doesn't load.
-  final String? callNumber;
+  final VoidCallback? onCall;
   final String label;
 
   /// Inside a page that scrolls: Ctrl + scroll (or two fingers) moves the map, so the page still scrolls.
@@ -446,12 +445,8 @@ class _VectorMapState extends State<VectorMap> {
                   alignment: WrapAlignment.center,
                   children: [
                     AppButton.tonal(label: S.tryAgain, icon: AppIcons.refresh, onPressed: _retry),
-                    if (widget.callNumber != null)
-                      AppButton.outlined(
-                        label: S.callUs,
-                        icon: AppIcons.call,
-                        onPressed: () => callNumber(widget.callNumber!),
-                      ),
+                    if (widget.onCall != null)
+                      AppButton.outlined(label: S.callUs, icon: AppIcons.call, onPressed: widget.onCall),
                   ],
                 ),
               ],

@@ -67,6 +67,11 @@ class OrderRepo {
     }
   }
 
+  /// Counts a Call or WhatsApp tap by screen, without waiting (v2.0 section 8).
+  void logCallTap(String screen, String way) {
+    supa.rpc('log_call_tap', params: {'p_screen': screen, 'p_way': way}).catchError((_) => null);
+  }
+
   /// Places any order through create_order: shop items from one or more shops, a parcel or an
   /// errand. [order] holds create_order's fields; client_ref makes a retry safe.
   Future<PlacedOrder> createOrder(Map<String, Object?> order) async {

@@ -44,14 +44,28 @@ enum OrderStatus {
   };
 }
 
+/// The word for a status, by kind of order (v2.0 section 6): a parcel is "Rider confirmed",
+/// then "Picked up"; an errand is "Rider confirmed", then "Items bought". Shop orders keep theirs.
+extension StatusWords on OrderStatus {
+  String labelFor(String kind) => switch ((kind, this)) {
+    ('parcel' || 'errand', OrderStatus.confirmed) => S.stepRiderConfirmed,
+    ('parcel', OrderStatus.outForDelivery) => S.stepPickedUp,
+    ('errand', OrderStatus.outForDelivery) => S.stepItemsBought,
+    _ => label,
+  };
+}
+
 /// Status color, icon and word together. Never color alone.
 class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.status});
+  const StatusChip({super.key, required this.status, this.kind = 'shop'});
   final OrderStatus status;
+
+  /// shop, parcel or errand: picks the words.
+  final String kind;
 
   @override
   Widget build(BuildContext context) =>
-      _Pill(label: status.label, icon: status.icon, bg: status.background, fg: status.foreground);
+      _Pill(label: status.labelFor(kind), icon: status.icon, bg: status.background, fg: status.foreground);
 }
 
 /// Admin calls a Placed order New, the only red, filled chip. The other

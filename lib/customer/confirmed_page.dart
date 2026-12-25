@@ -8,13 +8,13 @@ import '../core/icons.dart';
 import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
-import '../data/catalog_repo.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/feedback.dart';
 import '../widgets/layout.dart';
 import '../widgets/states.dart';
 import 'crumbs.dart';
+import 'call_us.dart';
 
 class ConfirmedPage extends ConsumerWidget {
   const ConfirmedPage({super.key, required this.orderId});
@@ -23,7 +23,6 @@ class ConfirmedPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(ownOrderProvider(orderId));
-    final phone = ref.watch(contactNumberProvider);
 
     final number = async.value?.orderNumber;
     return PageScaffold(
@@ -67,11 +66,21 @@ class ConfirmedPage extends ConsumerWidget {
                           ],
                         ),
                         const SizedBox(height: Space.l),
-                        KeyValueRow(label: S.total, value: formatPrice(o.total), strong: true),
+                        // An errand's price is known only from the receipt: "You pay at most".
+                        o.run.isErrand && o.run.goodsActual == null && o.run.goodsLimit != null
+                            ? KeyValueRow(
+                                label: S.youPayAtMostLabel,
+                                value: formatPrice(o.run.goodsLimit! + o.deliveryFee),
+                                strong: true,
+                              )
+                            : KeyValueRow(label: S.total, value: formatPrice(o.total), strong: true),
                         const SizedBox(height: Space.s),
                         const IconText(icon: AppIcons.cash, text: S.cashOnDelivery),
                         const SizedBox(height: Space.l),
-                        const Text(S.wellCall, style: AppText.body),
+                        Text(
+                          o.run.waitingForPayment ? S.payFirst(formatPrice(o.run.goodsLimit ?? 0)) : S.wellCall,
+                          style: AppText.body,
+                        ),
                         if (o.forSomeoneElse) ...[
                           const SizedBox(height: Space.s),
                           Text(S.bothCanTrack(o.receiverName!), style: AppText.body),
@@ -102,12 +111,8 @@ class ConfirmedPage extends ConsumerWidget {
                     spacing: Space.s,
                     runSpacing: Space.s,
                     children: [
-                      AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
-                      AppButton.tonal(
-                        label: S.whatsapp,
-                        icon: AppIcons.whatsapp,
-                        onPressed: () => whatsappNumber(phone),
-                      ),
+                      AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callUs(context)),
+                      AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappUs(context)),
                     ],
                   ),
                 ],

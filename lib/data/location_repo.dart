@@ -45,6 +45,14 @@ class LocationRepo {
   }
 
   /// The fee for these shops to this point (v2.0). Reasons come back with ok false.
+  Future<PointQuote> pointQuote(PointAsk a) async {
+    final res = await supa.rpc(
+      'point_quote',
+      params: {'p_kind': a.kind, 'p_pick_lat': a.pickLat, 'p_pick_lng': a.pickLng, 'p_lat': a.lat, 'p_lng': a.lng},
+    );
+    return PointQuote.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
   Future<ShopQuote> shopQuote(List<String> shops, double lat, double lng) async {
     final res = await supa.rpc('shop_quote', params: {'p_shops': shops, 'p_lat': lat, 'p_lng': lng});
     return ShopQuote.fromJson(Map<String, dynamic>.from(res as Map));
@@ -168,6 +176,16 @@ final cartQuoteProvider = FutureProvider<ShopQuote?>((ref) async {
   ref.watch(liveCatalogProvider);
   if (loc == null || shops.isEmpty) return null;
   return ref.watch(locationRepoProvider).shopQuote(shops.split(','), loc.lat, loc.lng);
+});
+
+/// What Rider bulao asks the database for: the kind, the pickup point (empty for "Any shop") and
+/// where it goes.
+typedef PointAsk = ({String kind, double? pickLat, double? pickLng, double lat, double lng});
+
+/// The rider's fee from `point_quote`, asked again when the rates change.
+final pointQuoteProvider = FutureProvider.family<PointQuote, PointAsk>((ref, a) {
+  ref.watch(liveCatalogProvider);
+  return ref.watch(locationRepoProvider).pointQuote(a);
 });
 
 /// Is the saved location inside the city circle (v2.0)? Null until a location is set.

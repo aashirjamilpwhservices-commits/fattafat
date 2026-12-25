@@ -28,6 +28,7 @@ import 'admin_widgets.dart';
 import 'delete_dialogs.dart';
 import 'menu_chip.dart';
 import 'order_card.dart';
+import 'order_run_cards.dart';
 import '../widgets/search_field.dart';
 import '../core/map_config.dart';
 import '../widgets/osm_map.dart' show MapPreview;
@@ -90,6 +91,7 @@ class OrdersQuery {
     this.to,
     this.search = '',
     this.shopId,
+    this.kind,
   });
 
   factory OrdersQuery.fromUri(Map<String, String> p) {
@@ -102,6 +104,7 @@ class OrdersQuery {
       to: day(p['to']),
       search: p['q'] ?? '',
       shopId: p['shop'],
+      kind: const ['shop', 'parcel', 'errand', 'phone'].contains(p['kind']) ? p['kind'] : null,
     );
   }
 
@@ -114,8 +117,11 @@ class OrdersQuery {
   final String search;
   final String? shopId;
 
+  /// v2.0: shop, parcel, errand or phone; null for all.
+  final String? kind;
+
   bool get searching => search.trim().isNotEmpty;
-  bool get isDefault => status == StatusFilter.all && date == DateFilter.all && shopId == null;
+  bool get isDefault => status == StatusFilter.all && date == DateFilter.all && shopId == null && kind == null;
 
   Map<String, String> toParams() => {
     if (status != StatusFilter.all) 'status': status.key,
@@ -124,6 +130,7 @@ class OrdersQuery {
     if (date == DateFilter.custom && to != null) 'to': _ymd(to!),
     if (searching) 'q': search.trim(),
     'shop': ?shopId,
+    'kind': ?kind,
   };
 
   static String _ymd(DateTime d) =>
@@ -159,10 +166,11 @@ class OrdersQuery {
       other.from == from &&
       other.to == to &&
       other.search == search &&
-      other.shopId == shopId;
+      other.shopId == shopId &&
+      other.kind == kind;
 
   @override
-  int get hashCode => Object.hash(status, date, from, to, search, shopId);
+  int get hashCode => Object.hash(status, date, from, to, search, shopId, kind);
 }
 
 bool needsCosts(Order o) =>
@@ -182,6 +190,7 @@ final adminOrdersProvider = FutureProvider.family<List<Order>, OrdersQuery>((ref
         limit: costs ? 1000 : 200,
         search: f.searching ? f.search : null,
         shopId: f.shopId,
+        kind: f.kind,
       );
   if (costs) list = list.where(needsCosts).toList();
   return list;
@@ -246,13 +255,23 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
-      _go(OrdersQuery(status: _q.status, date: _q.date, from: _q.from, to: _q.to, search: v, shopId: _q.shopId));
+      _go(
+        OrdersQuery(
+          status: _q.status,
+          date: _q.date,
+          from: _q.from,
+          to: _q.to,
+          search: v,
+          shopId: _q.shopId,
+          kind: _q.kind,
+        ),
+      );
     });
   }
 
   Future<void> _pickDate(DateFilter d) async {
     if (d != DateFilter.custom) {
-      return _go(OrdersQuery(status: _q.status, date: d, search: _q.search, shopId: _q.shopId));
+      return _go(OrdersQuery(status: _q.status, date: d, search: _q.search, shopId: _q.shopId, kind: _q.kind));
     }
     final now = pkNow();
     final picked = await showDateRangePicker(
@@ -270,6 +289,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
         to: picked.end,
         search: _q.search,
         shopId: _q.shopId,
+        kind: _q.kind,
       ),
     );
   }
@@ -311,8 +331,17 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                     dividerBefore: f == StatusFilter.costs,
                   ),
               ],
-              onSelected: (f) =>
-                  _go(OrdersQuery(status: f, date: q.date, from: q.from, to: q.to, search: q.search, shopId: q.shopId)),
+              onSelected: (f) => _go(
+                OrdersQuery(
+                  status: f,
+                  date: q.date,
+                  from: q.from,
+                  to: q.to,
+                  search: q.search,
+                  shopId: q.shopId,
+                  kind: q.kind,
+                ),
+              ),
             ),
             MenuChip<DateFilter>(
               icon: AppIcons.today,
@@ -324,6 +353,29 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                   MenuChoice(d, d.label, icon: d == DateFilter.custom ? AppIcons.chooseDates : AppIcons.today),
               ],
               onSelected: _pickDate,
+            ),
+            MenuChip<String>(
+              icon: AppIcons.orders,
+              value: q.kind ?? 'all',
+              isDefault: q.kind == null,
+              choices: const [
+                MenuChoice('all', S.allKinds),
+                MenuChoice('shop', S.kindShop, icon: AppIcons.store),
+                MenuChoice('parcel', S.parcelLabel, icon: AppIcons.parcel),
+                MenuChoice('errand', S.errandLabel, icon: AppIcons.errand),
+                MenuChoice('phone', S.kindPhone, icon: AppIcons.call),
+              ],
+              onSelected: (k) => _go(
+                OrdersQuery(
+                  status: q.status,
+                  date: q.date,
+                  from: q.from,
+                  to: q.to,
+                  search: q.search,
+                  shopId: q.shopId,
+                  kind: k == 'all' ? null : k,
+                ),
+              ),
             ),
             if (!q.isDefault) ClearFiltersButton(onPressed: () => _go(OrdersQuery(search: q.search))),
           ],
@@ -712,7 +764,9 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       restaurant: o.restaurantName,
       // Two shops: each shop's items under its name, in pickup order; a shop that can't
       // deliver is left out.
-      items: o.manyShops
+      items: !o.run.isShop
+          ? (o.run.what ?? '')
+          : o.manyShops
           ? [
               for (final st in o.stores)
                 if (!st.cancelled)
@@ -830,6 +884,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
             const SizedBox(height: Space.xs),
             Text(S.cancelReason(o.cancelReason!), style: AppText.body),
           ],
+          if (needsAdvanceBack(o)) ...[const SizedBox(height: Space.s), ReturnAdvanceCard(order: o)],
           // After Confirm, the tracking link is the main step until it is sent.
           if (o.status == OrderStatus.confirmed || o.status == OrderStatus.outForDelivery) ...[
             const SizedBox(height: Space.s),
@@ -881,7 +936,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
             ],
           ],
           const SizedBox(height: Space.l),
-          OrderTimeline(current: o.status, times: o.times),
+          OrderTimeline(current: o.status, times: o.times, kind: o.kind),
         ],
       ),
     );
@@ -945,39 +1000,60 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       ),
     );
 
-    final itemsCard = AppCard(
+    final bill = AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(title: S.items, subtitle: o.restaurantName),
-          OrderItemsList(order: o, status: o.status),
-          // Two shops, before pickup: one of them can be taken off the order.
-          if (o.stores.where((st) => !st.cancelled).length > 1 &&
-              (o.status == OrderStatus.placed || o.status == OrderStatus.confirmed))
-            Wrap(
-              spacing: Space.s,
-              runSpacing: Space.s,
-              children: [
-                for (final st in o.stores)
-                  if (!st.cancelled && !st.picked)
-                    AppButton.outlined(
-                      label: S.shopCantDeliverButton(st.name),
-                      icon: AppIcons.blocked,
-                      size: AppButtonSize.small,
-                      onPressed: _busy ? null : () => _cancelShop(o, st),
-                    ),
-              ],
-            ),
-          const SizedBox(height: Space.m),
           BillSummary(subtotal: o.subtotal, deliveryFee: o.deliveryFee, showCash: true),
           _FeeParts(order: o),
-          const SizedBox(height: Space.m),
-          const Text(S.cantEditItems, style: AppText.bodySmall),
         ],
       ),
     );
+    final itemsCard = !o.run.isShop
+        ? Spaced(
+            gap: Space.l,
+            children: [
+              RunCard(key: ValueKey('run-${o.id}'), order: o),
+              bill,
+            ],
+          )
+        : AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(title: S.items, subtitle: o.restaurantName),
+                OrderItemsList(order: o, status: o.status),
+                // Two shops, before pickup: one of them can be taken off the order.
+                if (o.stores.where((st) => !st.cancelled).length > 1 &&
+                    (o.status == OrderStatus.placed || o.status == OrderStatus.confirmed))
+                  Wrap(
+                    spacing: Space.s,
+                    runSpacing: Space.s,
+                    children: [
+                      for (final st in o.stores)
+                        if (!st.cancelled && !st.picked)
+                          AppButton.outlined(
+                            label: S.shopCantDeliverButton(st.name),
+                            icon: AppIcons.blocked,
+                            size: AppButtonSize.small,
+                            onPressed: _busy ? null : () => _cancelShop(o, st),
+                          ),
+                    ],
+                  ),
+                const SizedBox(height: Space.m),
+                BillSummary(subtotal: o.subtotal, deliveryFee: o.deliveryFee, showCash: true),
+                _FeeParts(order: o),
+                const SizedBox(height: Space.m),
+                const Text(S.cantEditItems, style: AppText.bodySmall),
+              ],
+            ),
+          );
 
     final costs = _CostsCard(key: ValueKey('costs-${o.id}'), order: o);
+    // The rider's link once the order is confirmed, and afterwards to see who took it.
+    final rider = o.status == OrderStatus.placed || o.status == OrderStatus.cancelled
+        ? null
+        : RiderLinkCard(key: ValueKey('rider-${o.id}'), order: o);
     final review = o.review == null
         ? null
         : AppCard(
@@ -1007,7 +1083,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Spaced(gap: Space.l, children: [statusCard, customerCard, ?staff]),
+                  child: Spaced(gap: Space.l, children: [statusCard, ?rider, customerCard, ?staff]),
                 ),
                 const SizedBox(width: Space.l),
                 Expanded(
@@ -1017,7 +1093,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
             ),
           ]
         : [
-            Spaced(gap: Space.l, children: [statusCard, customerCard, itemsCard, ?review, ?staff, costs]),
+            Spaced(gap: Space.l, children: [statusCard, ?rider, customerCard, itemsCard, ?review, ?staff, costs]),
           ];
 
     return AdminPage(

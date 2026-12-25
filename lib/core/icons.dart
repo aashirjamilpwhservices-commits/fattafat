@@ -63,6 +63,9 @@ abstract final class AppIcons {
   static const IconData wifiOff = Symbols.wifi_off_rounded;
   static const IconData undo = Symbols.undo_rounded;
   static const IconData check = Symbols.check_rounded;
+  static const IconData checkCircle = Symbols.check_circle_rounded;
+  static const IconData camera = Symbols.photo_camera_rounded;
+  static const IconData note = Symbols.sticky_note_2_rounded;
   static const IconData lock = Symbols.lock_rounded;
   static const IconData calendar = Symbols.calendar_month_rounded;
   static const IconData visibility = Symbols.visibility_rounded;

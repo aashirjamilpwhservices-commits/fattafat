@@ -1,13 +1,10 @@
 import '../core/admin_path.dart';
 
-import 'dart:convert';
-import 'dart:js_interop';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:web/web.dart' as web;
 
+import '../core/file_io.dart';
 import '../core/formatters.dart';
 import '../core/icons.dart';
 import '../core/strings.dart';
@@ -78,20 +75,6 @@ final reportProvider = FutureProvider.family<ReportData, DayRange>((ref, r) asyn
     orderRows: results[4] as List<Order>,
   );
 });
-
-void downloadText(String fileName, String text) {
-  // BOM so Excel reads UTF-8 names correctly.
-  final bytes = utf8.encode('\uFEFF$text');
-  final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: 'text/csv;charset=utf-8'));
-  final url = web.URL.createObjectURL(blob);
-  final a = web.HTMLAnchorElement()
-    ..href = url
-    ..download = fileName;
-  web.document.body?.append(a);
-  a.click();
-  a.remove();
-  web.URL.revokeObjectURL(url);
-}
 
 class ReportsPage extends ConsumerStatefulWidget {
   const ReportsPage({super.key});

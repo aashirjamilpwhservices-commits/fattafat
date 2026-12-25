@@ -6,11 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/formatters.dart';
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/page_events.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
-import '../data/catalog_repo.dart';
 import '../data/models.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
@@ -23,6 +21,7 @@ import '../widgets/status_chip.dart';
 import 'crumbs.dart';
 import 'order_alerts.dart';
 import 'order_actions.dart';
+import 'call_us.dart';
 
 /// Same design for the own-order page and the public link.
 class OrderView extends ConsumerWidget {
@@ -47,7 +46,6 @@ class OrderView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final phone = ref.watch(contactNumberProvider);
     final width = MediaQuery.sizeOf(context).width;
     final two = width >= Breakpoints.expanded;
     final o = order;
@@ -71,9 +69,9 @@ class OrderView extends ConsumerWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                StatusChip(status: o.status),
+                StatusChip(status: o.status, kind: o.kind),
                 const SizedBox(height: Space.l),
-                OrderTimeline(current: o.status, times: o.times),
+                OrderTimeline(current: o.status, times: o.times, kind: o.kind),
                 if (!o.status.isFinished) ...[
                   const SizedBox(height: Space.l),
                   IconText(
@@ -105,10 +103,15 @@ class OrderView extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(title: S.items, subtitle: o.manyShops ? null : o.restaurantName),
-          OrderItemsList(order: o, status: o.status),
-          const SizedBox(height: Space.s),
-          BillSummary(subtotal: o.subtotal, deliveryFee: o.deliveryFee, showCash: true),
+          if (o.run.isShop) ...[
+            SectionHeader(title: S.items, subtitle: o.manyShops ? null : o.restaurantName),
+            OrderItemsList(order: o, status: o.status),
+            const SizedBox(height: Space.s),
+            BillSummary(subtotal: o.subtotal, deliveryFee: o.deliveryFee, showCash: true),
+          ] else ...[
+            SectionHeader(title: o.run.isParcel ? S.parcelLabel : S.errandLabel),
+            RunSummary(run: o.run, deliveryFee: o.deliveryFee, total: o.total),
+          ],
         ],
       ),
     );
@@ -127,8 +130,8 @@ class OrderView extends ConsumerWidget {
                   spacing: Space.s,
                   runSpacing: Space.s,
                   children: [
-                    AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
-                    AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
+                    AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callUs(context)),
+                    AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappUs(context)),
                   ],
                 ),
               ],
@@ -181,7 +184,6 @@ class _NotFound extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final phone = ref.watch(contactNumberProvider);
     return PageScaffold(
       children: [
         EmptyState(
@@ -190,12 +192,8 @@ class _NotFound extends ConsumerWidget {
           helper: S.notFoundHelp,
           actionLabel: S.callUs,
           actionIcon: AppIcons.call,
-          onAction: () => callNumber(phone),
-          secondary: AppButton.text(
-            label: S.whatsappUs,
-            icon: AppIcons.whatsapp,
-            onPressed: () => whatsappNumber(phone),
-          ),
+          onAction: () => callUs(context),
+          secondary: AppButton.text(label: S.whatsappUs, icon: AppIcons.whatsapp, onPressed: () => whatsappUs(context)),
         ),
       ],
     );

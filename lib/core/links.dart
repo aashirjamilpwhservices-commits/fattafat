@@ -20,3 +20,6 @@ String mapLink(double lat, double lng) => 'https://www.google.com/maps?q=$lat,$l
 String get siteOrigin => web.window.location.origin;
 
 String trackingLink(String token) => '$siteOrigin/track/$token';
+
+/// The rider's private link for one order (v2.0 section 7).
+String riderJobLink(String token) => '$siteOrigin/rider-job/$token';

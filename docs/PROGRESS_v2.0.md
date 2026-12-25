@@ -53,7 +53,24 @@ Steps from the owner's v2.0 request. Each finished step is committed and pushed.
     shop. The shop filter and shop delete checks include two-shop orders. order_admin rows already exist,
     so the admin saves update them (upsert). Reports read item_sales, which splits by shop in the database.
   - Test: tool/testdb/tests/t23_step4.js on the test database; flutter test 46/46.
-- [ ] 5. Rider bulao, errand money steps, rider link
+- [x] 5. Rider bulao, errand money steps, rider link
+  - /rider (deferred): Send a parcel and Buy for me tabs, /rider?for=parcel|errand opens the right one and
+    switching keeps what was typed. Parcel: what, pick-up pin (its own map title), address, sender, deliver
+    to, receiver, "I am the sender/receiver", who pays, the rules line. Buy for me: list, Any shop or a pin,
+    the most to spend with the Rates numbers, payment first note, "You pay at most", the receipt sentence.
+    Fee from point_quote, order from create_order; each refusal has its sentence.
+  - Confirmed page, My orders and tracking: Rider confirmed / Picked up / Items bought, Waiting for payment,
+    Payment received, the receipt price and photo, "You pay at most" before buying.
+  - /rider-job/<token> (deferred, outside the shell, no admin code, noindex and no-referrer in the page and
+    in .htaccess): pick-up cards with Picked, Undo for 10 s then "Not picked", Map only with a pin, the cash
+    box, Delivered asks once, Buy for me with "I bought it", receipt photo under 1 MB with a retry and
+    "Save the price without the photo"; taps without internet stay "Not sent yet" and are sent when back
+    online; refreshes every 15 s and when the tab returns; done, cancelled and wrong links have their pages.
+  - Admin: kind label and filter, Rider card (earlier riders suggested, WhatsApp, Copy link, Change rider,
+    live progress), errand money (most to spend, Received, receipt price, office cash, cash returned,
+    "The customer didn't take it" with the loss and "Payment first next time"), Return Rs X after a cancel.
+    Alerts say New parcel / New errand; phone orders make no alert.
+  - Test: tool/testdb/tests/t24_step5.js on the test database, including what the public key can't read.
 - [ ] 6. Call strip, floating button, phone orders, items from a CSV file
 - [ ] 7. Every check on phone and computer sizes, all older tests
 - [ ] 8. Own code review

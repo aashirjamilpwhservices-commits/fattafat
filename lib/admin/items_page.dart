@@ -23,11 +23,13 @@ import '../widgets/search_field.dart';
 import '../widgets/states.dart';
 import '../widgets/status_chip.dart';
 import 'admin_widgets.dart';
+import 'csv_import.dart' deferred as csv;
 import 'delete_dialogs.dart';
 import 'menu_chip.dart';
 import 'menu_page.dart' show CategoryForm, ItemForm;
 
-enum Availability { all, on, off }
+/// Draft: items saved but not shown to customers, such as new items from a file (v2.0).
+enum Availability { all, on, off, draft }
 
 /// The filters, kept in the address so refresh and Back keep them.
 class ItemsQuery {
@@ -97,6 +99,29 @@ class _ItemsPageState extends ConsumerState<ItemsPage> {
   Timer? _debounce;
   int _shown = _page;
 
+  /// The items ticked for Publish; null while not selecting.
+  Set<String>? _picked;
+  bool _publishing = false;
+
+  Future<void> _publish(List<ItemRow> rows) async {
+    final ids = [
+      for (final r in rows)
+        if (_picked!.contains(r.item.id) && r.item.isDraft) r.item.id,
+    ];
+    setState(() => _publishing = true);
+    var n = 0;
+    final ok = await runSave(context, () async => n = await ref.read(adminRepoProvider).publishItems(ids));
+    if (!mounted) return;
+    setState(() {
+      _publishing = false;
+      if (ok) _picked = null;
+    });
+    if (ok) {
+      ref.invalidate(adminAllItemsProvider);
+      AppSnackbar.show(context, S.itemsPublished(n));
+    }
+  }
+
   ItemsQuery get _q => widget.query;
 
   @override
@@ -153,6 +178,7 @@ class _ItemsPageState extends ConsumerState<ItemsPage> {
       if (q.categoryId != null && r.category.id != q.categoryId) return false;
       if (q.availability == Availability.on && !r.item.isAvailable) return false;
       if (q.availability == Availability.off && r.item.isAvailable) return false;
+      if (q.availability == Availability.draft && !r.item.isDraft) return false;
       if (text.isNotEmpty && !r.item.name.toLowerCase().contains(text)) return false;
       return true;
     }).toList();
@@ -165,6 +191,21 @@ class _ItemsPageState extends ConsumerState<ItemsPage> {
       title: S.editItem,
       child: ItemForm(item: r.item, categoryId: r.category.id, categories: cats, nextSort: 0),
     );
+    ref.invalidate(adminAllItemsProvider);
+  }
+
+  /// Items from a file: the shop is chosen first, unless the list already shows one shop.
+  Future<void> _fromFile(AdminMenu all, List<Restaurant> shops) async {
+    var shop = shops.where((s) => s.id == _q.shopId).firstOrNull;
+    shop ??= await showDialog<Restaurant>(
+      context: context,
+      builder: (_) => _ChooseShop(shops: shops),
+    );
+    if (shop == null || !mounted) return;
+    await csv.loadLibrary();
+    if (!mounted) return;
+    final cats = all.categories.where((c) => c.restaurantId == shop!.id).toList();
+    await csv.showImportItems(context, shopId: shop.id, shopName: shop.name, categories: cats);
     ref.invalidate(adminAllItemsProvider);
   }
 
@@ -213,6 +254,12 @@ class _ItemsPageState extends ConsumerState<ItemsPage> {
     final shopList = shops.requireValue;
     final rows = _rows(menu, shopList, types);
     final shown = rows.take(_shown).toList();
+    final drafts = [
+      for (final r in rows)
+        if (r.item.isDraft) r,
+    ];
+    final picked = _picked;
+    final pickedDrafts = picked == null ? 0 : drafts.where((r) => picked.contains(r.item.id)).length;
     final shop = shopList.where((s) => s.id == q.shopId).firstOrNull;
     final shopCats = shop == null ? const <Category>[] : menu.categories.where((c) => c.restaurantId == shop.id);
 
@@ -270,6 +317,7 @@ class _ItemsPageState extends ConsumerState<ItemsPage> {
                 MenuChoice(Availability.all, S.allAvailability, icon: AppIcons.filter),
                 MenuChoice(Availability.on, S.available, icon: AppIcons.delivered),
                 MenuChoice(Availability.off, S.unavailable, icon: AppIcons.cancelled),
+                MenuChoice(Availability.draft, S.draftFilter, icon: AppIcons.visibilityOff),
               ],
               onSelected: (a) => _go(q.copy(availability: a)),
             ),
@@ -283,7 +331,38 @@ class _ItemsPageState extends ConsumerState<ItemsPage> {
           ],
         ),
         const SizedBox(height: Space.l),
-        Text(S.itemsCount(rows.length), style: AppText.tabular(AppText.bodySmall)),
+        Row(
+          children: [
+            Expanded(child: Text(S.itemsCount(rows.length), style: AppText.tabular(AppText.bodySmall))),
+            // Select is for publishing drafts, so it shows only when the list has some.
+            if (drafts.isNotEmpty || picked != null)
+              AppButton.text(
+                label: picked == null ? S.select : S.cancel,
+                size: AppButtonSize.small,
+                onPressed: () => setState(() => _picked = picked == null ? <String>{} : null),
+              ),
+          ],
+        ),
+        if (picked != null) ...[
+          const SizedBox(height: Space.s),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AppButton(
+                label: S.publishCount(pickedDrafts),
+                icon: AppIcons.visibility,
+                loading: _publishing,
+                onPressed: pickedDrafts == 0 ? null : () => _publish(rows),
+              ),
+              AppButton.outlined(
+                label: S.selectAllDrafts(drafts.length),
+                onPressed: () => setState(() => _picked = {for (final r in drafts) r.item.id}),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: Space.s),
       ],
     );
@@ -314,8 +393,10 @@ class _ItemsPageState extends ConsumerState<ItemsPage> {
         await ref.read(adminAllItemsProvider.future);
       },
       actions: [
-        if (shopList.isNotEmpty)
+        if (shopList.isNotEmpty) ...[
+          AppButton.outlined(label: S.addFromFile, icon: AppIcons.upload, onPressed: () => _fromFile(menu, shopList)),
           AppButton(label: S.addItemTitle, icon: AppIcons.add, onPressed: () => _add(menu, shopList)),
+        ],
       ],
       slivers: [
         SliverToBoxAdapter(child: filters),
@@ -332,7 +413,13 @@ class _ItemsPageState extends ConsumerState<ItemsPage> {
                   if (mounted) setState(() => _shown += _page);
                 });
               }
-              return _ItemTile(row: shown[i], onEdit: () => _edit(shown[i], menu));
+              final r = shown[i];
+              return _ItemTile(
+                row: r,
+                onEdit: () => _edit(r, menu),
+                picked: picked == null || !r.item.isDraft ? null : picked.contains(r.item.id),
+                onPick: (v) => setState(() => v ? picked!.add(r.item.id) : picked!.remove(r.item.id)),
+              );
             },
           ),
       ],
@@ -400,9 +487,13 @@ Future<void> showItemSheet(BuildContext context, {required String title, require
 /// Photo, name, shop, category, price with its size or pack, the Available
 /// switch, Edit, and Delete in a menu. A card with the same on phones.
 class _ItemTile extends ConsumerWidget {
-  const _ItemTile({required this.row, required this.onEdit});
+  const _ItemTile({required this.row, required this.onEdit, this.picked, this.onPick});
   final ItemRow row;
   final VoidCallback onEdit;
+
+  /// While selecting drafts: whether this one is ticked; null shows no tick box.
+  final bool? picked;
+  final ValueChanged<bool>? onPick;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -440,6 +531,7 @@ class _ItemTile extends ConsumerWidget {
             Text(i.name, style: AppText.itemTitle),
             if (hidden) const AppBadge(label: S.hiddenShop, icon: AppIcons.visibilityOff),
             if (!i.isAvailable) const AppBadge(label: S.unavailable),
+            if (i.isDraft) const AppBadge(label: S.draftBadge, icon: AppIcons.visibilityOff, accent: true),
           ],
         ),
         Text(
@@ -454,7 +546,9 @@ class _ItemTile extends ConsumerWidget {
     return AppCard(
       padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.s, Space.s),
       child: AdminListRow(
-        leading: AdminThumb(url: i.imageUrl, label: i.name, size: Sizes.touch),
+        leading: picked == null
+            ? AdminThumb(url: i.imageUrl, label: i.name, size: Sizes.touch)
+            : Checkbox(value: picked, semanticLabel: S.selectNamed(i.name), onChanged: (v) => onPick?.call(v ?? false)),
         content: details,
         controls: [
           available,
@@ -646,6 +740,64 @@ class _AddItemStartState extends ConsumerState<_AddItemStart> {
               return setState(() => _err = shop == null ? S.chooseShop : S.chooseCategory);
             }
             Navigator.of(context).pop((shop, cat));
+          },
+          child: const Text(S.continueLabel),
+        ),
+      ],
+    );
+  }
+}
+
+/// Which shop the file's items go to.
+class _ChooseShop extends StatefulWidget {
+  const _ChooseShop({required this.shops});
+  final List<Restaurant> shops;
+
+  @override
+  State<_ChooseShop> createState() => _ChooseShopState();
+}
+
+class _ChooseShopState extends State<_ChooseShop> {
+  late String? _shop = widget.shops.length == 1 ? widget.shops.first.id : null;
+  String? _err;
+
+  @override
+  Widget build(BuildContext context) {
+    final shops = [...widget.shops]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return AlertDialog(
+      title: const Text(S.addFromFileTitle),
+      content: SizedBox(
+        width: Sizes.addItemDialog,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownMenu<String>(
+              initialSelection: _shop,
+              label: const Text(S.shopField),
+              expandedInsets: EdgeInsets.zero,
+              enableFilter: shops.length > 10,
+              requestFocusOnTap: shops.length > 10,
+              dropdownMenuEntries: [for (final s in shops) DropdownMenuEntry(value: s.id, label: s.name)],
+              onSelected: (v) => setState(() {
+                _shop = v;
+                _err = null;
+              }),
+            ),
+            if (_err != null) ...[
+              const SizedBox(height: Space.s),
+              Text(_err!, style: AppText.bodySmall.copyWith(color: AppColors.primary)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(S.cancel)),
+        FilledButton(
+          onPressed: () {
+            final shop = widget.shops.where((s) => s.id == _shop).firstOrNull;
+            if (shop == null) return setState(() => _err = S.chooseShop);
+            Navigator.of(context).pop(shop);
           },
           child: const Text(S.continueLabel),
         ),

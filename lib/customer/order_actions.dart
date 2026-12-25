@@ -5,11 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/formatters.dart';
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart' show prefs;
-import '../data/catalog_repo.dart' show contactNumberProvider;
 import '../data/models.dart';
 import '../data/order_repo.dart';
 import '../widgets/app_button.dart';
@@ -19,6 +17,7 @@ import '../widgets/layout.dart';
 import '../widgets/stars.dart';
 import '../widgets/status_chip.dart';
 import 'order_alerts.dart';
+import 'call_us.dart';
 
 /// Orders whose review prompt the customer closed with "Not now".
 class DismissedReviews extends Notifier<Set<String>> {
@@ -202,7 +201,6 @@ class CancelOrCall extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final phone = ref.watch(contactNumberProvider);
     if (order.status == OrderStatus.placed) {
       return Align(
         alignment: Alignment.centerLeft,
@@ -222,8 +220,8 @@ class CancelOrCall extends ConsumerWidget {
           spacing: Space.s,
           runSpacing: Space.s,
           children: [
-            AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
-            AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
+            AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callUs(context)),
+            AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappUs(context)),
           ],
         ),
       ],
@@ -286,14 +284,13 @@ class _DeliveredCheckCardState extends ConsumerState<DeliveredCheckCard> {
 
   @override
   Widget build(BuildContext context) {
-    final phone = ref.watch(contactNumberProvider);
     final o = widget.order;
     final contact = Wrap(
       spacing: Space.s,
       runSpacing: Space.s,
       children: [
-        AppButton(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
-        AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
+        AppButton(label: S.call, icon: AppIcons.call, onPressed: () => callUs(context)),
+        AppButton.tonal(label: S.whatsapp, icon: AppIcons.whatsapp, onPressed: () => whatsappUs(context)),
       ],
     );
     if (o.reportedNotReceived || _cannotReport) {

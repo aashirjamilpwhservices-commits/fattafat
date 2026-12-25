@@ -3,21 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart';
-import '../data/catalog_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/feedback.dart';
 import '../widgets/qty_stepper.dart';
 import 'cart_view.dart' show removeWithUndo;
+import 'call_us.dart';
 
 /// "For more than 100, please call us" with the Call button.
 Future<void> showQuantityLimit(BuildContext context, WidgetRef ref) {
   final max = ref.read(cartProvider.notifier).maxQuantity;
-  final phone = ref.read(contactNumberProvider);
   return AppDialog.show<void>(
     context,
     title: S.quantityLimit(max),
@@ -31,8 +29,8 @@ Future<void> showQuantityLimit(BuildContext context, WidgetRef ref) {
           label: S.call,
           icon: AppIcons.call,
           onPressed: () {
+            callUs(context);
             Navigator.of(context).pop();
-            callNumber(phone);
           },
         ),
       ],

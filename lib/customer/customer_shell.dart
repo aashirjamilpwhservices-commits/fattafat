@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart';
@@ -14,6 +14,8 @@ import '../widgets/feedback.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/logo.dart';
+import '../core/formatters.dart';
+import 'call_us.dart';
 import 'cart_view.dart' show CartBar, refreshCart;
 import 'order_alerts.dart';
 import '../data/live.dart';
@@ -41,6 +43,13 @@ class CustomerShell extends ConsumerWidget {
     final active = (ref.watch(myOrdersProvider).value ?? const <Order>[]).where((o) => !o.status.isFinished).length;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
     final idx = _index;
+    // After the frame, so it wins over the app's own title.
+    final tab = customerTabTitle(location);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => SystemChrome.setApplicationSwitcherDescription(
+        ApplicationSwitcherDescription(label: tab, primaryColor: AppColors.primary.toARGB32()),
+      ),
+    );
     // When a rider is back and something is in the cart, say it once (v1.5 section 3).
     ref.listen(orderingProvider, (before, now) {
       if (before == Ordering.noRider && now == Ordering.open && !ref.read(cartProvider).isEmpty) {
@@ -100,14 +109,16 @@ class CustomerShell extends ConsumerWidget {
                                 badge: count,
                                 onTap: () => context.go('/order'),
                               ),
-                              const SizedBox(width: Space.s),
+                              // Computers show the number; phones have the floating Call button (v2.0).
+                              _TopLink(
+                                label: displayPhone(phone),
+                                icon: AppIcons.call,
+                                selected: false,
+                                accent: true,
+                                semanticLabel: '${S.callUs} ${displayPhone(phone)}',
+                                onTap: () => callUs(context),
+                              ),
                             ],
-                            AppIconButton(icon: AppIcons.call, label: S.callUs, onPressed: () => callNumber(phone)),
-                            AppIconButton(
-                              icon: AppIcons.whatsapp,
-                              label: S.whatsappUs,
-                              onPressed: () => whatsappNumber(phone),
-                            ),
                           ],
                         ),
                       ),
@@ -139,7 +150,11 @@ class CustomerShell extends ConsumerWidget {
                 Positioned.fill(
                   child: FooterScope(
                     footer: location == '/order' ? null : const SiteFooter(),
-                    child: _CartWatcher(child: child),
+                    child: CallButtonScope(
+                      // Not on Your order or Rider bulao: they have "Need help? Call us" under their button.
+                      button: wide || location == '/order' || location.startsWith('/rider') ? null : const CallFab(),
+                      child: _CartWatcher(child: child),
+                    ),
                   ),
                 ),
                 const CustomerOfflineNotice(),
@@ -155,7 +170,7 @@ class CustomerShell extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // "2 items, Rs 1,350, View order" on every page but Your order (v2.0).
-                if (count > 0 && idx != 1)
+                if (count > 0 && idx != 1 && location != '/rider')
                   LayoutBuilder(
                     builder: (context, c) {
                       final insets = pageInsets(c.maxWidth, Sizes.readingMaxWidth, top: 0, bottom: 0);
@@ -200,6 +215,8 @@ class _TopLink extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.badge = 0,
+    this.accent = false,
+    this.semanticLabel,
   });
 
   final String label;
@@ -208,12 +225,18 @@ class _TopLink extends StatelessWidget {
   final VoidCallback onTap;
   final int badge;
 
+  /// The phone number: red text, as in the picture.
+  final bool accent;
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: Space.xs),
     child: Semantics(
       selected: selected,
-      label: label == S.navCart
+      label: semanticLabel != null
+          ? semanticLabel!
+          : label == S.navCart
           ? S.cartWithCount(badge)
           : label == S.navOrders
           ? S.ordersWithCount(badge)
@@ -223,7 +246,11 @@ class _TopLink extends StatelessWidget {
         // 36 px pills, 14 px side padding, 20 px symbols. Only the current page has a fill.
         style: TextButton.styleFrom(
           backgroundColor: selected ? AppColors.primaryContainer : null,
-          foregroundColor: selected ? AppColors.onPrimaryContainer : AppColors.text,
+          foregroundColor: selected
+              ? AppColors.onPrimaryContainer
+              : accent
+              ? AppColors.primary
+              : AppColors.text,
           minimumSize: const Size(Sizes.navPill, Sizes.navPill),
           maximumSize: const Size(double.infinity, Sizes.navPill),
           padding: const EdgeInsets.symmetric(horizontal: Sizes.navPillPad),
@@ -272,4 +299,18 @@ class _CartWatcherState extends ConsumerState<_CartWatcher> {
     ref.listen(liveCatalogProvider, (_, _) => _check());
     return widget.child;
   }
+}
+
+/// The browser tab title of a customer page (v2.0).
+String customerTabTitle(String path) {
+  if (path == '/' || path.startsWith('/item/')) return S.appName;
+  if (path.startsWith('/items')) return S.tabTitle(S.allItemsTitle);
+  if (path.startsWith('/r/')) return S.tabTitle(S.tabShop);
+  if (path == '/order') return S.tabTitle(S.navCart);
+  if (path.startsWith('/rider')) return S.tabTitle(S.riderTitle);
+  if (path == '/orders') return S.tabTitle(S.navOrders);
+  if (path.endsWith('/confirmed')) return S.tabTitle(S.orderPlaced);
+  if (path.startsWith('/track/') || path.startsWith('/order/')) return S.tabTitle(S.tabTracking);
+  if (path == '/privacy') return S.tabTitle(S.privacyTitle);
+  return S.appName;
 }

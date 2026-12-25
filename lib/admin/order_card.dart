@@ -114,7 +114,9 @@ class _AdminOrderCardState extends State<AdminOrderCard> with SingleTickerProvid
           const SizedBox(height: Space.xs),
           Text('${o.customerName} · ${o.areaName}', style: AppText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
           Text(
-            '${o.restaurantName} · ${S.itemsCount(o.itemCount)}',
+            o.run.isShop
+                ? '${kindLabel(o)} · ${o.restaurantName} · ${S.itemsCount(o.itemCount)}'
+                : '${kindLabel(o)} · ${o.run.what ?? ''}',
             style: AppText.bodySmall,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -148,6 +150,8 @@ class _AdminOrderCardState extends State<AdminOrderCard> with SingleTickerProvid
             o.status.adminLabel,
             o.customerName,
             formatPrice(o.total),
+            // v2.0: Parcel, Buy for me and Phone are said; plain shop orders stay as before.
+            if (!o.run.isShop || o.byPhone) kindLabel(o),
             if (o.reportedNotReceived) S.notArrivedBadge,
             if (o.forSomeoneElse) S.forSomeoneElseBadge,
             if (o.cancelledByCustomer) S.cancelledByCustomerBadge,
@@ -182,3 +186,12 @@ class _AdminOrderCardState extends State<AdminOrderCard> with SingleTickerProvid
     );
   }
 }
+
+/// Kind of order as a short label for lists and filters: Shop, Parcel, Buy for me, Phone.
+String kindLabel(Order o) => o.byPhone
+    ? S.kindPhone
+    : switch (o.kind) {
+        'parcel' => S.parcelLabel,
+        'errand' => S.errandLabel,
+        _ => S.kindShop,
+      };

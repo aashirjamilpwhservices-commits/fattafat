@@ -10,6 +10,8 @@ import 'admin/admin.dart' deferred as admin;
 import 'core/supa.dart';
 import 'widgets/form_frame.dart';
 import 'customer/order_page.dart' deferred as order;
+import 'customer/rider_page.dart' deferred as rider;
+import 'rider/rider_job_page.dart' deferred as riderjob;
 import 'customer/confirmed_page.dart' deferred as confirmed;
 import 'customer/customer_shell.dart';
 import 'customer/home_page.dart';
@@ -114,6 +116,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/cart', redirect: (c, s) => '/order'),
           GoRoute(path: '/checkout', redirect: (c, s) => '/order'),
           GoRoute(path: '/order', pageBuilder: (c, s) => _page(s, _later(order.loadLibrary, () => order.OrderPage()))),
+          // v2.0 Rider bulao: Send a parcel and Buy for me.
+          GoRoute(
+            path: '/rider',
+            pageBuilder: (c, s) =>
+                _page(s, _later(rider.loadLibrary, () => rider.RiderPage(kind: s.uri.queryParameters['for']))),
+          ),
           GoRoute(
             path: '/order/:orderId/confirmed',
             pageBuilder: (c, s) => _page(
@@ -137,6 +145,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
         ],
+      ),
+      // v2.0 the rider's private link: no shell, no sign-in, no admin code.
+      GoRoute(
+        path: '/rider-job/:token',
+        pageBuilder: (c, s) =>
+            _page(s, _later(riderjob.loadLibrary, () => riderjob.RiderJobPage(token: s.pathParameters['token']!))),
       ),
       GoRoute(
         path: '$adminRoot/login',

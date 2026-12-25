@@ -254,7 +254,7 @@ class OrderWatch extends Notifier<OrderWatchState> {
           _ding();
           _showBanner(
             fresh.length == 1
-                ? S.newOrderBanner(fresh.first.orderNumber, now.length)
+                ? S.newOrderBanner(fresh.first.orderNumber, now.length, kind: fresh.first.kind)
                 : S.newOrdersBanner(fresh.length, now.length),
             orderId: fresh.length == 1 ? fresh.first.id : null,
           );

@@ -2,13 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
-import '../data/catalog_repo.dart';
 import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import 'crumbs.dart';
+import 'call_us.dart';
 
 /// What FattaFat saves, why, and how to have it deleted.
 class PrivacyPage extends ConsumerWidget {
@@ -16,7 +15,6 @@ class PrivacyPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final phone = ref.watch(contactNumberProvider);
     Widget section(String title, String body) => Padding(
       padding: const EdgeInsets.only(bottom: Space.xl),
       child: Column(
@@ -44,8 +42,8 @@ class PrivacyPage extends ConsumerWidget {
           spacing: Space.m,
           runSpacing: Space.m,
           children: [
-            AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callNumber(phone)),
-            AppButton.tonal(label: S.whatsappWord, icon: AppIcons.whatsapp, onPressed: () => whatsappNumber(phone)),
+            AppButton.tonal(label: S.call, icon: AppIcons.call, onPressed: () => callUs(context)),
+            AppButton.tonal(label: S.whatsappWord, icon: AppIcons.whatsapp, onPressed: () => whatsappUs(context)),
           ],
         ),
       ],

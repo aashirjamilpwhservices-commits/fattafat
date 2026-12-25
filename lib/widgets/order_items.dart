@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/formatters.dart';
+import '../core/icons.dart';
+import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/models.dart';
+import 'layout.dart';
 import 'money.dart';
 import 'status_chip.dart';
 
@@ -84,6 +87,64 @@ class OrderItemsList extends StatelessWidget {
             ),
         ],
         for (final i in loose) row(i),
+      ],
+    );
+  }
+}
+
+/// A parcel or an errand on the order pages (v2.0 section 6): what it is, for an errand the most
+/// to spend, payment first, and after buying the price on the receipt with its photo. Then the
+/// rider's fee and the total, all as the database saved them.
+class RunSummary extends StatelessWidget {
+  const RunSummary({super.key, required this.run, required this.deliveryFee, required this.total});
+  final RunInfo run;
+  final num deliveryFee;
+  final num total;
+
+  @override
+  Widget build(BuildContext context) {
+    final bought = run.goodsActual != null;
+    final receipt = run.receiptUrl;
+    return Spaced(
+      gap: Space.s,
+      children: [
+        if ((run.what ?? '').trim().isNotEmpty) Text(run.what!.trim(), style: AppText.body),
+        if (run.isErrand) ...[
+          if (!bought && run.goodsLimit != null) KeyValueRow(label: S.mostToSpend, value: formatPrice(run.goodsLimit!)),
+          if (run.advanceRequired)
+            IconText(
+              icon: run.advancePaid ? AppIcons.check : AppIcons.cash,
+              text: run.advancePaid ? S.paymentReceived : S.waitingForPayment,
+            ),
+          if (bought) KeyValueRow(label: S.realPrice, value: formatPrice(run.goodsActual!)),
+          if (receipt != null && receipt.isNotEmpty)
+            Semantics(
+              link: true,
+              label: S.receipt,
+              child: InkWell(
+                borderRadius: Radii.smallImageAll,
+                onTap: () => openUrl(receipt),
+                child: ClipRRect(
+                  borderRadius: Radii.smallImageAll,
+                  child: Image.network(
+                    receipt,
+                    height: Sizes.receiptThumb,
+                    fit: BoxFit.cover,
+                    cacheHeight: (Sizes.receiptThumb * 2).round(),
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+        ],
+        const Divider(),
+        KeyValueRow(label: S.riderFee, value: formatPrice(deliveryFee)),
+        KeyValueRow(
+          label: run.isErrand && !bought ? S.youPayAtMostLabel : S.total,
+          value: formatPrice(run.isErrand && !bought && run.goodsLimit != null ? run.goodsLimit! + deliveryFee : total),
+          strong: true,
+        ),
+        const IconText(icon: AppIcons.cash, text: S.payCashAtDoor),
       ],
     );
   }

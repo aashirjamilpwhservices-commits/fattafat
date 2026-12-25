@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../core/boot.dart';
 import '../core/formatters.dart';
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/catalog_repo.dart';
@@ -27,6 +26,7 @@ import 'active_orders_bar.dart';
 import 'home_hero.dart';
 import 'item_card.dart';
 import 'location_bar.dart';
+import 'call_us.dart';
 
 /// Home (v2.0 section 1): hero, location bar (phones), three services, search, category chips,
 /// Popular near you, Deals, shops, How it works (computers), footer.
@@ -295,11 +295,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               actionLabel: S.changeLocation,
               actionIcon: AppIcons.locationOn,
               onAction: () => openLocationPicker(context, ref),
-              secondary: AppButton.outlined(
-                label: S.callUs,
-                icon: AppIcons.call,
-                onPressed: () => callNumber(ref.read(contactNumberProvider)),
-              ),
+              secondary: AppButton.outlined(label: S.callUs, icon: AppIcons.call, onPressed: () => callUs(context)),
             )
           : _ShopSections(async: restaurants, shops: shops, onRetry: _reload, typeName: types[type]?.name, fees: near),
     );
@@ -311,6 +307,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       search,
       itemsRow,
       deals,
+      const CallStrip(),
       shopList,
       if (!phone) how,
     ];
@@ -716,7 +713,6 @@ class _ShopSections extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final cols = columns(width);
     final gap = Space.betweenCards(width);
-    final phone = ref.watch(contactNumberProvider);
 
     if (async.hasError && !async.hasValue) return ErrorState(onRetry: onRetry);
     if (!async.hasValue) {
@@ -735,7 +731,7 @@ class _ShopSections extends ConsumerWidget {
         helper: S.comingSoonHelp,
         actionLabel: S.whatsappUs,
         actionIcon: AppIcons.whatsapp,
-        onAction: () => whatsappNumber(phone),
+        onAction: () => whatsappUs(context),
       );
     }
     if (shops.isEmpty && typeName != null) {
@@ -745,7 +741,7 @@ class _ShopSections extends ConsumerWidget {
         helper: S.comingSoonHelp,
         actionLabel: S.whatsappUs,
         actionIcon: AppIcons.whatsapp,
-        onAction: () => whatsappNumber(phone),
+        onAction: () => whatsappUs(context),
       );
     }
     final store = ref.watch(storeStatusProvider).value;

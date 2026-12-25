@@ -4,11 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/formatters.dart';
 import '../core/icons.dart';
-import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/cart.dart';
-import '../data/catalog_repo.dart';
 import '../data/location_repo.dart';
 import '../data/order_repo.dart';
 import '../widgets/phone_field.dart';
@@ -17,6 +15,7 @@ import '../widgets/app_text_field.dart';
 import '../widgets/feedback.dart';
 import '../widgets/layout.dart';
 import 'location_bar.dart';
+import 'call_us.dart';
 
 /// Find my order: order number and phone open the order's tracking page, on
 /// any phone or computer. The tracking page shows no name, phone or address.
@@ -95,7 +94,7 @@ class _FindOrderCardState extends ConsumerState<FindOrderCard> {
     final typed = _phone.text.trim();
     final saved = SavedDetails.load().phone;
     final phone = isValidPhone(typed) ? typed : (isValidPhone(saved) ? saved : null);
-    whatsappNumber(ref.read(contactNumberProvider), S.forgotNumberMessage(phone == null ? null : displayPhone(phone)));
+    whatsappUs(context, text: S.forgotNumberMessage(phone == null ? null : displayPhone(phone)));
   }
 
   @override

@@ -126,6 +126,18 @@ class FooterScope extends InheritedWidget {
   bool updateShouldNotify(FooterScope old) => old.footer != footer;
 }
 
+/// The floating Call button for phone pages, given by the customer shell; null where a page's
+/// main button would be covered (v2.0 section 8).
+class CallButtonScope extends InheritedWidget {
+  const CallButtonScope({super.key, required this.button, required super.child});
+  final Widget? button;
+
+  static Widget? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CallButtonScope>()?.button;
+
+  @override
+  bool updateShouldNotify(CallButtonScope old) => old.button != button;
+}
+
 /// The footer at the end of a scroll view. On short pages it sits at the
 /// bottom of the window instead of floating in the middle.
 class SliverFooter extends StatelessWidget {
@@ -204,6 +216,12 @@ class PageScaffold extends StatelessWidget {
       builder: (context, c) {
         final insets = pageInsets(c.maxWidth, maxWidth);
         final footer = FooterScope.of(context);
+        final phone = c.maxWidth < Breakpoints.medium;
+        // On phones the Call button floats above the order bar; room is left for both after the footer.
+        final call = phone && bottomBar == null ? CallButtonScope.of(context) : null;
+        final endSpace =
+            (floating != null ? floatingSpace : 0.0) +
+            (call != null ? Sizes.callFab + Space.m + (floating == null ? Space.m : 0) : 0.0);
         Widget scroll = CustomScrollView(
           controller: controller,
           slivers: [
@@ -231,11 +249,11 @@ class PageScaffold extends StatelessWidget {
                 ),
             if (slivers != null) SliverToBoxAdapter(child: SizedBox(height: insets.bottom)),
             if (footer != null) SliverFooter(footer: footer, gap: 0),
-            if (floating != null)
+            if (endSpace > 0)
               SliverToBoxAdapter(
                 child: ColoredBox(
                   color: footer != null ? AppColors.footer : Colors.transparent,
-                  child: const SizedBox(height: floatingSpace),
+                  child: SizedBox(height: endSpace),
                 ),
               ),
           ],
@@ -243,8 +261,7 @@ class PageScaffold extends StatelessWidget {
         if (onRefresh != null) {
           scroll = RefreshIndicator(onRefresh: onRefresh!, child: scroll);
         }
-        if (floating != null) {
-          final phone = c.maxWidth < Breakpoints.medium;
+        if (floating != null || call != null) {
           scroll = Stack(
             children: [
               Positioned.fill(child: FocusTraversalGroup(child: scroll)),
@@ -253,7 +270,20 @@ class PageScaffold extends StatelessWidget {
                 right: insets.right,
                 bottom: phone ? Space.m : Space.l,
                 width: phone ? null : Sizes.floatingBarWidth,
-                child: SafeArea(top: false, child: FocusTraversalGroup(child: floating!)),
+                child: SafeArea(
+                  top: false,
+                  child: FocusTraversalGroup(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (call != null) Align(alignment: Alignment.centerRight, child: call),
+                        if (call != null && floating != null) const SizedBox(height: Space.s),
+                        ?floating,
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           );

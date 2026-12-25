@@ -425,7 +425,18 @@ class MenuItem {
   final int sortOrder;
 
   /// Fields the item form edits.
-  List<Object?> get editFields => [name, price, description, imageUrl, isAvailable, unitLabel, isFeatured, categoryId];
+  List<Object?> get editFields => [
+    name,
+    price,
+    description,
+    imageUrl,
+    isAvailable,
+    unitLabel,
+    isFeatured,
+    categoryId,
+    oldPrice,
+    isDraft,
+  ];
 
   factory MenuItem.fromJson(Map<String, dynamic> j) => MenuItem(
     id: j['id'] as String,
@@ -599,6 +610,62 @@ class OrderItem {
   );
 }
 
+/// A parcel or an errand as the order pages show it (v2.0 section 6), for orders and tracked
+/// orders alike. Shop orders keep the defaults.
+class RunInfo {
+  const RunInfo({
+    this.kind = 'shop',
+    this.what,
+    this.goodsLimit,
+    this.goodsActual,
+    this.receiptUrl,
+    this.advanceRequired = false,
+    this.advanceAmount = 0,
+    this.advancePaid = false,
+    this.pickedAt,
+  });
+
+  /// shop, parcel or errand.
+  final String kind;
+
+  /// What to carry, or what to buy.
+  final String? what;
+
+  /// Errand: the most to spend, and what the receipt said.
+  final num? goodsLimit;
+  final num? goodsActual;
+  final String? receiptUrl;
+
+  /// Errand: the customer pays for the items first.
+  final bool advanceRequired;
+  final num advanceAmount;
+  final bool advancePaid;
+
+  /// The parcel was picked up, or the items were bought.
+  final DateTime? pickedAt;
+
+  bool get isParcel => kind == 'parcel';
+  bool get isErrand => kind == 'errand';
+  bool get isShop => kind == 'shop';
+
+  /// Payment first was asked and hasn't arrived yet.
+  bool get waitingForPayment => isErrand && advanceRequired && !advancePaid;
+
+  static const shop = RunInfo();
+
+  factory RunInfo.fromJson(Map<String, dynamic> j) => RunInfo(
+    kind: (j['kind'] as String?) ?? 'shop',
+    what: j['what'] as String?,
+    goodsLimit: _nn(j['goods_limit']),
+    goodsActual: _nn(j['goods_actual']),
+    receiptUrl: j['receipt_url'] as String?,
+    advanceRequired: j['advance_required'] == true,
+    advanceAmount: _nn(j['advance_amount']) ?? 0,
+    advancePaid: j['advance_paid'] == true || j['advance_paid_at'] != null,
+    pickedAt: _dt(j['picked_at']),
+  );
+}
+
 /// What the order pages need to know about shops, for orders and tracked orders alike.
 mixin OrderShops {
   List<OrderStore> get stores;
@@ -660,7 +727,29 @@ class Order with OrderShops {
     this.tripKm,
     this.officeKm,
     this.feeParts = const {},
+    this.run = RunInfo.shop,
+    this.pickupLat,
+    this.pickupLng,
+    this.pickupAddress,
+    this.pickupName,
+    this.pickupPhone,
+    this.payer,
+    this.advancePaidAt,
   });
+
+  /// Parcel and errand details; shop orders keep the defaults.
+  final RunInfo run;
+
+  /// Parcel: where it is picked up. Errand: the shop chosen on the map, if any.
+  final double? pickupLat;
+  final double? pickupLng;
+  final String? pickupAddress;
+  final String? pickupName;
+  final String? pickupPhone;
+
+  /// Parcel: sender (pays at pickup) or receiver (pays at delivery).
+  final String? payer;
+  final DateTime? advancePaidAt;
 
   /// shop, parcel or errand (v2.0).
   final String kind;
@@ -797,6 +886,14 @@ class Order with OrderShops {
       tripKm: _nn(j['trip_km']),
       officeKm: _nn(j['office_km']),
       feeParts: j['fee_parts'] is Map ? Map<String, dynamic>.from(j['fee_parts'] as Map) : const {},
+      run: RunInfo.fromJson(j),
+      pickupLat: (j['pickup_lat'] as num?)?.toDouble(),
+      pickupLng: (j['pickup_lng'] as num?)?.toDouble(),
+      pickupAddress: j['pickup_address'] as String?,
+      pickupName: j['pickup_name'] as String?,
+      pickupPhone: j['pickup_phone'] as String?,
+      payer: j['parcel_payer'] as String?,
+      advancePaidAt: _dt(j['advance_paid_at']),
     );
   }
 }
@@ -855,7 +952,21 @@ class OrderAdmin {
     this.customerRating,
     this.customerReview,
     this.trackingSentAt,
+    this.cashGiven,
+    this.cashReturnedAt,
+    this.advanceReturnedAt,
+    this.loss,
   });
+
+  /// Errand: office cash the rider took, and when what was left came back.
+  final num? cashGiven;
+  final DateTime? cashReturnedAt;
+
+  /// A cancelled errand's advance, given back to the customer.
+  final DateTime? advanceReturnedAt;
+
+  /// Items nobody paid for (v2.0): counts against profit.
+  final num? loss;
 
   /// When the admin sent the tracking link. Until then: "Tracking link not sent".
   final DateTime? trackingSentAt;
@@ -874,6 +985,10 @@ class OrderAdmin {
     customerRating: j['customer_rating'] as int?,
     customerReview: j['customer_review'] as String?,
     trackingSentAt: _dt(j['tracking_sent_at']),
+    cashGiven: _nn(j['cash_given']),
+    cashReturnedAt: _dt(j['cash_returned_at']),
+    advanceReturnedAt: _dt(j['advance_returned_at']),
+    loss: _nn(j['loss']),
   );
 }
 
@@ -895,11 +1010,13 @@ class TrackedOrder with OrderShops {
     required this.items,
     this.stores = const [],
     this.kind = 'shop',
+    this.run = RunInfo.shop,
   });
 
   @override
   final List<OrderStore> stores;
   final String kind;
+  final RunInfo run;
   final String orderNumber;
   final OrderStatus status;
   final String restaurantName;
@@ -938,6 +1055,7 @@ class TrackedOrder with OrderShops {
     items: ((j['items'] as List?) ?? const []).map((e) => OrderItem.fromJson(e as Map<String, dynamic>)).toList(),
     stores: _stores(j['stores']),
     kind: (j['kind'] as String?) ?? 'shop',
+    run: RunInfo.fromJson(j),
   );
 
   factory TrackedOrder.fromOrder(Order o) => TrackedOrder(
@@ -956,6 +1074,7 @@ class TrackedOrder with OrderShops {
     items: o.items,
     stores: o.stores,
     kind: o.kind,
+    run: o.run,
   );
 }
 
@@ -1118,6 +1237,30 @@ class DeliveryQuote {
 
 /// The delivery fee for the shops in the cart to one point, from `shop_quote` (v2.0).
 /// The app shows these numbers; it never works a fee out itself.
+/// What point_quote returns for Send a parcel and Buy for me (v2.0 section 6). Customers never
+/// see what the rider earns.
+class PointQuote {
+  const PointQuote({required this.ok, this.reason, this.fee, this.tripKm, this.serviceFee = 0});
+  final bool ok;
+
+  /// SERVICE_OFF, PICKUP_REQUIRED, PICKUP_OUT_OF_RANGE, LOCATION_REQUIRED, OUT_OF_RANGE, RIDER_UNAVAILABLE.
+  final String? reason;
+  final num? fee;
+  final num? tripKm;
+  final num serviceFee;
+
+  factory PointQuote.fromJson(Map<String, dynamic> j) {
+    final parts = j['parts'] is Map ? Map<String, dynamic>.from(j['parts'] as Map) : const <String, dynamic>{};
+    return PointQuote(
+      ok: j['ok'] == true,
+      reason: j['reason'] as String?,
+      fee: _nn(j['fee']),
+      tripKm: _nn(j['trip_km']),
+      serviceFee: _nn(parts['service_fee']) ?? 0,
+    );
+  }
+}
+
 class ShopQuote {
   const ShopQuote({
     required this.ok,
@@ -1239,4 +1382,81 @@ class SetupState {
   final bool item;
   final bool photos;
   final bool hadOrder;
+}
+
+/// The rider's private link for one order (v2.0 section 7). Admin only.
+class RiderLink {
+  const RiderLink({required this.token, required this.riderName, required this.riderPhone});
+  final String token;
+  final String riderName;
+  final String riderPhone;
+
+  factory RiderLink.fromJson(Map<String, dynamic> j) => RiderLink(
+    token: j['token'] as String,
+    riderName: j['rider_name'] as String,
+    riderPhone: j['rider_phone'] as String,
+  );
+}
+
+/// One row of import_items' answer (v2.0 section 9).
+class ImportRow {
+  const ImportRow({
+    required this.index,
+    required this.category,
+    required this.name,
+    this.price,
+    this.oldPrice,
+    required this.action,
+    this.error,
+  });
+
+  /// Place in the list sent (from 1).
+  final int index;
+  final String category;
+  final String name;
+  final num? price;
+
+  /// The price today, for an item that is already there.
+  final num? oldPrice;
+
+  /// new, price, same or error.
+  final String action;
+  final String? error;
+
+  bool get isError => action == 'error';
+
+  factory ImportRow.fromJson(Map<String, dynamic> j) => ImportRow(
+    index: (j['row'] as num).toInt(),
+    category: (j['category'] as String?) ?? '',
+    name: (j['name'] as String?) ?? '',
+    price: _nn(j['price']),
+    oldPrice: _nn(j['old_price']),
+    action: (j['action'] as String?) ?? 'error',
+    error: j['error'] as String?,
+  );
+}
+
+class ImportResult {
+  const ImportResult({
+    required this.rows,
+    required this.newIds,
+    required this.added,
+    required this.priced,
+    required this.same,
+    required this.errors,
+  });
+  final List<ImportRow> rows;
+
+  /// The drafts just made, for Publish all.
+  final List<String> newIds;
+  final int added, priced, same, errors;
+
+  factory ImportResult.fromJson(Map<String, dynamic> j) => ImportResult(
+    rows: [for (final r in (j['rows'] as List? ?? const [])) ImportRow.fromJson(Map<String, dynamic>.from(r as Map))],
+    newIds: [for (final id in (j['new_ids'] as List? ?? const [])) id as String],
+    added: (j['new'] as num?)?.toInt() ?? 0,
+    priced: (j['price'] as num?)?.toInt() ?? 0,
+    same: (j['same'] as num?)?.toInt() ?? 0,
+    errors: (j['errors'] as num?)?.toInt() ?? 0,
+  );
 }

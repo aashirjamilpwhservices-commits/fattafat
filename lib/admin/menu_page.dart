@@ -17,6 +17,7 @@ import '../widgets/form_frame.dart';
 import '../widgets/layout.dart';
 import '../widgets/status_chip.dart';
 import 'admin_widgets.dart';
+import 'csv_import.dart' deferred as csv;
 import 'delete_dialogs.dart';
 
 /// The admin address of one shop.
@@ -63,6 +64,13 @@ class _ShopItemsEditorState extends ConsumerState<ShopItemsEditor> {
     if (saved) _reload();
   }
 
+  Future<void> _fromFile(AdminMenu menu) async {
+    await csv.loadLibrary();
+    if (!mounted) return;
+    await csv.showImportItems(context, shopId: restaurantId, shopName: widget.shopName, categories: menu.categories);
+    _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(adminMenuProvider(restaurantId));
@@ -88,17 +96,21 @@ class _ShopItemsEditorState extends ConsumerState<ShopItemsEditor> {
               ),
               const SizedBox(height: Space.xl),
             ],
-            if (cats.isNotEmpty) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: AppButton.tonal(
-                  label: S.addCategory,
-                  icon: AppIcons.add,
-                  onPressed: () => _editCategory(context, ref, null, cats),
-                ),
-              ),
-              const SizedBox(height: Space.l),
-            ],
+            Wrap(
+              spacing: Space.m,
+              runSpacing: Space.s,
+              children: [
+                if (cats.isNotEmpty)
+                  AppButton.tonal(
+                    label: S.addCategory,
+                    icon: AppIcons.add,
+                    onPressed: () => _editCategory(context, ref, null, cats),
+                  ),
+                // Many items at once, as drafts (v2.0).
+                AppButton.outlined(label: S.addFromFile, icon: AppIcons.upload, onPressed: () => _fromFile(menu)),
+              ],
+            ),
+            const SizedBox(height: Space.l),
             for (var ci = 0; ci < cats.length; ci++) ...[
               if (ci > 0) const SizedBox(height: Space.xl),
               _CategoryBlock(
@@ -341,6 +353,8 @@ class _CategoryBlock extends ConsumerWidget {
                           children: [
                             Text(formatPrice(items[i].price), style: AppText.tabular(AppText.bodySmall)),
                             if (!items[i].isAvailable) const AppBadge(label: S.unavailable),
+                            if (items[i].isDraft)
+                              const AppBadge(label: S.draftBadge, icon: AppIcons.visibilityOff, accent: true),
                             if ((items[i].imageUrl ?? '').isEmpty) const AddPhotoBadge(),
                             if (isNumberOnlyUnit(items[i].unitLabel))
                               const AppBadge(label: S.unitNeedsFix, icon: AppIcons.warning, accent: true),
@@ -570,14 +584,17 @@ class ItemFormState extends ConsumerState<ItemForm> {
   late final _desc = TextEditingController(text: widget.item?.description ?? '');
   late final _unit = TextEditingController(text: widget.item?.unitLabel ?? '');
   late bool _featured = widget.item?.isFeatured ?? false;
-  final _nameFocus = FocusNode(), _priceFocus = FocusNode(), _unitFocus = FocusNode();
+  late final _old = TextEditingController(text: widget.item?.oldPrice == null ? '' : _plain(widget.item!.oldPrice!));
+  // Items from a file start as drafts; one made here is live unless the admin switches it off.
+  late bool _live = !(widget.item?.isDraft ?? false);
+  final _nameFocus = FocusNode(), _priceFocus = FocusNode(), _unitFocus = FocusNode(), _oldFocus = FocusNode();
   final _scroll = ScrollController();
   late String _categoryId = widget.item?.categoryId ?? widget.categoryId;
   late bool _available = widget.item?.isAvailable ?? true;
   late String? _image = widget.item?.imageUrl;
   final _uploaded = <String>[];
   late int _nextSort = widget.nextSort;
-  String? _nameErr, _priceErr, _unitErr;
+  String? _nameErr, _priceErr, _unitErr, _oldErr;
   bool _busy = false;
   int _added = 0;
 
@@ -592,6 +609,8 @@ class ItemFormState extends ConsumerState<ItemForm> {
     _categoryId,
     _available,
     _image,
+    _old.text.trim(),
+    _live,
   ];
 
   /// The values a fresh form starts with (and returns to after "Save and add another").
@@ -627,6 +646,21 @@ class ItemFormState extends ConsumerState<ItemForm> {
       setState(() {});
     });
     _desc.addListener(() => setState(() {}));
+    _old.addListener(() {
+      if (_oldErr != null && _oldMessage() == null) _oldErr = null;
+      setState(() {});
+    });
+  }
+
+  /// Old price: empty, or more than the price (then the item is in Deals).
+  String? _oldMessage() {
+    final t = _old.text.trim();
+    if (t.isEmpty) return null;
+    final old = num.tryParse(t);
+    if (old == null) return S.enterNumber;
+    final price = num.tryParse(_price.text);
+    if (price != null && old <= price) return S.oldPriceAbove;
+    return null;
   }
 
   @override
@@ -635,6 +669,8 @@ class ItemFormState extends ConsumerState<ItemForm> {
     _price.dispose();
     _desc.dispose();
     _unit.dispose();
+    _old.dispose();
+    _oldFocus.dispose();
     _nameFocus.dispose();
     _priceFocus.dispose();
     _unitFocus.dispose();
@@ -653,10 +689,12 @@ class ItemFormState extends ConsumerState<ItemForm> {
       _nameErr = _name.text.trim().isEmpty ? S.required : null;
       _priceErr = price == null ? S.enterNumber : (price <= 0 ? S.priceAbove0 : null);
       _unitErr = isNumberOnlyUnit(_unit.text.trim()) ? S.unitNumberOnly : null;
+      _oldErr = _oldMessage();
     });
     final first = [
       if (_nameErr != null) _nameFocus,
       if (_priceErr != null) _priceFocus,
+      if (_oldErr != null) _oldFocus,
       if (_unitErr != null) _unitFocus,
     ].firstOrNull;
     if (first != null) return focusField(first);
@@ -682,6 +720,8 @@ class ItemFormState extends ConsumerState<ItemForm> {
         'is_available': _available,
         'unit_label': _unit.text.trim().isEmpty ? null : _unit.text.trim(),
         'is_featured': _featured,
+        'old_price': _old.text.trim().isEmpty ? null : num.parse(_old.text.trim()),
+        'is_draft': !_live,
         'category_id': _categoryId,
         if (widget.item == null) 'sort_order': _nextSort,
       });
@@ -702,6 +742,7 @@ class ItemFormState extends ConsumerState<ItemForm> {
         _price.clear();
         _desc.clear();
         _unit.clear();
+        _old.clear();
         _featured = false;
         _image = null;
         _uploaded.clear();
@@ -730,7 +771,7 @@ class ItemFormState extends ConsumerState<ItemForm> {
   @override
   Widget build(BuildContext context) {
     final isNew = widget.item == null;
-    final hasError = _nameErr != null || _priceErr != null || _unitErr != null;
+    final hasError = _nameErr != null || _priceErr != null || _unitErr != null || _oldErr != null;
     return DialogForm(
       dirty: _dirty,
       controller: _scroll,
@@ -752,6 +793,17 @@ class ItemFormState extends ConsumerState<ItemForm> {
             controller: _price,
             focusNode: _priceFocus,
             error: _priceErr,
+            prefixText: 'Rs ',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: decimalOnly,
+          ),
+          AppTextField(
+            label: S.oldPrice,
+            controller: _old,
+            focusNode: _oldFocus,
+            error: _oldErr,
+            optional: true,
+            helper: S.oldPriceHelp,
             prefixText: 'Rs ',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: decimalOnly,
@@ -798,6 +850,12 @@ class ItemFormState extends ConsumerState<ItemForm> {
             helper: S.featuredHelp,
             value: _featured,
             onChanged: (v) => setState(() => _featured = v),
+          ),
+          SwitchRow(
+            label: S.itemLive,
+            helper: _live ? S.itemLiveHelp : S.itemDraftHelp,
+            value: _live,
+            onChanged: (v) => setState(() => _live = v),
           ),
         ],
       ),

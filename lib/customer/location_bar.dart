@@ -23,6 +23,14 @@ Future<DeliveryLocation?> openLocationPicker(BuildContext context, WidgetRef ref
   return l;
 }
 
+/// Picks a point on the map without changing the saved delivery location, such as where a
+/// parcel is picked up (v2.0 Rider bulao).
+Future<DeliveryLocation?> pickPlace(BuildContext context, {DeliveryLocation? initial, required String title}) async {
+  await picker.loadLibrary();
+  if (!context.mounted) return null;
+  return picker.showLocationPicker(context, initial: initial, title: title);
+}
+
 /// Short name for a saved location.
 String placeName(DeliveryLocation l) =>
     l.areaName.isNotEmpty ? l.areaName : (l.line.isNotEmpty ? l.line : S.pinnedLocation);

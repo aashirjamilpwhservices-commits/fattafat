@@ -13,6 +13,7 @@ import '../widgets/app_button.dart';
 import '../widgets/layout.dart';
 import '../widgets/logo.dart';
 import 'location_bar.dart';
+import 'call_us.dart';
 
 /// Dark footer on every customer page except checkout (section 16): five
 /// columns from 1000 px, two per row below that, with the first and last in
@@ -71,6 +72,9 @@ class SiteFooter extends ConsumerWidget {
           links: [
             _Link(S.allShops, () => context.go('/?s=shops')),
             for (final t in types) _Link(t.name, () => context.go('/?s=shops&type=${t.id}')),
+            // Rider bulao, each only while the admin has it on (v2.0).
+            if (s.rates.parcelOn) _Link(S.sendParcel, () => context.go('/rider?for=parcel')),
+            if (s.rates.errandOn) _Link(S.buyForMe, () => context.go('/rider?for=errand')),
           ],
         );
         final order = _Column(
@@ -86,11 +90,11 @@ class SiteFooter extends ConsumerWidget {
           links: [
             _Link(
               displayPhone(phone),
-              () => callNumber(phone),
+              () => callUs(context),
               icon: AppIcons.call,
               semantic: '${S.call} ${displayPhone(phone)}',
             ),
-            _Link(S.whatsappUs, () => whatsappNumber(phone), icon: AppIcons.whatsapp),
+            _Link(S.whatsappUs, () => whatsappUs(context), icon: AppIcons.whatsapp),
             // With the store switched off nobody knows when it opens, so no hours.
             if (s.ordering != Ordering.closedByHand) _Link(hours, null, icon: AppIcons.schedule),
           ],
