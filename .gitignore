@@ -51,3 +51,7 @@ app.*.map.json
 env.json
 .env
 *.zip
+
+# Test database helper
+tool/testdb/node_modules/
+tool/testdb/package-lock.json
