@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.0 (25 Dec 2026)
+
+The store's messages now write themselves, "no rider" works like "closed", and the admin can get a notification for every order, also with the page closed.
+
+- **Closed messages write themselves.** Outside the hours: "Closed now. Opens at 9:00 AM" with "Abhi orders band hain. Subah 9 baje se order karein." (Subah, Dopahar, Shaam or Raat from the time). Switched off: "Closed for now", and no time anywhere. Settings has no Closed message field any more, and the Store open switch says what it does.
+- **Pages change by themselves** when the opening hour comes or a switch is used, without a refresh.
+- **See shops** only scrolls to the shops. It never opens the map, also when tapped before the app has loaded.
+- **No rider available** shows from the start, like closed: on Home, above the shop's items, above Checkout and above Place order. Shops stay open, the cart is kept, and nothing typed is lost. When a rider is back, checkout works again by itself and says "A rider is available again. You can order now."
+- **FattaFat picks** show from the first pick, and **category filters** from the first category, in the app and on the first screen.
+- **Order alerts.** Turn them on per phone or computer in Settings, "Order alerts on this device". Each device gets its own notification for a new order, a customer's cancel and "not received", with the device's own sound. A tap opens that order. Free web push, no paid service.
+
+**For the owner**
+
+- The database updates for this version (`supabase/migrations/20261231000000_v1_5.sql` and `20261231000001_v1_5_alert_access.sql`) have already been run, and the order alert function and its keys are set up.
+- Turn alerts on on each phone and computer you use: see `docs/ORDER_ALERTS.md`. On iPhone, add FattaFat admin to the Home Screen first.
+- The old Closed message text stays saved in the database but is no longer shown anywhere.
+- After uploading, open `/check.html` on the site. It should say everything works.
+
 ## 1.4.0 (25 Dec 2026)
 
 Fixes from using v1.3.0 with real shops: adding the first shop and its items is now a guided path, and every admin form keeps Save in view.
