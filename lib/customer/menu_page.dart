@@ -15,6 +15,7 @@ import '../widgets/app_button.dart';
 import '../widgets/breadcrumbs.dart';
 import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
+import '../widgets/store_banner.dart';
 import '../widgets/money.dart';
 import 'quantity.dart';
 import '../widgets/states.dart';
@@ -136,7 +137,7 @@ class _MenuViewState extends ConsumerState<_MenuView> {
     // How tall the cart panel gets with at most 2 items, and each notice it
     // may show (changed items, closed, minimum order, another shop's cart).
     final short = (store?.minOrder ?? 0) > cart.subtotal;
-    final closed = store != null && !store.openNow;
+    final closed = store != null && !store.ordering.canOrder;
     final notices = [cart.hasChanges, closed, short, !cartHere && !cart.isEmpty].where((x) => x).length;
     final panelNeeds = cart.isEmpty
         ? 0.0
@@ -379,15 +380,16 @@ class _Header extends StatelessWidget {
             ),
           ],
         ),
-        if (!r.openNow) ...[
+        // The store's state comes first: closed, then no rider (v1.5 section 3).
+        if (store != null && store!.ordering.closed) ...[
+          const SizedBox(height: Space.l),
+          OrderingBanner(status: store),
+        ] else if (!r.openNow) ...[
           const SizedBox(height: Space.l),
           const InfoBanner(text: S.closedBrowseOnly, icon: AppIcons.schedule),
-        ] else if (store != null && !store!.openNow) ...[
+        ] else if (store?.ordering == Ordering.noRider) ...[
           const SizedBox(height: Space.l),
-          InfoBanner(
-            text: S.errStoreClosed(formatTimeOfDay(store!.opensAt), formatTimeOfDay(store!.closesAt)),
-            icon: AppIcons.schedule,
-          ),
+          OrderingBanner(status: store),
         ],
       ],
     );

@@ -43,6 +43,12 @@ class CustomerShell extends ConsumerWidget {
     final active = (ref.watch(myOrdersProvider).value ?? const <Order>[]).where((o) => !o.status.isFinished).length;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
     final idx = _index;
+    // When a rider is back and something is in the cart, say it once (v1.5 section 3).
+    ref.listen(orderingProvider, (before, now) {
+      if (before == Ordering.noRider && now == Ordering.open && !ref.read(cartProvider).isEmpty) {
+        AppSnackbar.show(context, S.riderBack);
+      }
+    });
 
     return Scaffold(
       appBar: PreferredSize(

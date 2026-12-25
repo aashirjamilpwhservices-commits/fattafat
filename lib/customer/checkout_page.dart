@@ -19,6 +19,7 @@ import '../widgets/phone_field.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/layout.dart';
+import '../widgets/store_banner.dart';
 import '../widgets/money.dart';
 import '../widgets/states.dart';
 import 'cart_page.dart';
@@ -264,8 +265,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
     switch (e.code) {
       case 'STORE_CLOSED':
+        // The box above Place order says why, from the fresh state.
         ref.invalidate(storeStatusProvider);
-        _setBanner(S.errStoreClosed(formatTimeOfDay(status.opensAt), formatTimeOfDay(status.closesAt)));
       case 'RESTAURANT_CLOSED':
         ref.invalidate(restaurantsProvider);
         _setBanner(S.errRestaurantClosed, action: S.chooseAnother, route: '/');
@@ -281,7 +282,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         _setBanner(S.errBelowMin(formatPrice(status.minOrder)), action: S.goToCart, route: '/cart');
       case 'LOCATION_REQUIRED':
         field(_F.location, S.locationRequired);
-      case 'OUT_OF_RANGE' || 'RIDER_UNAVAILABLE':
+      case 'RIDER_UNAVAILABLE':
+        ref.invalidate(storeStatusProvider);
+        ref.invalidate(deliveryQuoteProvider);
+      case 'OUT_OF_RANGE':
         ref.invalidate(storeStatusProvider);
         ref.read(deliveryQuoteProvider.future).then((_) {
           if (mounted) field(_F.location, _locationError() ?? S.locationRequired);
@@ -373,15 +377,28 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       title: S.checkoutTitle,
       maxWidth: Sizes.formMaxWidth,
       bottomBar: Builder(
-        builder: (context) => AppButton(
-          label: _banner?.text == S.networkFail
-              ? S.tryAgain
-              : (fee == null ? S.placeOrderNoTotal : S.placeOrder(formatPrice(total))),
-          large: true,
-          expand: true,
-          loading: _busy,
-          onPressed: hasProblems ? null : _place,
-        ),
+        builder: (context) {
+          final button = AppButton(
+            label: _banner?.text == S.networkFail
+                ? S.tryAgain
+                : (fee == null ? S.placeOrderNoTotal : S.placeOrder(formatPrice(total))),
+            large: true,
+            expand: true,
+            loading: _busy,
+            onPressed: hasProblems || !status.ordering.canOrder ? null : _place,
+          );
+          if (status.ordering.canOrder) return button;
+          // Closed or no rider: say so directly above Place order. Everything typed stays.
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OrderingBanner(status: status, cart: true),
+              const SizedBox(height: Space.m),
+              button,
+            ],
+          );
+        },
       ),
       children: [
         AutofillGroup(

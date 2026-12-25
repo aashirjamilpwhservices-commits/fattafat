@@ -91,7 +91,8 @@ class SiteFooter extends ConsumerWidget {
               semantic: '${S.call} ${displayPhone(phone)}',
             ),
             _Link(S.whatsappUs, () => whatsappNumber(phone), icon: AppIcons.whatsapp),
-            _Link(hours, null, icon: AppIcons.schedule),
+            // With the store switched off nobody knows when it opens, so no hours.
+            if (s.ordering != Ordering.closedByHand) _Link(hours, null, icon: AppIcons.schedule),
           ],
         );
         final where = Column(

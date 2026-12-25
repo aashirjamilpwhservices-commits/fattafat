@@ -1,10 +1,26 @@
-import '../core/strings.dart';
 import '../widgets/status_chip.dart';
 
 num _n(Object? v) => v is num ? v : num.parse('$v');
 num? _nn(Object? v) => v == null ? null : _n(v);
 double _d(Object? v) => v is num ? v.toDouble() : double.parse('$v');
 DateTime? _dt(Object? v) => v == null ? null : DateTime.parse('$v');
+
+/// Whether customers can order now. Closed wins over no rider.
+enum Ordering {
+  open,
+
+  /// The Store open switch is on, but it is outside the hours.
+  closedByHours,
+
+  /// The admin switched the store off. Nobody knows when it opens again.
+  closedByHand,
+
+  /// Open, but no rider: customers can look and fill the cart, not check out.
+  noRider;
+
+  bool get canOrder => this == open;
+  bool get closed => this == closedByHours || this == closedByHand;
+}
 
 class StoreStatus {
   const StoreStatus({
@@ -13,7 +29,6 @@ class StoreStatus {
     required this.closesAt,
     required this.minOrder,
     required this.contactNumber,
-    required this.closedMessage,
     required this.openNow,
     this.hubLat = defaultHubLat,
     this.hubLng = defaultHubLng,
@@ -46,8 +61,16 @@ class StoreStatus {
   final String closesAt;
   final num minOrder;
   final String contactNumber;
-  final String closedMessage;
   final bool openNow;
+
+  /// The one rule every page uses to say whether customers can order now.
+  Ordering get ordering => !isOpen
+      ? Ordering.closedByHand
+      : !openNow
+      ? Ordering.closedByHours
+      : !riderAvailable
+      ? Ordering.noRider
+      : Ordering.open;
 
   /// Fields the Settings screen edits.
   List<Object?> get settingsFields => [
@@ -55,7 +78,6 @@ class StoreStatus {
     closesAt.substring(0, 5),
     minOrder,
     contactNumber,
-    closedMessage,
     maxQuantity,
   ];
 
@@ -68,11 +90,7 @@ class StoreStatus {
     closesAt: j['closes_at'] as String,
     minOrder: _n(j['min_order']),
     contactNumber: j['contact_number'] as String,
-    // The first default named a fixed time; the app now adds the opening time
-    // itself, so that exact old text reads as the new default.
-    closedMessage: j['closed_message'] == S.closedMessageOldDefault
-        ? S.closedMessageDefault
-        : j['closed_message'] as String,
+    // settings.closed_message stays in the database, unused (v1.5).
     openNow: (j['open_now'] as bool?) ?? false,
     hubLat: j['hub_lat'] == null ? defaultHubLat : _d(j['hub_lat']),
     hubLng: j['hub_lng'] == null ? defaultHubLng : _d(j['hub_lng']),
@@ -90,7 +108,6 @@ class StoreStatus {
     closesAt: '22:00:00',
     minOrder: 0,
     contactNumber: '03085162578',
-    closedMessage: '',
     openNow: false,
   );
 }
@@ -750,8 +767,11 @@ class DeliveryBand {
 
 /// What delivery_quote returns. [reason] is LOCATION_REQUIRED, OUT_OF_RANGE or RIDER_UNAVAILABLE.
 class DeliveryQuote {
-  const DeliveryQuote({required this.ok, this.reason, this.distanceKm, this.fee, this.radiusKm});
+  const DeliveryQuote({required this.ok, this.reason, this.distanceKm, this.fee, this.radiusKm, this.riderOff = false});
   final bool ok;
+
+  /// The location is inside the delivery area, but no rider is available now.
+  final bool riderOff;
   final String? reason;
   final num? distanceKm;
   final num? fee;

@@ -13,7 +13,9 @@ void main() {
 
     final problems = <String>[];
     var checked = 0;
-    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+    for (final f in Directory(
+      'lib',
+    ).listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
       final src = f.readAsStringSync();
       // Every field call with optional: true, up to its closing bracket.
       for (final m in RegExp(r'(AppTextField|PhoneField)\(').allMatches(src)) {

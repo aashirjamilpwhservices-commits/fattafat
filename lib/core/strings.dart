@@ -57,7 +57,16 @@ abstract final class S {
   static const heroTitle = 'Bhook lagi?\nFattaFat mangwao.';
   static const heroText = 'Talagang ki pasandeeda dukanon se, seedha aap ke darwaze par.';
   static String heroOpen(String closes) => 'Open now, until $closes';
-  static String heroClosed(String opens) => 'Closed now. Ordering starts at $opens';
+  static String heroClosed(String opens) => 'Closed now. Opens at $opens';
+  static const heroClosedForNow = 'Closed for now';
+  static const heroNoRider = 'No rider available right now';
+  // The line below the headline while customers can't order (v1.5 sections 1 and 3).
+  static String closedLineHours(String when) => 'Abhi orders band hain. $when se order karein.';
+  static const closedLineHand = 'Abhi orders band hain. Thori dair baad dobara dekhein.';
+  static const noRiderLine = 'Abhi rider available nahi hai. Thori dair baad try karein.';
+  static const noRiderShop = 'No rider available right now. Fill your cart and order when a rider is back.';
+  static const noRiderCart = 'No rider available right now. Your cart is saved. Order when a rider is back.';
+  static const riderBack = 'A rider is available again. You can order now.';
   static const howItWorks = 'How it works';
   static const step1 = 'Pick what you need';
   static const step1Help = 'From shops you know';
@@ -230,6 +239,7 @@ abstract final class S {
   // place_order error messages
   static String errStoreClosed(String opens, String closes) =>
       opens == closes ? "We're closed right now." : "We're closed right now. We take orders from $opens to $closes.";
+  static const errClosedForNow = "We're closed for now. Please try again later.";
   static const errRestaurantClosed = 'This shop just closed. Please choose another one.';
   static const errItemUnavailable = 'Something in your cart just ran out. Please check your cart.';
   static const errPriceChanged = 'A price has changed. Please check the new total.';
@@ -557,7 +567,7 @@ abstract final class S {
   static const allCategories = 'All';
   static String inCartCount(String name, int n) => n == 0 ? name : '$name, $n in your cart';
   static const featured = 'Show in FattaFat picks';
-  static const featuredHelp = 'Shown on Home when at least 3 items are picked';
+  static const featuredHelp = 'Shown on Home';
 
   // Items: one list of every item.
   static const itemsTitle = 'Items';
@@ -603,8 +613,9 @@ abstract final class S {
   // Admin: dashboard
   static const today = 'Today';
   static const storeSwitch = 'Store open';
-  static const storeOpenHelp = 'Customers can place orders during your hours.';
-  static const storeClosedHelp = 'Customers see your closed message.';
+  static String storeOpenHelp(String opens, String closes) =>
+      opens == closes ? 'Customers can order at any time of day' : 'Customers can order from $opens to $closes';
+  static const storeClosedHelp = 'Nobody can order until you switch it on again';
   static const enterCosts = 'Enter costs';
   static const needsCosts = 'Needs costs';
   static String missingCosts(int n) => n == 1 ? '1 order needs costs' : '$n orders need costs';
@@ -908,11 +919,6 @@ abstract final class S {
   static const minOrder = 'Minimum order (Rs)';
   static const contactNumber = 'Contact number';
   static const contactHelp = 'Shown to customers for calls and WhatsApp';
-  static const closedMessage = 'Closed message';
-  static const closedMessageHelp = "Don't write a time here. The app adds it.";
-  static String orderingStartsAt(String opens) => 'Ordering starts at $opens';
-  static const closedMessageDefault = 'Abhi orders band hain.';
-  static const closedMessageOldDefault = 'Abhi orders band hain. Shaam 6 baje se order karein.';
   static const preview = 'What customers see now';
   static const hoursTitle = 'Ordering hours';
   static const sameTime24h = 'Same opening and closing time means open 24 hours.';

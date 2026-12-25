@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/boot.dart';
+import '../core/formatters.dart';
 import '../core/supa.dart';
 import 'models.dart';
 import 'live.dart';
@@ -139,10 +142,19 @@ class RestaurantMenu {
 
 final catalogRepoProvider = Provider((ref) => const CatalogRepo());
 
-final storeStatusProvider = FutureProvider<StoreStatus>((ref) {
+final storeStatusProvider = FutureProvider<StoreStatus>((ref) async {
   ref.watch(liveCatalogProvider);
-  return ref.watch(catalogRepoProvider).storeStatus();
+  final s = await ref.watch(catalogRepoProvider).storeStatus();
+  // Ask again when the opening or closing hour is reached, so open pages
+  // change by themselves (v1.5 section 1). A few seconds late, never early.
+  final wait = untilNextChange(s.opensAt, s.closesAt, pkNow()) + const Duration(seconds: 3);
+  final timer = Timer(wait, ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return s;
 });
+
+/// Whether customers can order now: the one rule for every page (v1.5 section 3).
+final orderingProvider = Provider<Ordering>((ref) => ref.watch(storeStatusProvider).value?.ordering ?? Ordering.open);
 
 /// Contact number from settings, with the default until settings load.
 final contactNumberProvider = Provider<String>(

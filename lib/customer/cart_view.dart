@@ -14,6 +14,7 @@ import '../widgets/app_button.dart';
 import '../widgets/feedback.dart';
 import '../widgets/food_image.dart';
 import '../widgets/layout.dart';
+import '../widgets/store_banner.dart';
 import '../widgets/money.dart';
 import '../widgets/status_chip.dart';
 import 'location_bar.dart';
@@ -146,9 +147,11 @@ class CartContents extends ConsumerWidget {
     final short = min - cart.subtotal;
     final restaurants = ref.watch(restaurantsProvider).value;
     final r = restaurants?.where((x) => x.id == cart.restaurantId).firstOrNull;
-    final storeClosed = status != null && !status.openNow;
+    final ordering = status?.ordering ?? Ordering.open;
+    final storeClosed = ordering.closed;
+    final noRider = ordering == Ordering.noRider;
     final restaurantClosed = restaurants != null && (r == null || !r.openNow);
-    final blocked = cart.hasProblems || short > 0 || storeClosed || restaurantClosed;
+    final blocked = cart.hasProblems || short > 0 || !ordering.canOrder || restaurantClosed;
 
     final top = <Widget>[
       ...?header,
@@ -178,10 +181,7 @@ class CartContents extends ConsumerWidget {
       BillSummary(subtotal: cart.subtotal, deliveryFee: fee.fee, deliveryFeeText: fee.text, minDeliveryFee: fee.min),
       const SizedBox(height: Space.l),
       if (storeClosed) ...[
-        InfoBanner(
-          text: S.errStoreClosed(formatTimeOfDay(status.opensAt), formatTimeOfDay(status.closesAt)),
-          icon: AppIcons.schedule,
-        ),
+        OrderingBanner(status: status, cart: true),
         const SizedBox(height: Space.l),
       ] else if (restaurantClosed) ...[
         const InfoBanner(text: S.restaurantClosedCart, icon: AppIcons.schedule),
@@ -189,6 +189,11 @@ class CartContents extends ConsumerWidget {
       ],
       if (short > 0) ...[
         InfoBanner(text: S.addMore(formatPrice(short)), icon: AppIcons.info),
+        const SizedBox(height: Space.l),
+      ],
+      // Directly above Checkout: the cart stays, ordering waits for a rider.
+      if (noRider && !restaurantClosed) ...[
+        OrderingBanner(status: status, cart: true),
         const SizedBox(height: Space.l),
       ],
       AppButton(

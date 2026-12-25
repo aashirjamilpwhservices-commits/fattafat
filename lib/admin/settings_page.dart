@@ -77,23 +77,15 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   late StoreStatus s = widget.settings;
   late final _min = TextEditingController(text: _plain(s.minOrder));
   late final _contact = TextEditingController(text: s.contactNumber);
-  late final _closed = TextEditingController(text: s.closedMessage);
   late final _maxQty = TextEditingController(text: '${s.maxQuantity}');
   late String _opens = s.opensAt.substring(0, 5);
   late String _closes = s.closesAt.substring(0, 5);
-  String? _minErr, _contactErr, _closedErr, _maxQtyErr;
-  final _minFocus = FocusNode(), _maxQtyFocus = FocusNode(), _contactFocus = FocusNode(), _closedFocus = FocusNode();
+  String? _minErr, _contactErr, _maxQtyErr;
+  final _minFocus = FocusNode(), _maxQtyFocus = FocusNode(), _contactFocus = FocusNode();
 
   static String _plain(num n) => n == n.roundToDouble() ? '${n.round()}' : '$n';
 
-  List<Object?> get _values => [
-    _min.text.trim(),
-    _contact.text.trim(),
-    _closed.text.trim(),
-    _maxQty.text.trim(),
-    _opens,
-    _closes,
-  ];
+  List<Object?> get _values => [_min.text.trim(), _contact.text.trim(), _maxQty.text.trim(), _opens, _closes];
   late List<Object?> _start = [..._values];
 
   void _changed() {
@@ -109,7 +101,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   void initState() {
     super.initState();
     _start;
-    for (final c in [_min, _contact, _closed, _maxQty]) {
+    for (final c in [_min, _contact, _maxQty]) {
       c.addListener(_changed);
     }
   }
@@ -125,12 +117,11 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   @override
   void dispose() {
     Unsaved.mark(this, false);
-    for (final f in [_minFocus, _maxQtyFocus, _contactFocus, _closedFocus]) {
+    for (final f in [_minFocus, _maxQtyFocus, _contactFocus]) {
       f.dispose();
     }
     _min.dispose();
     _contact.dispose();
-    _closed.dispose();
     _maxQty.dispose();
     super.dispose();
   }
@@ -147,7 +138,6 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
     setState(() {
       _minErr = min == null || min < 0 ? S.enterNumber : null;
       _contactErr = phoneError(_contact.text);
-      _closedErr = _closed.text.trim().isEmpty ? S.required : null;
       final q = int.tryParse(_maxQty.text.trim());
       _maxQtyErr = q == null || q < 1 || q > 999 ? S.enterQuantity : null;
     });
@@ -155,7 +145,6 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
       if (_minErr != null) _minFocus,
       if (_maxQtyErr != null) _maxQtyFocus,
       if (_contactErr != null) _contactFocus,
-      if (_closedErr != null) _closedFocus,
     ].firstOrNull;
     if (first != null) {
       widget.bar.error = S.checkMarkedFields;
@@ -179,7 +168,6 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
         'closes_at': _closes,
         'min_order': min,
         'contact_number': normalizePhone(_contact.text),
-        'closed_message': _closed.text.trim(),
         // Only once the v1.2 database update has added the setting.
         if (s.hasMaxQuantity) 'max_quantity': int.parse(_maxQty.text.trim()),
       }),
@@ -208,7 +196,9 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
           AppCard(
             child: SwitchRow(
               label: S.storeSwitch,
-              helper: s.isOpen ? S.storeOpenHelp : S.storeClosedHelp,
+              helper: s.isOpen
+                  ? S.storeOpenHelp(formatTimeOfDay(s.opensAt), formatTimeOfDay(s.closesAt))
+                  : S.storeClosedHelp,
               value: s.isOpen,
               onChanged: _setOpen,
             ),
@@ -283,17 +273,6 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
             error: _contactErr,
             helper: S.contactHelp,
             autofill: false,
-          ),
-          const SizedBox(height: Space.fieldToField),
-          AppTextField(
-            label: S.closedMessage,
-            controller: _closed,
-            focusNode: _closedFocus,
-            error: _closedErr,
-            helper: S.closedMessageHelp,
-            maxLines: 3,
-            minLines: 2,
-            maxLength: 200,
           ),
         ],
       ),

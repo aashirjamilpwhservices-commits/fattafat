@@ -254,8 +254,6 @@ abstract final class Sizes {
   static const double footerColumn = 200;
   static const double footerFiveColumns = 1000;
 
-  /// FattaFat picks shows only with at least this many.
-  static const int minPicks = 3;
   static const double footerLink = 32;
 }
 

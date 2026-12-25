@@ -41,7 +41,19 @@ class LocationRepo {
 
   Future<DeliveryQuote> quote(double lat, double lng) async {
     final res = await supa.rpc('delivery_quote', params: {'p_lat': lat, 'p_lng': lng});
-    return DeliveryQuote.fromJson(Map<String, dynamic>.from(res as Map));
+    final q = DeliveryQuote.fromJson(Map<String, dynamic>.from(res as Map));
+    if (q.reason != 'RIDER_UNAVAILABLE' || q.distanceKm == null) return q;
+    // No rider is said once, at the start of the visit (v1.5 section 3). The
+    // map checks only the distance against the radius in the settings, and
+    // the fee follows the bands the way delivery_quote picks them.
+    final row = await supa.from('store_status').select('delivery_radius_km').single();
+    final radius = row['delivery_radius_km'] as num? ?? 5;
+    final d = q.distanceKm!;
+    if (d > radius) return DeliveryQuote(ok: false, reason: 'OUT_OF_RANGE', distanceKm: d, radiusKm: radius);
+    final bands = await this.bands();
+    final fee = feeForDistance(bands, d);
+    if (fee == null) return q;
+    return DeliveryQuote(ok: true, distanceKm: d, fee: fee, riderOff: true);
   }
 
   Future<List<DeliveryBand>> bands() async {
@@ -157,6 +169,17 @@ class DeliveryLocationNotifier extends Notifier<DeliveryLocation?> {
       prefs.setString(_key, jsonEncode(l.toJson()));
     }
   }
+}
+
+/// The fee of the smallest band that reaches [km], else of the farthest band,
+/// as delivery_quote chooses it.
+num? feeForDistance(List<DeliveryBand> bands, num km) {
+  if (bands.isEmpty) return null;
+  final sorted = [...bands]..sort((a, b) => a.upToKm.compareTo(b.upToKm));
+  for (final b in sorted) {
+    if (b.upToKm >= km) return b.fee;
+  }
+  return sorted.last.fee;
 }
 
 final deliveryLocationProvider = NotifierProvider<DeliveryLocationNotifier, DeliveryLocation?>(

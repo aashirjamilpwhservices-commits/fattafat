@@ -67,6 +67,35 @@ String formatTimeOfDay(String t) {
   return '$h12:${p.m.toString().padLeft(2, '0')} $suffix';
 }
 
+/// The opening time in the hero line, in Roman Urdu: "Subah 9 baje",
+/// "Dopahar 12 baje", "Shaam 5:30 baje", "Raat 12 baje" (v1.5 section 1).
+String urduOpensAt(String t) {
+  final p = parseTime(t);
+  final word = p.h >= 4 && p.h < 12
+      ? 'Subah'
+      : p.h >= 12 && p.h < 16
+      ? 'Dopahar'
+      : p.h >= 16 && p.h < 19
+      ? 'Shaam'
+      : 'Raat';
+  final h12 = p.h % 12 == 0 ? 12 : p.h % 12;
+  final time = p.m == 0 ? '$h12' : '$h12:${p.m.toString().padLeft(2, '0')}';
+  return '$word $time baje';
+}
+
+/// Seconds until the next opening or closing time, Pakistan time, so open
+/// pages can ask for the store's state again when the hour is reached.
+Duration untilNextChange(String opensAt, String closesAt, DateTime nowPk) {
+  final secs = nowPk.hour * 3600 + nowPk.minute * 60 + nowPk.second;
+  int at(String t) {
+    final p = parseTime(t);
+    return p.h * 3600 + p.m * 60;
+  }
+
+  final waits = [at(opensAt), at(closesAt)].map((b) => (b - secs) % 86400).map((d) => d == 0 ? 86400 : d);
+  return Duration(seconds: waits.reduce((a, b) => a < b ? a : b));
+}
+
 /// Pakistan time (UTC+5, no daylight saving).
 DateTime toPk(DateTime t) => t.toUtc().add(const Duration(hours: 5));
 

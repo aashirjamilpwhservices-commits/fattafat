@@ -389,6 +389,14 @@ FattaFat mangwao.</h1>
       if (isNaN(h)) return '';
       return (h % 12 || 12) + ':' + m + ' ' + (h < 12 ? 'AM' : 'PM');
     }
+    // The opening time in Roman Urdu, as lib/core/formatters.dart urduOpensAt.
+    function urdu(t) {
+      var p = String(t || '').split(':'), h = +p[0], m = +(p[1] || 0);
+      var w = h >= 4 && h < 12 ? 'Subah' : h >= 12 && h < 16 ? 'Dopahar' : h >= 16 && h < 19 ? 'Shaam' : 'Raat';
+      return w + ' ' + (h % 12 || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + ' baje';
+    }
+    // The one rule, as StoreStatus.ordering: closed by hand, by the hours, no rider, open.
+    function ordering(s) { return !s.is_open ? 'hand' : !s.open_now ? 'hours' : s.rider_available === false ? 'rider' : 'open'; }
     function money(n) { return 'Rs ' + Math.round(n).toLocaleString('en-US'); }
     var ICON = { restaurant: 0xe56c, bakery_dining: 0xea53, grocery: 0xef97, checkroom: 0xf19e, flatware: 0xf00c,
       local_pharmacy: 0xe550, devices: 0xe326, toys: 0xe332, menu_book: 0xea19, spa: 0xeb4c, storefront: 0xea12 };
@@ -427,13 +435,16 @@ FattaFat mangwao.</h1>
       if (status) {
         var pill = root.querySelector('[data-pill]');
         var allDay = status.opens_at === status.closes_at;
-        pill.className = 'ff-pill' + (status.open_now ? '' : ' closed');
-        pill.innerHTML = '<span class="i fill">&#xefd6;</span>' + esc(status.open_now
-          ? (allDay ? 'Open now' : 'Open now, until ' + time(status.closes_at))
-          : 'Closed now. Ordering starts at ' + time(status.opens_at));
-        if (!status.open_now && status.closed_message && status.closed_message.trim()) {
-          root.querySelector('[data-tag]').textContent = status.closed_message.trim();
-        }
+        var st = ordering(status), riderMsg = String(status.rider_off_message || '').trim();
+        var m = {
+          open: [allDay ? 'Open now' : 'Open now, until ' + time(status.closes_at), null],
+          hours: ['Closed now. Opens at ' + time(status.opens_at), 'Abhi orders band hain. ' + urdu(status.opens_at) + ' se order karein.'],
+          hand: ['Closed for now', 'Abhi orders band hain. Thori dair baad dobara dekhein.'],
+          rider: ['No rider available right now', riderMsg || 'Abhi rider available nahi hai. Thori dair baad try karein.'],
+        }[st];
+        pill.className = 'ff-pill' + (st === 'open' ? '' : ' closed');
+        pill.innerHTML = '<span class="i fill">' + (st === 'rider' ? '&#xe9f9;' : '&#xefd6;') + '</span>' + esc(m[0]);
+        if (m[1]) root.querySelector('[data-tag]').textContent = m[1];
         contact(status.contact_number);
       }
       if (!shops) return;
@@ -445,7 +456,7 @@ FattaFat mangwao.</h1>
       else shops.forEach(function (r) { if (r.store_type_id && !types[r.store_type_id]) { types[r.store_type_id] = r; order.push(r.store_type_id); } });
       if (type && !types[type]) type = null;
       var chips = root.querySelector('[data-chips]');
-      chips.hidden = order.length < 2;
+      chips.hidden = order.length < 1;
       chips.innerHTML =
         '<a class="ff-chip' + (type ? '' : ' on') + '" data-go="type:"><span class="i">&#xe5c3;</span>All</a>' +
         order.map(function (id) {
@@ -457,7 +468,7 @@ FattaFat mangwao.</h1>
       function card(r) {
         var on = r.open_now && storeOpen;
         var opens = status && status.opens_at > r.opens_at ? status.opens_at : r.opens_at;
-        var first = on ? 'Open' : 'Opens at ' + time(opens);
+        var first = on ? 'Open' : ordering(status || {is_open: true, open_now: true}) === 'hand' ? 'Closed' : 'Opens at ' + time(opens);
         var rest = 'About ' + r.eta_minutes + ' min' + (minFee != null ? ' · From ' + money(minFee) + ' delivery' : '');
         var img;
         if (r.image_url) {

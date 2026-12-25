@@ -22,6 +22,7 @@ import '../widgets/search_field.dart';
 import '../widgets/money.dart';
 import '../widgets/shop_image.dart';
 import '../widgets/states.dart';
+import '../widgets/store_banner.dart';
 import 'active_orders_bar.dart';
 import 'add_to_cart.dart';
 import 'location_bar.dart';
@@ -96,13 +97,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _goTo(key));
   }
 
-  Future<void> _findFood() async {
-    if (ref.read(deliveryLocationProvider) == null) {
-      final l = await openLocationPicker(context, ref);
-      if (l == null || !mounted) return;
-    }
-    _goTo(_shopsKey);
-  }
+  /// See shops only scrolls to the shops, with or without a location (v1.5
+  /// section 2). The location is asked for by Set your location and at checkout.
+  void _findFood() => _goTo(_shopsKey);
 
   /// Replaces the HTML first screen once the shops are drawn, then does what
   /// the customer tapped there before Flutter was ready.
@@ -174,7 +171,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       key: _howKey,
       child: _HowItWorks(compact: compact),
     );
-    final typeChips = types.length > 1
+    // All and every category that is turned on, from the first one (v1.5 section 5).
+    final typeChips = types.isNotEmpty
         ? _TypeChips(types: types, selected: type, compact: compact, onSelected: (t) => setState(() => _type = t))
         : null;
     final searchResults = _HomeSearch(
@@ -194,10 +192,8 @@ class _HomePageState extends ConsumerState<HomePage> {
         if (typeChips != null) ...[const SizedBox(height: Space.m), typeChips],
       ],
     );
-    // One card alone in a row looks unfinished: picks need at least 3.
-    final pickRow = picks.length < Sizes.minPicks
-        ? null
-        : _Picks(picks: picks, byId: byId, storeOpen: status?.openNow ?? true);
+    // From the first pick (v1.5 section 4).
+    final pickRow = picks.isEmpty ? null : _Picks(picks: picks, byId: byId, storeOpen: status?.openNow ?? true);
     final shopList = KeyedSubtree(
       key: _shopsKey,
       child: _ShopSections(async: restaurants, shops: shops, onRetry: _reload, typeName: types[type]?.name),
@@ -251,10 +247,8 @@ class _Hero extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: Sizes.formMaxWidth - Space.xxxl),
           child: Text(
-            // When closed, the owner's own closed message takes the tagline's place.
-            status != null && !status!.openNow && status!.closedMessage.trim().isNotEmpty
-                ? status!.closedMessage.trim()
-                : S.heroText,
+            // While customers can't order, the app's own line says why.
+            (status == null ? null : storeMessage(status!).line) ?? S.heroText,
             style: (wide ? AppText.body : AppText.bodySmall).copyWith(color: AppColors.onPrimary),
           ),
         ),
@@ -297,21 +291,18 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final open = status.openNow;
-    final allDay = status.opensAt == status.closesAt;
-    final opens = formatTimeOfDay(status.opensAt);
-    final label = open ? (allDay ? S.openNow : S.heroOpen(formatTimeOfDay(status.closesAt))) : S.heroClosed(opens);
-    final fg = open ? AppColors.deliveredFg : AppColors.text;
+    final m = storeMessage(status);
+    final fg = status.ordering == Ordering.open ? AppColors.deliveredFg : AppColors.text;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.xs + 2),
       decoration: const BoxDecoration(color: AppColors.surface, borderRadius: Radii.pillAll),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(AppIcons.schedule, fill: 1, size: Sizes.iconSmall - 4, color: fg),
+          Icon(m.icon, fill: 1, size: Sizes.iconSmall - 4, color: fg),
           const SizedBox(width: Space.s),
           Flexible(
-            child: Text(label, style: AppText.caption.copyWith(color: fg)),
+            child: Text(m.label, style: AppText.caption.copyWith(color: fg)),
           ),
         ],
       ),
@@ -853,8 +844,12 @@ String shopOpensAt(RestaurantSummary r, StoreStatus? store) {
   return s == null || r.opensAt.compareTo(s) >= 0 ? r.opensAt : s;
 }
 
-String shopStatusLabel(RestaurantSummary r, StoreStatus? store) =>
-    shopOpen(r, store) ? S.open : S.opensAtTime(formatTimeOfDay(shopOpensAt(r, store)));
+/// Open, or when it opens. With the store switched off nobody knows when, so just Closed.
+String shopStatusLabel(RestaurantSummary r, StoreStatus? store) => shopOpen(r, store)
+    ? S.open
+    : store?.ordering == Ordering.closedByHand
+    ? S.closed
+    : S.opensAtTime(formatTimeOfDay(shopOpensAt(r, store)));
 
 class _ShopSections extends ConsumerWidget {
   const _ShopSections({required this.async, required this.shops, required this.onRetry, this.typeName});
