@@ -43,6 +43,8 @@ final reportProvider = FutureProvider.family<ReportData, DayRange>((ref, r) asyn
     repo.daily(from: r.from, to: r.to),
     repo.itemSales(from: r.from, to: r.to),
     repo.areaSales(from: r.from, to: r.to),
+    repo.kindReport(from: r.from, to: r.to),
+    repo.callTaps(from: r.from, to: r.to),
     repo.orders(
       fromUtc: r.from == null ? null : pkDayStartUtc(r.from!),
       toUtc: r.to == null ? null : pkDayStartUtc(r.to!).add(const Duration(days: 1)),
@@ -65,6 +67,27 @@ final reportProvider = FutureProvider.family<ReportData, DayRange>((ref, r) asyn
     final old = areas[s.areaName];
     areas[s.areaName] = (area: s.areaName, orders: (old?.orders ?? 0) + s.orders, sales: (old?.sales ?? 0) + s.sales);
   }
+  final kinds = <String, ({String kind, String source, int orders, int delivered, num sales})>{};
+  for (final k in results[4] as List<KindReport>) {
+    final key = '${k.kind}/${k.source}';
+    final old = kinds[key];
+    kinds[key] = (
+      kind: k.kind,
+      source: k.source,
+      orders: (old?.orders ?? 0) + k.orders,
+      delivered: (old?.delivered ?? 0) + k.delivered,
+      sales: (old?.sales ?? 0) + k.sales,
+    );
+  }
+  final taps = <String, ({String screen, int calls, int whatsapp})>{};
+  for (final t in results[5] as List<CallTaps>) {
+    final old = taps[t.screen];
+    taps[t.screen] = (
+      screen: t.screen,
+      calls: (old?.calls ?? 0) + (t.way == 'call' ? t.taps : 0),
+      whatsapp: (old?.whatsapp ?? 0) + (t.way == 'whatsapp' ? t.taps : 0),
+    );
+  }
   return ReportData(
     summary: results[0] as TestSummary,
     days: results[1] as List<DailyReport>,
@@ -72,7 +95,9 @@ final reportProvider = FutureProvider.family<ReportData, DayRange>((ref, r) asyn
       ..sort((a, b) => b.quantity != a.quantity ? b.quantity.compareTo(a.quantity) : b.sales.compareTo(a.sales)),
     areas: areas.values.toList()
       ..sort((a, b) => b.orders != a.orders ? b.orders.compareTo(a.orders) : b.sales.compareTo(a.sales)),
-    orderRows: results[4] as List<Order>,
+    orderRows: results[6] as List<Order>,
+    kinds: kinds.values.toList()..sort((a, b) => b.orders.compareTo(a.orders)),
+    taps: taps.values.toList()..sort((a, b) => (b.calls + b.whatsapp).compareTo(a.calls + a.whatsapp)),
   );
 });
 
@@ -178,6 +203,8 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
               _Figure(S.deliveredShort, '${d.delivered}'),
               _Figure(S.sales, formatPrice(d.sales)),
               _Figure(S.profit, formatPrice(d.profit)),
+              // Errands the customer didn't take; already taken off the profit (v2.0).
+              if (d.losses > 0) _Figure(S.losses, formatPrice(d.losses)),
             ],
           ),
           if (d.missingCosts > 0) ...[
@@ -203,6 +230,30 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 ],
             ],
           ),
+          const SizedBox(height: Space.betweenSections),
+          const SectionHeader(title: S.byKind),
+          _Table(
+            columns: const [S.kindColumn, S.sourceColumn, S.orders, S.deliveredShort, S.sales],
+            numeric: const [false, false, true, true, true],
+            rows: [
+              for (final k in d.kinds)
+                [kindName(k.kind), sourceName(k.source), '${k.orders}', '${k.delivered}', formatPrice(k.sales)],
+            ],
+          ),
+          const SizedBox(height: Space.betweenSections),
+          const SectionHeader(title: S.callTapsTitle),
+          const Text(S.callTapsNote, style: AppText.bodySmall),
+          const SizedBox(height: Space.s),
+          if (d.taps.isEmpty)
+            const Text(S.noCallTaps, style: AppText.bodySmall)
+          else
+            _Table(
+              columns: const [S.screenColumn, S.calls, S.whatsapp],
+              numeric: const [false, true, true],
+              rows: [
+                for (final t in d.taps) [screenName(t.screen), '${t.calls}', '${t.whatsapp}'],
+              ],
+            ),
           const SizedBox(height: Space.betweenSections),
           LayoutBuilder(
             builder: (context, c) {

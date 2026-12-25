@@ -1196,6 +1196,72 @@ abstract final class S {
   static String itemsPublished(int n) => n == 1 ? '1 item is live' : '$n items are live';
   static String selectNamed(String n) => 'Select $n';
 
+  // Reports (v2.0)
+  static const losses = 'Losses';
+  static const byKind = 'Orders by kind';
+  static const kindColumn = 'Kind';
+  static const sourceColumn = 'From';
+  static const sourceApp = 'App';
+  static const sourcePhone = 'Phone';
+  static const callTapsTitle = 'Call and WhatsApp taps';
+  static const callTapsNote = 'These count taps on Call and WhatsApp, not real calls.';
+  static const noCallTaps = 'No taps in this time.';
+  static const screenColumn = 'Screen';
+  static const calls = 'Calls';
+  static const screenHome = 'Home';
+  static const screenItems = 'All items';
+  static const screenShop = 'Shop page';
+  static const screenTracking = 'Order status';
+  static const screenError = 'An error';
+  static const screenOther = 'Other pages';
+
+  // Phone order (v2.0 section 9)
+  static const phoneOrder = 'Phone order';
+  static const kindShopItems = 'Shop items';
+  static const kindParcel = 'Parcel';
+  static const kindErrand = 'Buy for me';
+  static const customerPhone = "Customer's phone";
+  static const customerName = "Customer's name";
+  static String knownCustomer(String number) => 'Known number: filled in from $number. Check it with the customer.';
+  static const searchItemsAnyShop = 'Search items from any shop';
+  static const phoneOrderNoItems = 'Add at least one item';
+  static const dontSpendMore = "Don't spend more than";
+  static const pickupPin = 'Pick-up pin (optional)';
+  static const shopOnMapOptional = 'Shop on the map (optional)';
+  static const pinSet = 'Pin set';
+  static const setPin = 'Set the pin';
+  static const noPinByHand = 'No pin, set the fee by hand';
+  static const phoneOrderPinOrHand = 'Set the delivery pin, or set the fee by hand';
+  static const working = 'Working it out…';
+  static const youPayAtMostAdmin = 'Customer pays at most';
+  static const phoneOrderTotalNote = 'The saved total comes from the database and is shown after saving.';
+  static const savePhoneOrder = 'Save order';
+  static const phoneOrderClosedNote = 'The store is closed for customers. You can still take this order by phone.';
+  static String phoneOrderSaved(String number, String total) => '$number saved, $total. It is Confirmed.';
+  static String phoneOrderError(String code) => switch (code) {
+    'BAD_PHONE' => 'Check the phone number: 11 digits, starting with 03.',
+    'BAD_PICKUP_PHONE' => "Check the sender's phone number.",
+    'MISSING_DETAILS' => 'Some details are missing. Check the marked fields.',
+    'TEXT_TOO_LONG' => 'Some text is too long. Shorten the address or note.',
+    'ITEM_UNAVAILABLE' => 'An item is no longer available. Remove it and add it again.',
+    'RESTAURANT_CLOSED' => 'A shop is switched off. Remove its items.',
+    'BAD_QUANTITY' => 'One item has too many. Lower the number.',
+    'EMPTY_CART' => 'Add at least one item.',
+    'LOCATION_REQUIRED' => 'Set the delivery pin, or set the fee by hand.',
+    'PICKUP_REQUIRED' => 'Set the pick-up pin, or set the fee by hand.',
+    'OUT_OF_RANGE' => 'This place is outside the delivery area.',
+    'PICKUP_OUT_OF_RANGE' => 'The pick-up is outside the delivery area.',
+    'SHOP_OUT_OF_RANGE' => "A shop doesn't deliver this far.",
+    'SHOPS_TOO_FAR' => 'These shops are too far apart for one order.',
+    'TOO_MANY_SHOPS' => 'Too many shops in one order.',
+    'RIDER_UNAVAILABLE' => 'No rider is switched on. Switch one on in Delivery area, or set the fee by hand.',
+    'SERVICE_OFF' => 'This service is switched off in Rates.',
+    'BAD_AMOUNT' => 'Check the amount.',
+    'AMOUNT_TOO_HIGH' => 'This is more than the most for items in Rates.',
+    'NETWORK' => "Couldn't work out the fee. Check the internet.",
+    _ => 'Something went wrong. Please try again.',
+  };
+
   // Items from a file (v2.0 section 9)
   static const addFromFile = 'Add from a file';
   static const addFromFileTitle = 'Add items from a file';

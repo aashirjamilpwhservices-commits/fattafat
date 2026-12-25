@@ -71,7 +71,15 @@ Steps from the owner's v2.0 request. Each finished step is committed and pushed.
     "The customer didn't take it" with the loss and "Payment first next time"), Return Rs X after a cancel.
     Alerts say New parcel / New errand; phone orders make no alert.
   - Test: tool/testdb/tests/t24_step5.js on the test database, including what the public key can't read.
-- [ ] 6. Call strip, floating button, phone orders, items from a CSV file
+- [x] 6. Call strip, floating button, phone orders, items from a CSV file
+  - Customer: call strip on Home, yellow Call button on phone pages (not on Your order or Rider bulao) with a
+    Call / WhatsApp sheet, red number in the computer top bar, "Or order by phone" under errors, tab titles,
+    footer links Send a parcel and Buy for me. Every Call and WhatsApp tap is counted by screen.
+  - Admin: Phone order (shop items, parcel, buy for me; known number fills in; pin or fee by hand; starts
+    Confirmed, no alert), item Old price and Live/Draft, Drafts filter with Publish, Add from a file (CSV with
+    sample, preview, mistakes download, drafts, Publish all), Reports with losses, orders by kind and call taps.
+  - supabase/clean_start.sql also clears customer flags, call taps and receipt photos.
+  - Test: tool/testdb/tests/t25_step6.js 54/54 on the test database; flutter test 55/55.
 - [ ] 7. Every check on phone and computer sizes, all older tests
 - [ ] 8. Own code review
 - [ ] 9. Part 1 on the live database, once (not part 2)

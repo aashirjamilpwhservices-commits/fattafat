@@ -197,6 +197,7 @@ class DashboardPage extends ConsumerWidget {
       spacing: Space.s,
       runSpacing: Space.s,
       children: [
+        const PhoneOrderButton(),
         AppButton.outlined(label: S.ratesOpen, icon: AppIcons.rates, onPressed: () => context.go('$adminRoot/rates')),
       ],
     );

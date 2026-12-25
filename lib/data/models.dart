@@ -1136,7 +1136,11 @@ class DailyReport {
     required this.sales,
     required this.profit,
     required this.missingCosts,
+    this.losses = 0,
   });
+
+  /// Money lost on errands the customer didn't take (v2.0); already taken off [profit].
+  final num losses;
   final DateTime day;
   final int orders;
   final int delivered;
@@ -1153,6 +1157,7 @@ class DailyReport {
     sales: _n(j['sales']),
     profit: _n(j['profit']),
     missingCosts: j['missing_costs'] as int,
+    losses: _nn(j['losses']) ?? 0,
   );
 }
 
@@ -1458,5 +1463,45 @@ class ImportResult {
     priced: (j['price'] as num?)?.toInt() ?? 0,
     same: (j['same'] as num?)?.toInt() ?? 0,
     errors: (j['errors'] as num?)?.toInt() ?? 0,
+  );
+}
+
+/// One row of kind_report: orders by kind (shop, parcel, errand) and source (app, phone).
+class KindReport {
+  const KindReport({
+    required this.day,
+    required this.kind,
+    required this.source,
+    required this.orders,
+    required this.delivered,
+    required this.sales,
+  });
+  final DateTime day;
+  final String kind, source;
+  final int orders, delivered;
+  final num sales;
+
+  factory KindReport.fromJson(Map<String, dynamic> j) => KindReport(
+    day: DateTime.parse(j['day'] as String),
+    kind: j['kind'] as String,
+    source: j['source'] as String,
+    orders: (j['orders'] as num).toInt(),
+    delivered: (j['delivered'] as num).toInt(),
+    sales: _n(j['sales']),
+  );
+}
+
+/// Call and WhatsApp taps of one day and screen. Taps, not real calls.
+class CallTaps {
+  const CallTaps({required this.day, required this.screen, required this.way, required this.taps});
+  final DateTime day;
+  final String screen, way;
+  final int taps;
+
+  factory CallTaps.fromJson(Map<String, dynamic> j) => CallTaps(
+    day: DateTime.parse(j['day'] as String),
+    screen: j['screen'] as String,
+    way: j['way'] as String,
+    taps: (j['taps'] as num).toInt(),
   );
 }

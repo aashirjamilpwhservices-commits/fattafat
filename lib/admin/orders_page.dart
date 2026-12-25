@@ -13,6 +13,7 @@ import '../core/links.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
 import '../data/admin_repo.dart';
+import 'phone_order.dart' deferred as phone;
 import '../data/models.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
@@ -566,8 +567,9 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
       await ref.read(adminOrdersProvider(_q).future);
     }
 
+    final phoneButton = PhoneOrderButton(key: const ValueKey('phone-order'));
     if (!split) {
-      return AdminPage(title: S.ordersTitle, onRefresh: refresh, children: [filters, list]);
+      return AdminPage(title: S.ordersTitle, onRefresh: refresh, actions: [phoneButton], children: [filters, list]);
     }
 
     // Laptop: list on the left, the open order on the right.
@@ -589,7 +591,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                         padding: EdgeInsets.only(top: insets.top, bottom: insets.bottom),
                         sliver: SliverList.list(
                           children: [
-                            const PageTitle(title: S.ordersTitle),
+                            PageTitle(title: S.ordersTitle, actions: [phoneButton]),
                             filters,
                             list,
                           ],
@@ -1515,4 +1517,20 @@ class _FeeParts extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Phone order": the form is loaded only when opened (v2.0 section 9).
+class PhoneOrderButton extends StatelessWidget {
+  const PhoneOrderButton({super.key, this.outlined = false});
+  final bool outlined;
+
+  Future<void> _open(BuildContext context) async {
+    await phone.loadLibrary();
+    if (context.mounted) await phone.showPhoneOrder(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => outlined
+      ? AppButton.outlined(label: S.phoneOrder, icon: AppIcons.call, onPressed: () => _open(context))
+      : AppButton(label: S.phoneOrder, icon: AppIcons.call, onPressed: () => _open(context));
 }

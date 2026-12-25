@@ -73,7 +73,15 @@ class ReportData {
     required this.items,
     required this.areas,
     this.orderRows = const [],
+    this.kinds = const [],
+    this.taps = const [],
   });
+
+  /// Orders by kind and source, added up over the range.
+  final List<({String kind, String source, int orders, int delivered, num sales})> kinds;
+
+  /// Call and WhatsApp taps by screen over the range.
+  final List<({String screen, int calls, int whatsapp})> taps;
   final TestSummary summary;
   final List<DailyReport> days;
   final List<({String restaurant, String item, int quantity, num sales})> items;
@@ -88,6 +96,7 @@ class ReportData {
   num get sales => days.fold<num>(0, (a, d) => a + d.sales);
   num get profit => days.fold<num>(0, (a, d) => a + d.profit);
   int get missingCosts => days.fold(0, (a, d) => a + d.missingCosts);
+  num get losses => days.fold<num>(0, (a, d) => a + d.losses);
 }
 
 /// One CSV cell. Text starting with = + - @ gets a leading apostrophe so a
@@ -105,9 +114,18 @@ String buildCsv(ReportData d, String rangeLabel) {
   final rows = <List<Object?>>[
     [S.reportsTitle, rangeLabel],
     [],
-    [S.day, S.orders, S.deliveredShort, S.cancelledShort, S.sales, S.profit, S.missingCostsShort],
-    for (final r in d.days) [isoDay(r.day), r.orders, r.delivered, r.cancelled, r.sales, r.profit, r.missingCosts],
-    [S.total, d.orders, d.delivered, d.cancelled, d.sales, d.profit, d.missingCosts],
+    [S.day, S.orders, S.deliveredShort, S.cancelledShort, S.sales, S.profit, S.missingCostsShort, S.losses],
+    for (final r in d.days)
+      [isoDay(r.day), r.orders, r.delivered, r.cancelled, r.sales, r.profit, r.missingCosts, r.losses],
+    [S.total, d.orders, d.delivered, d.cancelled, d.sales, d.profit, d.missingCosts, d.losses],
+    [],
+    [S.byKind],
+    [S.kindColumn, S.sourceColumn, S.orders, S.deliveredShort, S.sales],
+    for (final k in d.kinds) [kindName(k.kind), sourceName(k.source), k.orders, k.delivered, k.sales],
+    [],
+    [S.callTapsTitle, S.callTapsNote],
+    [S.screenColumn, S.calls, S.whatsapp],
+    for (final t in d.taps) [screenName(t.screen), t.calls, t.whatsapp],
     [],
     [S.topItems],
     [S.restaurant, S.item, S.quantity, S.sales],
@@ -144,3 +162,23 @@ String buildCsv(ReportData d, String rangeLabel) {
   ];
   return rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
+
+String kindName(String kind) => switch (kind) {
+  'parcel' => S.kindParcel,
+  'errand' => S.kindErrand,
+  _ => S.kindShopItems,
+};
+
+String sourceName(String source) => source == 'phone' ? S.sourcePhone : S.sourceApp;
+
+String screenName(String screen) => switch (screen) {
+  'home' => S.screenHome,
+  'items' => S.screenItems,
+  'shop' => S.screenShop,
+  'order' => S.navCart,
+  'rider' => S.riderTitle,
+  'orders' => S.navOrders,
+  'tracking' => S.screenTracking,
+  'error' => S.screenError,
+  _ => S.screenOther,
+};

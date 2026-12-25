@@ -11,6 +11,7 @@ import '../core/supa.dart';
 import '../widgets/status_chip.dart';
 import 'models.dart';
 import 'live.dart';
+import 'order_repo.dart' show placeOrderCodes;
 
 const _orderSelect = '*, order_items(*), order_stores(*), order_admin(*), order_reviews(*)';
 
@@ -247,6 +248,39 @@ class AdminRepo {
   }
 
   Future<void> deleteItem(String id) => supa.from('menu_items').delete().eq('id', id);
+
+  /// The last order from this number, to fill in a phone order (v2.0 section 9).
+  Future<Order?> lastOrderFor(String phone) async {
+    final rows = await supa
+        .from('orders')
+        .select(_orderSelect)
+        .eq('customer_phone', phone)
+        .order('created_at', ascending: false)
+        .limit(1);
+    return rows.isEmpty ? null : Order.fromJson(rows.first);
+  }
+
+  /// An order typed in by the admin from a call: create_order with source 'phone'. It starts as
+  /// Confirmed and makes no alert. Throws [AdminCodeException] with create_order's code.
+  Future<PlacedOrder> createPhoneOrder(Map<String, Object?> order) async {
+    try {
+      final res = await supa.rpc(
+        'create_order',
+        params: {
+          'p': {...order, 'source': 'phone'},
+        },
+      );
+      return PlacedOrder.fromJson(Map<String, dynamic>.from(res as Map));
+    } on PostgrestException catch (e) {
+      final m = e.message.trim();
+      final codes = placeOrderCodes.toList()..sort((a, b) => b.length.compareTo(a.length));
+      for (final c in codes) {
+        if (m.contains(c)) throw AdminCodeException(c);
+      }
+      if (m.contains('NOT_ALLOWED')) throw const AdminCodeException('NOT_ALLOWED');
+      rethrow;
+    }
+  }
 
   /// Checks (apply false) or saves (apply true) items from a file through import_items: new
   /// items become drafts, the same category and name changes only the price, wrong rows are skipped.
@@ -554,6 +588,20 @@ class AdminRepo {
     if (to != null) q = q.lte('day', to);
     final rows = await q;
     return rows.map(AreaSale.fromJson).toList();
+  }
+
+  Future<List<KindReport>> kindReport({String? from, String? to}) async {
+    var q = supa.from('kind_report').select();
+    if (from != null) q = q.gte('day', from);
+    if (to != null) q = q.lte('day', to);
+    return (await q).map(KindReport.fromJson).toList();
+  }
+
+  Future<List<CallTaps>> callTaps({String? from, String? to}) async {
+    var q = supa.from('call_taps').select();
+    if (from != null) q = q.gte('day', from);
+    if (to != null) q = q.lte('day', to);
+    return (await q).map(CallTaps.fromJson).toList();
   }
 
   Future<TestSummary> testSummary() async => TestSummary.fromJson(await supa.from('test_summary').select().single());
