@@ -920,6 +920,37 @@ abstract final class S {
   static const contactNumber = 'Contact number';
   static const contactHelp = 'Shown to customers for calls and WhatsApp';
   static const preview = 'What customers see now';
+
+  // Admin: order alerts (v1.5 section 6)
+  static const alertsTitle = 'Order alerts on this device';
+  static const alertsHelp = 'Get a notification for every new order, also when this page is closed.';
+  static const alertsTurnOn = 'Turn on';
+  static const alertsOn = 'On for this device';
+  static const alertsSendTest = 'Send a test';
+  static const alertsTurnOff = 'Turn off';
+  static const alertsBlocked =
+      "Notifications are blocked for this site. Allow them in the browser's site settings, then try again.";
+  static const alertsWindows = 'Chrome must be running, also in the background.';
+  static const alertsSound = "The sound follows this device's notification settings.";
+  static const alertsNotSetUp = "Order alerts aren't set up yet";
+  static const alertsUnsupported = "This browser can't show notifications. Open FattaFat admin in Chrome.";
+  static const alertsIos = 'On iPhone and iPad, alerts work only from the Home Screen (iOS 16.4 or later):';
+  static const alertsIosSteps = [
+    'Tap Share.',
+    'Tap Add to Home Screen.',
+    'Open FattaFat admin from your Home Screen.',
+    'Tap Turn on.',
+  ];
+  static const alertsDevices = 'Devices with alerts';
+  static const alertsThisDevice = 'This device';
+  static String alertsRemove(String label) => 'Remove $label';
+  static const alertsTestSent = 'Test sent. It arrives in a few seconds.';
+  static const alertsTurnedOn = 'Order alerts are on for this device';
+  static const alertsTurnedOff = 'Order alerts are off for this device';
+  static const alertsDeviceRemoved = 'Device removed';
+  static const alertsFailed = "Order alerts couldn't be turned on. Please try again.";
+  static const alertsOffTitle = 'Order alerts are off';
+  static const alertsOffHelp = "You won't hear new orders when this page is closed";
   static const hoursTitle = 'Ordering hours';
   static const sameTime24h = 'Same opening and closing time means open 24 hours.';
 

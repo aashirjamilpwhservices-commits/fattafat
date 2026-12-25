@@ -1,3 +1,4 @@
+import 'alerts.dart';
 import '../core/admin_path.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,6 +50,8 @@ class AdminShell extends ConsumerWidget {
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     if (!await Unsaved.confirmLeave(context)) return;
+    // This device stops getting order alerts; other devices keep theirs.
+    await ref.read(alertsProvider.notifier).signOut();
     await ref.read(adminRepoProvider).signOut();
     if (context.mounted) context.go('$adminRoot/login');
   }
@@ -57,6 +60,9 @@ class AdminShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.sizeOf(context).width;
     final sel = _selected;
+    listenForAlertTaps(GoRouter.of(context));
+    // Known on every admin page, so a hidden page knows to leave the sound to the notification.
+    ref.watch(alertsProvider);
     final pending = ref.watch(orderWatchProvider.select((s) => s.newCount));
     Widget icon(int i) => i == 1 && pending > 0
         ? Badge(

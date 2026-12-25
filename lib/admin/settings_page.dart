@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'alerts.dart';
 import '../core/formatters.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
@@ -203,6 +204,8 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
               onChanged: _setOpen,
             ),
           ),
+          const SizedBox(height: Space.betweenSections),
+          const AlertsCard(),
           const SizedBox(height: Space.betweenSections),
           const SectionHeader(title: S.remindTitle, subtitle: S.remindHelp),
           Align(

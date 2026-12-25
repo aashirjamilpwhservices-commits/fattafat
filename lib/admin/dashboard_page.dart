@@ -1,3 +1,5 @@
+import 'alerts.dart';
+import '../core/push_config.dart';
 import '../core/admin_path.dart';
 
 import 'dart:math' as math;
@@ -11,6 +13,7 @@ import '../core/formatters.dart';
 import '../core/icons.dart';
 import '../core/strings.dart';
 import '../core/tokens.dart';
+import '../data/push_repo.dart';
 import '../data/admin_repo.dart';
 import '../data/catalog_repo.dart' show storeStatusProvider;
 import '../data/live.dart';
@@ -95,7 +98,24 @@ class DashboardPage extends ConsumerWidget {
     final low = reviews.where((r) => r.rating <= 2 && r.createdAt.isAfter(weekAgo)).toList();
     final missing = stats.value?.missing ?? 0;
     final reported = ref.watch(reportedOrdersProvider).value ?? const <Order>[];
-    final attention = _AttentionCard(reported: reported, forgotten: forgotten, missing: missing, lowRatings: low);
+    // While the store is open and no device has alerts, nobody hears orders when the page is closed.
+    final devices = ref.watch(pushDevicesProvider).value;
+    final alertsOff = alertsSetUp && (settings.value?.isOpen ?? false) && devices != null && devices.isEmpty;
+    final attention = _AttentionCard(
+      reported: reported,
+      forgotten: forgotten,
+      missing: missing,
+      lowRatings: low,
+      alertsOff: alertsOff,
+      onTurnOnAlerts: () {
+        final view = ref.read(alertsProvider).value?.view;
+        if (view == AlertsView.off) {
+          ref.read(alertsProvider.notifier).turnOn(context);
+        } else {
+          context.go('$adminRoot/settings');
+        }
+      },
+    );
 
     // Today's figures compared with yesterday.
     final t = stats.value?.today;
@@ -394,11 +414,15 @@ class _AttentionCard extends StatelessWidget {
     required this.forgotten,
     required this.missing,
     required this.lowRatings,
+    this.alertsOff = false,
+    this.onTurnOnAlerts,
   });
   final List<Order> reported;
   final List<Order> forgotten;
   final int missing;
   final List<OrderReview> lowRatings;
+  final bool alertsOff;
+  final VoidCallback? onTurnOnAlerts;
 
   @override
   Widget build(BuildContext context) {
@@ -414,6 +438,15 @@ class _AttentionCard extends StatelessWidget {
           action: S.openOrder,
           semanticAction: '${S.openOrder} ${o.orderNumber}',
           onTap: () => context.go('$adminRoot/orders/${o.id}'),
+        ),
+      if (alertsOff)
+        _AttentionRow(
+          icon: AppIcons.notificationsOff,
+          color: AppColors.text,
+          text: S.alertsOffTitle,
+          detail: S.alertsOffHelp,
+          action: S.alertsTurnOn,
+          onTap: onTurnOnAlerts!,
         ),
       if (forgotten.isNotEmpty)
         _AttentionRow(

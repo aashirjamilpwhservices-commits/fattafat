@@ -65,5 +65,7 @@ echo "$adm" | grep -qE '^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*$' || adm=admin
 sed -i "s#%ADMIN_ROOT%#/${adm}#g" index.html
 ! grep -q 'APP_DIR\|%SUPABASE_' index.html flutter_bootstrap.js check.html || { echo "A placeholder was left in index.html"; exit 1; }
 test -f "$app/main.dart.js" && test -f "$app/canvaskit/canvaskit.wasm" || { echo "App files missing from $app"; exit 1; }
+# Order alerts (v1.5): the worker and the admin manifest stay at the root.
+test -f admin-push-sw.js && test -f admin.webmanifest || { echo "admin-push-sw.js or admin.webmanifest missing"; exit 1; }
 
 echo "Build slimmed: $(du -sh . | cut -f1) on disk, app files in $app/"

@@ -1,5 +1,6 @@
 # Hostinger serves .wasm as text/plain without this, and Chrome refuses to run it
 AddType application/wasm .wasm
+AddType application/manifest+json .webmanifest
 <FilesMatch "\.wasm$">
   ForceType application/wasm
 </FilesMatch>
@@ -28,7 +29,7 @@ Options -Indexes
   # The app's code, fonts and icons live in a folder named after the version
   # (v1.2.0/), which has its own .htaccess and is kept for a year. Only these
   # small entry files are checked on every visit, so an update shows at once.
-  <FilesMatch "^(index\.html|check\.html|flutter_bootstrap\.js|version\.json|manifest\.json|flutter_service_worker\.js)$">
+  <FilesMatch "^(index\.html|check\.html|flutter_bootstrap\.js|version\.json|manifest\.json|flutter_service_worker\.js|admin-push-sw\.js|admin\.webmanifest)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
   <FilesMatch "\.(png|jpg|webp|svg)$">

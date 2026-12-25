@@ -350,6 +350,13 @@ FattaFat mangwao.</h1>
     if (ADM.charAt(0) === '%') ADM = '/admin';
     if (path === ADM || path.indexOf(ADM + '/') === 0) {
       root.classList.add('admin');
+      // Admin pages have their own manifest, "FattaFat admin", with no
+      // start_url: an icon added to the Home Screen opens the page it was
+      // added from (order alerts on iPhone need this, v1.5 section 6).
+      var man = document.querySelector('link[rel="manifest"]');
+      if (man) man.href = '/admin.webmanifest';
+      var tc = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (tc) tc.content = 'FattaFat admin';
       var nr = document.createElement('meta');
       nr.name = 'robots';
       nr.content = 'noindex, nofollow';

@@ -1,3 +1,4 @@
+import 'alerts.dart';
 import '../core/admin_path.dart';
 
 import 'dart:async';
@@ -206,6 +207,9 @@ class OrderWatch extends Notifier<OrderWatchState> {
     final now = DateTime.now();
     if (_lastTone != null && now.difference(_lastTone!) < _together) return;
     _lastTone = now;
+    // Hidden or minimised with alerts on here: the notification sounds instead,
+    // so this device never plays two sounds (v1.5 section 6).
+    if (!pageVisible && ref.read(alertsProvider.notifier).onHere) return;
     if (state.soundOn && state.unlocked) _tone.playOrder();
   }
 
