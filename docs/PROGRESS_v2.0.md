@@ -102,5 +102,7 @@ Steps from the owner's v2.0 request. Each finished step is committed and pushed.
   - Fixed: the contact number was also written in the app for the moment before settings load. Now it comes
     only from the database and is remembered on the device; with no number known, call buttons hide
     (tool/testdb/tests/t27_contact.js).
-- [ ] 9. Part 1 on the live database, once (not part 2)
+- [x] 9. Part 1 on the live database, once (not part 2)
+  - Run once in one transaction: the 2 existing orders got their shop link; shops, items, categories, orders
+    and settings unchanged; the v1.5 functions stay until part 2.
 - [ ] 10. Version 2.0.0, merge to main, GitHub release, test the published zip

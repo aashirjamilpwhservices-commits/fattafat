@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.0.0 (26 Dec 2026)
+
+A new Home, one Your order page, orders from two shops, Rider bulao for parcels and errands, a private link for riders, call orders, rates the admin sets, phone orders and items from a file.
+
+- **New Home.** A three-slide hero (shops, Send a parcel, Buy for me), the location bar, the three services, search, category chips, Popular near you, Deals, the call strip "Call karke order karein", then the shops.
+- **Items everywhere.** Each item opens a sheet with its picture, price, shop, "See full menu" and "Order now". All items has search and category filters. Search finds items and shops together.
+- **One Your order page** instead of Cart and Checkout: items, location, address, your details, the fee and the total, then Place order. A returning customer orders in three taps.
+- **Every shop has its own location, delivery radius and fee.** With a location, customers see only the shops that deliver there, each with its own fee. Without one, every shop shows without a fee. Shops with no pin yet use the office location, so today's shops keep working.
+- **One order from two shops.** The fee for the extra shop shows before Place order. Tracking, My orders, Find my order, admin and reports show each shop, and one shop can be cancelled on its own.
+- **Rider bulao.** Send a parcel (sender or receiver pays) and Buy for me (a list and the most to spend). Large amounts, or numbers the admin marks, pay first. The rider gets a private link: pick-ups in order, Call, Map, Picked with Undo, "I bought it" with the receipt price and photo, the cash to collect or give back, and Delivered. It works on a weak signal.
+- **Call orders.** A yellow Call button on phone pages opens Call and WhatsApp. Computers show the number at the top. Every tap is counted in Reports.
+- **Admin: Rates page** for the delivery fee, extra shop, rider pay and the parcel and errand limits, with a preview. Nothing is fixed in the app.
+- **Admin: Phone order** on Orders and Dashboard, for shop items, parcels and errands. A known number fills in the name and address. It starts as Confirmed, without a sound.
+- **Admin: items from a CSV file**, with a sample, a preview, a list of mistakes to download, drafts and Publish all. Items can have an old price for Deals.
+- **Reports** show losses, orders by kind and call taps.
+- **Free vector map** (OpenFreeMap with MapLibre). If it can't load, it says so with Try again and Call us.
+- **Easier with a keyboard and a screen reader**: focus now follows on every button, chip and card.
+
+**For the owner**
+
+- Part 1 of the database update (`supabase/migrations/20270101000000_v2_0.sql`) has already been run. It keeps all your shops, items, photos, settings, orders and customers, and the v1.5 site keeps working with it.
+- Upload `fattafat-web.zip` to Hostinger as before, then write "live". Part 2 (`20270101000001_v2_0_after_upload.sql`) is run only then: after it, only the new site can place orders.
+- Then, in admin: check the Rates page, and put each shop's pin on the map in its form (with its radius, if it delivers less far than the city).
+- After uploading, open `/check.html` on the site. It should say everything works.
+
 ## 1.5.0 (25 Dec 2026)
 
 The store's messages now write themselves, "no rider" works like "closed", and the admin can get a notification for every order, also with the page closed.
