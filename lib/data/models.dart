@@ -106,13 +106,13 @@ class StoreStatus {
     rates: Rates.fromJson(j),
   );
 
-  /// Used only until settings load, so contact buttons always work.
+  /// Used only until settings load. No number here: contactNumberProvider remembers the last one.
   static const fallback = StoreStatus(
     isOpen: false,
     opensAt: '18:00:00',
     closesAt: '22:00:00',
     minOrder: 0,
-    contactNumber: '03085162578',
+    contactNumber: '',
     openNow: false,
   );
 }

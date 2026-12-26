@@ -37,15 +37,19 @@ CallScreen _screenOf(BuildContext context) {
 /// Calls the number from Settings and counts the tap, without waiting for it.
 void callUs(BuildContext context, {CallScreen? screen}) {
   final c = ProviderScope.containerOf(context, listen: false);
+  final n = c.read(contactNumberProvider);
+  if (n.isEmpty) return;
   c.read(orderRepoProvider).logCallTap((screen ?? _screenOf(context)).name, 'call');
-  callNumber(c.read(contactNumberProvider));
+  callNumber(n);
 }
 
 /// Opens WhatsApp to the number from Settings and counts the tap.
 void whatsappUs(BuildContext context, {CallScreen? screen, String? text}) {
   final c = ProviderScope.containerOf(context, listen: false);
+  final n = c.read(contactNumberProvider);
+  if (n.isEmpty) return;
   c.read(orderRepoProvider).logCallTap((screen ?? _screenOf(context)).name, 'whatsapp');
-  whatsappNumber(c.read(contactNumberProvider), text);
+  whatsappNumber(n, text);
 }
 
 /// The yellow Call button floating on phone pages. It opens a small sheet with Call and WhatsApp.
@@ -131,7 +135,9 @@ class CallStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final phone = displayPhone(ref.watch(contactNumberProvider));
+    final number = ref.watch(contactNumberProvider);
+    if (number.isEmpty) return const SizedBox.shrink();
+    final phone = displayPhone(number);
     return Container(
       padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.m, Space.m),
       decoration: const BoxDecoration(color: AppColors.placedBg, borderRadius: Radii.cardAll),
@@ -165,21 +171,23 @@ class CallStrip extends ConsumerWidget {
 }
 
 /// "Or order by phone" with Call, under an error that stops an order.
-class OrderByPhone extends StatelessWidget {
+class OrderByPhone extends ConsumerWidget {
   const OrderByPhone({super.key});
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: Space.s,
-    children: [
-      Text(S.orderByPhone, style: AppText.bodySmall),
-      AppButton.text(
-        label: S.call,
-        icon: AppIcons.call,
-        size: AppButtonSize.small,
-        onPressed: () => callUs(context, screen: CallScreen.error),
-      ),
-    ],
-  );
+  Widget build(BuildContext context, WidgetRef ref) => ref.watch(contactNumberProvider).isEmpty
+      ? const SizedBox.shrink()
+      : Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Space.s,
+          children: [
+            Text(S.orderByPhone, style: AppText.bodySmall),
+            AppButton.text(
+              label: S.call,
+              icon: AppIcons.call,
+              size: AppButtonSize.small,
+              onPressed: () => callUs(context, screen: CallScreen.error),
+            ),
+          ],
+        );
 }

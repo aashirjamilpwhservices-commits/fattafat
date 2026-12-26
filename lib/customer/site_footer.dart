@@ -24,7 +24,7 @@ class SiteFooter extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeStatusProvider).value ?? StoreStatus.fallback;
-    final phone = s.contactNumber;
+    final phone = ref.watch(contactNumberProvider);
     final hours = S.dailyHours(formatTimeOfDay(s.opensAt), formatTimeOfDay(s.closesAt));
     final shops = ref.watch(restaurantsProvider).value ?? const <RestaurantSummary>[];
     final typeOrder = ref.watch(storeTypesProvider).value ?? const <StoreType>[];
@@ -88,13 +88,15 @@ class SiteFooter extends ConsumerWidget {
         final contact = _Column(
           title: S.footerContact,
           links: [
-            _Link(
-              displayPhone(phone),
-              () => callUs(context),
-              icon: AppIcons.call,
-              semantic: '${S.call} ${displayPhone(phone)}',
-            ),
-            _Link(S.whatsappUs, () => whatsappUs(context), icon: AppIcons.whatsapp),
+            if (phone.isNotEmpty) ...[
+              _Link(
+                displayPhone(phone),
+                () => callUs(context),
+                icon: AppIcons.call,
+                semantic: '${S.call} ${displayPhone(phone)}',
+              ),
+              _Link(S.whatsappUs, () => whatsappUs(context), icon: AppIcons.whatsapp),
+            ],
             // With the store switched off nobody knows when it opens, so no hours.
             if (s.ordering != Ordering.closedByHand) _Link(hours, null, icon: AppIcons.schedule),
           ],

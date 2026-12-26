@@ -93,6 +93,14 @@ Steps from the owner's v2.0 request. Each finished step is committed and pushed.
     map didn't load" with Try again); the rider keeps a receipt photo after "Save the price without the photo".
   - Results: t21 16, t22 32, t23 41, t24 77, t25 54, t26a 83, t26b 45, t26c 47, v1.5 alerts 38, all passing;
     flutter test 55/55.
-- [ ] 8. Own code review
+- [x] 8. Own code review
+  - Database: every function the public key or a customer can run checked; admin-only fields (phone order,
+    fee by hand) refused for customers; customers read no rider pay, rider links, flags, taps, drafts or other
+    people's orders; tracking shows no phones or rider details; call taps only add to fixed counters.
+  - Indexes cover every new lookup; retries are safe (client_ref for orders and phone orders, the same CSV
+    twice); loading, error and empty states checked on each new screen.
+  - Fixed: the contact number was also written in the app for the moment before settings load. Now it comes
+    only from the database and is remembered on the device; with no number known, call buttons hide
+    (tool/testdb/tests/t27_contact.js).
 - [ ] 9. Part 1 on the live database, once (not part 2)
 - [ ] 10. Version 2.0.0, merge to main, GitHub release, test the published zip

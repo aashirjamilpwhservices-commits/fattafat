@@ -110,14 +110,15 @@ class CustomerShell extends ConsumerWidget {
                                 onTap: () => context.go('/order'),
                               ),
                               // Computers show the number; phones have the floating Call button (v2.0).
-                              _TopLink(
-                                label: displayPhone(phone),
-                                icon: AppIcons.call,
-                                selected: false,
-                                accent: true,
-                                semanticLabel: '${S.callUs} ${displayPhone(phone)}',
-                                onTap: () => callUs(context),
-                              ),
+                              if (phone.isNotEmpty)
+                                _TopLink(
+                                  label: displayPhone(phone),
+                                  icon: AppIcons.call,
+                                  selected: false,
+                                  accent: true,
+                                  semanticLabel: '${S.callUs} ${displayPhone(phone)}',
+                                  onTap: () => callUs(context),
+                                ),
                             ],
                           ],
                         ),
@@ -152,7 +153,9 @@ class CustomerShell extends ConsumerWidget {
                     footer: location == '/order' ? null : const SiteFooter(),
                     child: CallButtonScope(
                       // Not on Your order or Rider bulao: they have "Need help? Call us" under their button.
-                      button: wide || location == '/order' || location.startsWith('/rider') ? null : const CallFab(),
+                      button: wide || phone.isEmpty || location == '/order' || location.startsWith('/rider')
+                          ? null
+                          : const CallFab(),
                       child: _CartWatcher(child: child),
                     ),
                   ),

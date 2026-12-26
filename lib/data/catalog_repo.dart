@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/boot.dart';
 import '../core/formatters.dart';
 import '../core/supa.dart';
+import 'cart.dart' show prefs;
 import 'models.dart';
 import 'live.dart';
 
@@ -142,10 +143,18 @@ final storeStatusProvider = FutureProvider<StoreStatus>((ref) async {
 /// Whether customers can order now: the one rule for every page (v1.5 section 3).
 final orderingProvider = Provider<Ordering>((ref) => ref.watch(storeStatusProvider).value?.ordering ?? Ordering.open);
 
-/// Contact number from settings, with the default until settings load.
-final contactNumberProvider = Provider<String>(
-  (ref) => ref.watch(storeStatusProvider).value?.contactNumber ?? StoreStatus.fallback.contactNumber,
-);
+const _contactKey = 'ff_contact';
+
+/// Contact number from settings. Until settings load (or when they can't), the number the
+/// database gave last time on this device; empty on a first visit, and then call buttons hide.
+final contactNumberProvider = Provider<String>((ref) {
+  final n = ref.watch(storeStatusProvider).value?.contactNumber;
+  if (n != null && n.isNotEmpty) {
+    if (prefs.getString(_contactKey) != n) prefs.setString(_contactKey, n);
+    return n;
+  }
+  return prefs.getString(_contactKey) ?? '';
+});
 
 /// Shop types that are turned on, in the admin's order.
 final storeTypesProvider = FutureProvider<List<StoreType>>((ref) {
