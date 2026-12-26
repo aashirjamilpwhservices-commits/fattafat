@@ -110,4 +110,6 @@ Steps from the owner's v2.0 request. Each finished step is committed and pushed.
     built with the ADMIN_PATH secret.
   - The published zip itself, served by Apache with its .htaccess, on the test database: t26a 83, t26c
     parcel/errand/rider link 23, t22 32, t27 4, all passing; /admin is not the admin panel; no secret key in it.
-- [ ] Part 2 on the live database, after the owner writes "live"
+- [x] Part 2 on the live database, after the owner wrote "live" (check.html: everything works)
+  - Run once in one transaction: the old place_order and delivery_quote are gone; the v2.0 functions answer
+    (store open, parcel fee, location check). Orders unchanged (2).
