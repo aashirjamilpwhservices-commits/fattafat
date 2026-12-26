@@ -105,4 +105,9 @@ Steps from the owner's v2.0 request. Each finished step is committed and pushed.
 - [x] 9. Part 1 on the live database, once (not part 2)
   - Run once in one transaction: the 2 existing orders got their shop link; shops, items, categories, orders
     and settings unchanged; the v1.5 functions stay until part 2.
-- [ ] 10. Version 2.0.0, merge to main, GitHub release, test the published zip
+- [x] 10. Version 2.0.0, merge to main, GitHub release, test the published zip
+  - https://github.com/aashirjamilpwhservices-commits/fattafat/releases/tag/v2.0.0 (fattafat-web-v2.0.0.zip),
+    built with the ADMIN_PATH secret.
+  - The published zip itself, served by Apache with its .htaccess, on the test database: t26a 83, t26c
+    parcel/errand/rider link 23, t22 32, t27 4, all passing; /admin is not the admin panel; no secret key in it.
+- [ ] Part 2 on the live database, after the owner writes "live"
