@@ -367,47 +367,47 @@ class _Services extends StatelessWidget {
         container: true,
         button: true,
         label: wide ? '$title, $help' : title,
-        onTap: onTap,
-        excludeSemantics: true,
         child: Material(
           color: AppColors.surfaceDim,
           borderRadius: Radii.cardAll,
           child: InkWell(
             borderRadius: Radii.cardAll,
             onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: Sizes.touch + Space.l),
-              child: Padding(
-                padding: EdgeInsets.all(wide ? Space.l : Space.m),
-                child: wide
-                    ? Row(
-                        children: [
-                          badge,
-                          const SizedBox(width: Space.m),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(title, style: AppText.label),
-                                Text(help, style: AppText.caption, maxLines: 2, overflow: TextOverflow.ellipsis),
-                              ],
+            child: ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: Sizes.touch + Space.l),
+                child: Padding(
+                  padding: EdgeInsets.all(wide ? Space.l : Space.m),
+                  child: wide
+                      ? Row(
+                          children: [
+                            badge,
+                            const SizedBox(width: Space.m),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(title, style: AppText.label),
+                                  Text(help, style: AppText.caption, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          badge,
-                          const SizedBox(height: Space.s),
-                          Text(
-                            title,
-                            style: AppText.caption.copyWith(color: AppColors.text),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
+                          ],
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            badge,
+                            const SizedBox(height: Space.s),
+                            Text(
+                              title,
+                              style: AppText.caption.copyWith(color: AppColors.text),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ),

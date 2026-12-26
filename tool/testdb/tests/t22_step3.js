@@ -89,8 +89,9 @@ const FAR = { lat: 33.2, lng: 72.9, area: 'Autotest far place', line: 'Autotest 
     await p.evaluate(l => localStorage.setItem('flutter.ff_location', JSON.stringify(JSON.stringify(l))), FAR);
     await T.go(p, '/', 3000);
     await p.mouse.move(195, 600);
-    for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, 600); await p.waitForTimeout(300); }
-    await p.waitForTimeout(800); t = await T.text(p);
+    t = '';
+    for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, 600); await p.waitForTimeout(300); t += ' ' + await T.text(p); }
+    await p.waitForTimeout(800);
     ok('a far location: No shop delivers there, with Change location and Call us',
       /No shop delivers to this location yet/.test(t) && /Change location/.test(t) && /Call us/.test(t));
     await p.screenshot({ path: SHOTS + '/s22_none390.png' });

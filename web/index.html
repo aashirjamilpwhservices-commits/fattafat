@@ -74,7 +74,8 @@
       addEventListener('error', function (e) {
         var t = e.target;
         if (t && t !== window && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
-          if (ours(t.src || t.href)) window.ffFallBack('load');
+          // The map's files show their own "The map didn't load" with Try again.
+          if (ours(t.src || t.href) && !t.hasAttribute('data-ff-own-error')) window.ffFallBack('load');
         } else if (ours(e.filename) && (e.error instanceof SyntaxError || /SyntaxError|Unexpected|Invalid/.test(e.message || ''))) {
           window.ffFallBack('code');
         }

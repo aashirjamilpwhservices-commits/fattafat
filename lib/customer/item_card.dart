@@ -68,44 +68,44 @@ class ItemCard extends ConsumerWidget {
             container: true,
             button: true,
             label: label,
-            excludeSemantics: true,
-            onTap: () => openItem(context, i.id),
             child: InkWell(
               onTap: () => openItem(context, i.id),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: Sizes.pickImage,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        (i.imageUrl ?? '').isNotEmpty
-                            ? FoodImage.fill(url: i.imageUrl, semanticLabel: i.name, radius: 0, greyed: !canAdd)
-                            : ShopImage(
-                                id: i.id,
-                                name: i.name,
-                                imageUrl: null,
-                                typeIcon: i.storeTypeIcon,
-                                height: Sizes.pickImage,
-                                greyed: !canAdd,
-                              ),
-                        if (old != null) const Positioned(left: Space.s, top: Space.s, child: _DealBadge()),
-                      ],
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: Sizes.pickImage,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          (i.imageUrl ?? '').isNotEmpty
+                              ? FoodImage.fill(url: i.imageUrl, semanticLabel: i.name, radius: 0, greyed: !canAdd)
+                              : ShopImage(
+                                  id: i.id,
+                                  name: i.name,
+                                  imageUrl: null,
+                                  typeIcon: i.storeTypeIcon,
+                                  height: Sizes.pickImage,
+                                  greyed: !canAdd,
+                                ),
+                          if (old != null) const Positioned(left: Space.s, top: Space.s, child: _DealBadge()),
+                        ],
+                      ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(Space.m, Space.m, Space.m, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(i.name, style: AppText.itemTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-                        if (showShop)
-                          Text(i.shopName, style: AppText.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ],
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Space.m, Space.m, Space.m, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(i.name, style: AppText.itemTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+                          if (showShop)
+                            Text(i.shopName, style: AppText.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

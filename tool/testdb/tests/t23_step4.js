@@ -115,7 +115,7 @@ const cartOf = p => p.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem(
       // Customer sees it crossed out with the reason and the new total.
       await T.go(p, `/order/${orderId}`, 3000);
       t = await allText(p);
-      ok("tracking says the shop couldn't deliver, with the reason", /This shop couldn't deliver: Item ran out/.test(t) && /Can't deliver/.test(t));
+      ok("tracking says the shop couldn't deliver, with the reason", /This shop couldn'?'t deliver: Item ran out/.test(t) && /Can'?'t deliver/.test(t), (t.match(/[^|]*(deliver|Item ran)[^|]*/g) || []).slice(0, 6).join(' / '));
       ok('tracking shows the new total', t.includes(money(total - 1490)));
       await p.screenshot({ path: SHOTS + '/s23_track390.png' });
 

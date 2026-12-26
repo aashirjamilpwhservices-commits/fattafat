@@ -117,7 +117,7 @@ class AppButton extends StatelessWidget {
           AppButtonKind.tonal => AppColors.onPrimaryContainer,
           _ => AppColors.primary,
         };
-    final content = Stack(
+    final Widget visual = Stack(
       alignment: Alignment.center,
       children: [
         Opacity(
@@ -137,6 +137,10 @@ class AppButton extends StatelessWidget {
           ),
       ],
     );
+    // A spoken label replaces the text, but the button keeps its own focus and tap semantics.
+    final content = semanticLabel == null
+        ? visual
+        : Semantics(label: semanticLabel, excludeSemantics: true, child: visual);
 
     final sz = size ?? (large ? AppButtonSize.main : AppButtonSize.normal);
     final (height, pad, text) = switch (sz) {
@@ -198,17 +202,7 @@ class AppButton extends StatelessWidget {
       AppButtonKind.text => TextButton(onPressed: tap, style: style, child: content),
     };
 
-    if (semanticLabel == null) return button;
-    // Keep the tap action when replacing the spoken label.
-    return Semantics(
-      container: true,
-      button: true,
-      enabled: onPressed != null,
-      label: semanticLabel,
-      onTap: onPressed == null || loading ? null : onPressed,
-      excludeSemantics: true,
-      child: button,
-    );
+    return button;
   }
 }
 

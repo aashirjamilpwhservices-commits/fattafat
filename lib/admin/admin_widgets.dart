@@ -114,17 +114,17 @@ class TimeField extends StatelessWidget {
           container: true,
           button: true,
           label: '$label, ${formatTimeOfDay(value)}',
-          onTap: pick,
-          excludeSemantics: true,
           child: InkWell(
             borderRadius: Radii.inputAll,
             onTap: pick,
-            child: InputDecorator(
-              decoration: const InputDecoration(suffixIcon: Icon(AppIcons.schedule)),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(formatTimeOfDay(value), style: AppText.tabular(AppText.body), maxLines: 1),
+            child: ExcludeSemantics(
+              child: InputDecorator(
+                decoration: const InputDecoration(suffixIcon: Icon(AppIcons.schedule)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(formatTimeOfDay(value), style: AppText.tabular(AppText.body), maxLines: 1),
+                ),
               ),
             ),
           ),

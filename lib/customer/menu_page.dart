@@ -274,6 +274,9 @@ class _MenuViewState extends ConsumerState<_MenuView> {
               : const CartContents(header: [SectionHeader(title: S.cartTitle)]),
         );
 
+        // Phones: the floating Call button, as on the other customer pages (PageScaffold).
+        final shellBar = MediaQuery.sizeOf(context).width < Breakpoints.medium;
+        final call = shellBar ? CallButtonScope.of(context) : null;
         final scroll = CustomScrollView(
           controller: _scroll,
           slivers: [
@@ -299,12 +302,31 @@ class _MenuViewState extends ConsumerState<_MenuView> {
             else
               ...menuSlivers,
             if (footer != null) SliverFooter(footer: footer, gap: wide ? Space.betweenSections : 0),
+            // Room under the last line so the Call button never covers it.
+            if (call != null)
+              SliverToBoxAdapter(
+                child: ColoredBox(
+                  color: footer != null ? AppColors.footer : Colors.transparent,
+                  child: const SizedBox(height: Sizes.callFab + Space.m * 2),
+                ),
+              ),
           ],
         );
+        if (call != null) {
+          return Stack(
+            children: [
+              Positioned.fill(child: FocusTraversalGroup(child: scroll)),
+              Positioned(
+                right: insets.right,
+                bottom: Space.m,
+                child: SafeArea(top: false, child: call),
+              ),
+            ],
+          );
+        }
 
         // Phones get the order bar from the page frame; between phone and computer sizes
         // the shop page shows it here, under the menu.
-        final shellBar = MediaQuery.sizeOf(context).width < Breakpoints.medium;
         if (wide || shellBar || cart.isEmpty) return scroll;
         return Column(
           children: [
@@ -569,17 +591,14 @@ class _CategoryChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: S.inCartCount(name, inCart),
-    excludeSemantics: true,
+  Widget build(BuildContext context) => ChoiceChip(
+    showCheckmark: false,
     selected: selected,
-    button: true,
-    onTap: onTap,
-    child: ChoiceChip(
-      showCheckmark: false,
-      selected: selected,
-      onSelected: (_) => onTap(),
-      label: Row(
+    onSelected: (_) => onTap(),
+    label: Semantics(
+      label: S.inCartCount(name, inCart),
+      excludeSemantics: true,
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(name),

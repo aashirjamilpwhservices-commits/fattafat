@@ -95,14 +95,14 @@ class QtyStepper extends StatelessWidget {
                     container: true,
                     button: true,
                     label: '${S.quantityFor}, $quantity. ${S.howMany}',
-                    excludeSemantics: true,
-                    onTap: onEdit,
                     child: InkWell(
                       onTap: onEdit,
                       borderRadius: Radii.pillAll,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Space.xs),
-                        child: number,
+                      child: ExcludeSemantics(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                          child: number,
+                        ),
                       ),
                     ),
                   )

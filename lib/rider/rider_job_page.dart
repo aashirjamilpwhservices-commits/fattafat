@@ -37,6 +37,8 @@ class _RiderJobPageState extends State<RiderJobPage> {
   bool _sending = false;
   Timer? _timer;
   final _undo = <String, Timer>{}; // store id (or 'pickup') → 10 s Undo window
+  // Keeps the errand card (and a receipt photo not sent yet) when the cards around it change.
+  final _errandKey = GlobalKey();
   final _listeners = <(web.EventTarget, String, JSFunction)>[];
 
   @override
@@ -283,6 +285,7 @@ class _RiderJobPageState extends State<RiderJobPage> {
         )
       else if (kind == 'errand')
         _ErrandCard(
+          key: _errandKey,
           job: j,
           pickup: pickup,
           token: widget.token,
@@ -485,6 +488,7 @@ class _PickCard extends StatelessWidget {
 /// Buy for me: the list, the most to spend, then "I bought it" with the receipt price and photo.
 class _ErrandCard extends StatefulWidget {
   const _ErrandCard({
+    super.key,
     required this.job,
     required this.pickup,
     required this.token,

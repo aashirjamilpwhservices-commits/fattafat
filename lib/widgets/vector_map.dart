@@ -91,11 +91,14 @@ Future<void> _loadMapLibre() {
     final done = Completer<void>();
     final css = web.document.createElement('link') as web.HTMLLinkElement
       ..rel = 'stylesheet'
-      ..href = ui_web.assetManager.getAssetUrl(MapConfig.mapLibreCss);
+      ..href = ui_web.assetManager.getAssetUrl(MapConfig.mapLibreCss)
+      // Tells index.html not to reload the app from plain/: the map shows its own failure.
+      ..setAttribute('data-ff-own-error', '');
     web.document.head!.append(css);
     final js = web.document.createElement('script') as web.HTMLScriptElement
       ..src = ui_web.assetManager.getAssetUrl(MapConfig.mapLibreJs)
-      ..async = true;
+      ..async = true
+      ..setAttribute('data-ff-own-error', '');
     js.onload = ((web.Event _) => done.complete()).toJS;
     js.onerror = ((web.Event _) {
       js.remove();

@@ -292,8 +292,11 @@ class _OrderPageState extends ConsumerState<OrderPage> {
         final total = ref.read(cartProvider).subtotal + (q?.fee ?? 0);
         _setBanner(S.priceChangedTotal(formatPrice(total)));
       case 'BELOW_MIN_ORDER':
+        // The minimum may have just been changed: say the one the database used.
         ref.invalidate(storeStatusProvider);
-        _setBanner(S.errBelowMin(formatPrice(status.minOrder)));
+        final fresh = await ref.read(storeStatusProvider.future).catchError((_) => status);
+        if (!mounted) return;
+        _setBanner(S.errBelowMin(formatPrice(fresh.minOrder)));
       case 'LOCATION_REQUIRED':
         field(_F.location, S.locationRequired);
       case 'OUT_OF_RANGE' || 'SHOP_OUT_OF_RANGE' || 'SHOPS_TOO_FAR' || 'TOO_MANY_SHOPS':

@@ -373,40 +373,40 @@ class _SwitchPill extends StatelessWidget {
         Semantics(
           toggled: value,
           label: semanticLabel,
-          excludeSemantics: true,
-          onTap: () => onChanged(!value),
           child: Material(
             color: value ? AppColors.deliveredBg : AppColors.surfaceDim,
             shape: const StadiumBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => onChanged(!value),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(Space.l, Space.xs, Space.s, Space.xs),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, color: fg, size: Sizes.iconSmall),
-                    const SizedBox(width: Space.s),
-                    Flexible(
-                      child: Text(
-                        label,
-                        style: AppText.label.copyWith(color: fg),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.l, Space.xs, Space.s, Space.xs),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, color: fg, size: Sizes.iconSmall),
+                      const SizedBox(width: Space.s),
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: AppText.label.copyWith(color: fg),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: Space.s),
-                    Switch(
-                      value: value,
-                      onChanged: onChanged,
-                      activeTrackColor: AppColors.deliveredFg,
-                      activeThumbColor: AppColors.onPrimary,
-                      trackOutlineColor: WidgetStateProperty.resolveWith(
-                        (st) => st.contains(WidgetState.selected) ? AppColors.deliveredFg : null,
+                      const SizedBox(width: Space.s),
+                      Switch(
+                        value: value,
+                        onChanged: onChanged,
+                        activeTrackColor: AppColors.deliveredFg,
+                        activeThumbColor: AppColors.onPrimary,
+                        trackOutlineColor: WidgetStateProperty.resolveWith(
+                          (st) => st.contains(WidgetState.selected) ? AppColors.deliveredFg : null,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -848,28 +848,29 @@ class _LiveChip extends StatelessWidget {
     button: true,
     selected: selected,
     label: '$label, $count',
-    excludeSemantics: true,
     child: Material(
       color: selected ? AppColors.primaryContainer : AppColors.surface,
       shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.primaryContainer : AppColors.outline)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: Sizes.chip),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.l),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label, style: AppText.label.copyWith(color: selected ? AppColors.primary : AppColors.text)),
-                const SizedBox(width: Space.s),
-                _CountBadge(
-                  count: count,
-                  color: alert ? AppColors.primary : AppColors.surfaceDim,
-                  fg: alert ? AppColors.onPrimary : AppColors.text,
-                ),
-              ],
+        child: ExcludeSemantics(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: Sizes.chip),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.l),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: AppText.label.copyWith(color: selected ? AppColors.primary : AppColors.text)),
+                  const SizedBox(width: Space.s),
+                  _CountBadge(
+                    count: count,
+                    color: alert ? AppColors.primary : AppColors.surfaceDim,
+                    fg: alert ? AppColors.onPrimary : AppColors.text,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

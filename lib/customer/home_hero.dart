@@ -489,22 +489,22 @@ class _Controls extends StatelessWidget {
             button: true,
             selected: i == index,
             label: S.slideOf(i + 1, count),
-            onTap: () => onDot(i),
-            excludeSemantics: true,
             child: InkResponse(
               onTap: () => onDot(i),
               radius: Sizes.touch / 2,
-              child: SizedBox(
-                width: Sizes.touch * 0.6,
-                height: Sizes.touch,
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: Motion.of(context, Motion.fast),
-                    width: i == index ? Space.l : Space.s,
-                    height: Space.s - 2,
-                    decoration: BoxDecoration(
-                      color: i == index ? color : color.withValues(alpha: 0.45),
-                      borderRadius: Radii.pillAll,
+              child: ExcludeSemantics(
+                child: SizedBox(
+                  width: Sizes.touch * 0.6,
+                  height: Sizes.touch,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: Motion.of(context, Motion.fast),
+                      width: i == index ? Space.l : Space.s,
+                      height: Space.s - 2,
+                      decoration: BoxDecoration(
+                        color: i == index ? color : color.withValues(alpha: 0.45),
+                        borderRadius: Radii.pillAll,
+                      ),
                     ),
                   ),
                 ),

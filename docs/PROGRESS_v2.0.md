@@ -80,7 +80,19 @@ Steps from the owner's v2.0 request. Each finished step is committed and pushed.
     sample, preview, mistakes download, drafts, Publish all), Reports with losses, orders by kind and call taps.
   - supabase/clean_start.sql also clears customer flags, call taps and receipt photos.
   - Test: tool/testdb/tests/t25_step6.js 54/54 on the test database; flutter test 55/55.
-- [ ] 7. Every check on phone and computer sizes, all older tests
+- [x] 7. Every check on phone and computer sizes, all older tests
+  - New check suites on the test database: t26a_checks.js (customer: hero, 0/40 shops, 2,000 items, Rs 1 and
+    Rs 100,000, radius, search, item sheet, same fee everywhere, lost answer, double tap, 3 taps for a returning
+    customer, every refusal), t26b_checks.js (Rates, shop pin, CSV, phone orders, number change, floating
+    button at 360 px, map refused/failed, reports against a hand count, customer + admin + rider together),
+    t26c_checks.js (parcel and errand money, receipt photo retry, give back, two-shop rider link, keyboard
+    only, unnamed buttons, 200% text).
+  - Fixed: keyboard and screen-reader focus on hero dots, service tiles, item cards, quantity, chips and
+    buttons; item cards no longer leave an unnamed button; the minimum-order message uses fresh settings; the
+    floating Call button on the shop page; a map that can't load no longer reloads the whole app (shows "The
+    map didn't load" with Try again); the rider keeps a receipt photo after "Save the price without the photo".
+  - Results: t21 16, t22 32, t23 41, t24 77, t25 54, t26a 83, t26b 45, t26c 47, v1.5 alerts 38, all passing;
+    flutter test 55/55.
 - [ ] 8. Own code review
 - [ ] 9. Part 1 on the live database, once (not part 2)
 - [ ] 10. Version 2.0.0, merge to main, GitHub release, test the published zip
